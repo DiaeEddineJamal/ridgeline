@@ -14,7 +14,7 @@ export class Skeleton{
   // list: [{clip frame before, share of the next one, weight}], bq and bt the clips' turns and places. out: turn and place of each bone, seven numbers each
   mix(list,bq,bt,out){const{n,up,J,free,order,one,sum}=this;sum.fill(0);let W=0;
     for(const{i,f,w}of list){W+=w;for(let b=0;b<n;b++){const a=(i*n+b)*4,c=a+n*4,g=(i*n+b)*3,h=g+n*3,o=b*7,s=bq[a]*bq[c]+bq[a+1]*bq[c+1]+bq[a+2]*bq[c+2]+bq[a+3]*bq[c+3]<0?-f:f;let l=0;for(let k=0;k<4;k++){const x=one[o+k]=bq[a+k]*(1-f)+bq[c+k]*s;l+=x*x}l=1/Math.sqrt(l);for(let k=0;k<4;k++)one[o+k]*=l;for(let k=0;k<3;k++)one[o+4+k]=bt[g+k]*(1-f)+bt[h+k]*f}
-      if(list.length===1){out.set(one);return out}
+      if(list.length===1&&!this.other){out.set(one);return out}   // other: joints that are not those of the clips, so that every place has to follow from them
       for(let b=0;b<n;b++){const o=b*7,p=up[b]*7;let q=one.subarray(o,o+4),x=null;if(free[b])x=put(one,o,J[b]);if(p>=0){const r=[one[p],-one[p+1],-one[p+2],-one[p+3]];q=qm(r,q);if(x)x=rot(r,[x[0]-one[p+4],x[1]-one[p+5],x[2]-one[p+6]])}
         const s=q[0]*sum[o]+q[1]*sum[o+1]+q[2]*sum[o+2]+q[3]*sum[o+3]<0?-w:w;for(let k=0;k<4;k++)sum[o+k]+=s*q[k];if(x)for(let k=0;k<3;k++)sum[o+4+k]+=w*x[k]}}
     for(const b of order){const o=b*7,p=up[b]*7,l=1/Math.hypot(sum[o],sum[o+1],sum[o+2],sum[o+3]);let q=[sum[o]*l,sum[o+1]*l,sum[o+2]*l,sum[o+3]*l],x=free[b]?[sum[o+4]/W,sum[o+5]/W,sum[o+6]/W]:J[b];if(p>=0){x=put(out,p,x);q=qm(out.subarray(p,p+4),q)}set(out,o,q,J[b],x)}

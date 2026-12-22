@@ -6,7 +6,8 @@ const {sin,cos,abs,min,max,sqrt,atan2,exp,floor,PI}=Math,G=9.81;
 // ---------- how each of them rides. a style of his own goes in here: every number is a share of what the other one does, seed sets when things happen to him
 export const STYLES={
   rider:{seed:1,lean:1,sink:1,arms:1,loose:1,slide:1,turn:1,crouch:0,head:0,keys:1},
-  nico:{seed:2,lean:.92,sink:1.12,arms:.88,loose:1.12,slide:1.06,turn:1.1,crouch:.012,head:.03,keys:0}};
+  nico:{seed:2,lean:.92,sink:1.12,arms:.88,loose:1.12,slide:1.06,turn:1.1,crouch:.012,head:.03,keys:0},
+  aicha:{seed:3,lean:1.08,sink:.95,arms:1.12,loose:.95,slide:1.02,turn:1.14,crouch:-.004,head:-.01,keys:0}};
 // right hand down: how far the trunk comes up over the hand in the hold, on top of the stored clip, which hangs lower and reaches farther out. 0 leaves the clip as it is
 const TRUNK=1;
 // smooth and without a beat: -1 to 1, a new place to go to with every whole x. k: which one of many
