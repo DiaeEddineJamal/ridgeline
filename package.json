@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "dist": "node tools/dist.mjs",
+    "web": "node tools/web.mjs",
     "app": "tauri build"
   },
   "devDependencies": {

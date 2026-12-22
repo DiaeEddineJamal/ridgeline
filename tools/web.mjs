@@ -1,0 +1,31 @@
+// Puts the game for the browser into dist-web/, which the race server gives out as well (server/wrangler.jsonc). The same scripts and pictures as the desktop app (dist.mjs), and what only a visitor over the internet needs:
+// - all files lie in a folder named after what is in them, so a browser can keep them for good and still gets a new version at once
+// - the textures of trees, cliffs and props are there a second time at half their width, which is what phones and the lower picture qualities use (main.js: halved)
+// - the first scripts are named in the page, so that they come all at once
+// needs ImageMagick (magick)
+import {readFileSync as read,writeFileSync as write,mkdirSync as dir,rmSync,readdirSync as list,cpSync as cp,statSync,existsSync} from 'node:fs';
+import {createHash} from 'node:crypto';import {execFileSync} from 'node:child_process';
+const OUT='dist-web',HOME='https://ridgeline.ridgeline-game.workers.dev',KEEP='node_modules/.half/',HALF=/^(ta|tn|cd|cn|pd|pn)_\d+\.(webp|jpg)$/;
+const js=list('.').filter(f=>f.endsWith('.js')),files=[...js,...['assets','assets-canyon'].flatMap(d=>list(d).filter(f=>!f.endsWith('.txt')).map(f=>d+'/'+f))];
+// the half ones are made once and kept
+dir(KEEP,{recursive:true});const half={};let less=0;
+for(const f of list('assets').filter(f=>HALF.test(f))){const id=createHash('sha1').update(read('assets/'+f)).digest('hex').slice(0,10),n=f.replace(/\.\w+$/,'')+'_half.webp',k=KEEP+id+'.webp',normal=/^.n/.test(f);
+  if(!existsSync(k))execFileSync('magick',['assets/'+f,'-filter','Box','-resize','50%','-quality',normal?'90':'86','-define','webp:method=6','-define','webp:alpha-quality=95',...(normal?['-define','webp:use-sharp-yuv=true']:[]),k]);half[f]=n;less+=statSync('assets/'+f).size-statSync(k).size;half[f+' ']=k}
+const hash=createHash('sha1');for(const f of files)hash.update(f).update(read(f));hash.update(JSON.stringify(half));const at=`a/${hash.digest('hex').slice(0,10)}/`,to=`${OUT}/${at}`;
+rmSync(OUT,{recursive:true,force:true});for(const d of['assets','assets-canyon'])dir(to+d,{recursive:true});
+for(const f of files)cp(f,to+f);for(const f in half)if(!f.endsWith(' '))cp(half[f+' '],`${to}assets/${half[f]}`);else delete half[f];
+for(const[n,f]of[['icon-512.png','icon.png'],['icon-256.png','128x128@2x.png'],['icon-32.png','32x32.png']])cp('src-tauri/icons/'+f,`${OUT}/${n}`);cp('docs/start.jpg',OUT+'/preview.jpg');
+write(OUT+'/manifest.webmanifest',JSON.stringify({name:'Ridgeline',short_name:'Ridgeline',description:'Downhill longboarding into the low sun.',start_url:'/',display:'fullscreen',orientation:'landscape',background_color:'#0a0d12',theme_color:'#0a0d12',icons:[{src:'/icon-256.png',sizes:'256x256',type:'image/png'},{src:'/icon-512.png',sizes:'512x512',type:'image/png'}]}));
+write(OUT+'/_headers','/a/*\n  Cache-Control: public, max-age=31536000, immutable\n');
+// what main.js asks for before it does anything else
+const first=new Set(),need=f=>{if(first.has(f))return;first.add(f);for(const m of read(f,'utf8').matchAll(/^import[^'"]*['"]\.\/([\w-]+\.js)['"]/gm))need(m[1])};need('main.js');need('play.js');
+const about='Downhill longboarding into the low sun, on a phone or a computer. Race the rival, ride without end, or race your friends live.';
+const head=`<meta name="description" content="${about}"><meta name="theme-color" content="#0a0d12"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon-32.png"><link rel="apple-touch-icon" href="/icon-256.png">
+<meta property="og:title" content="Ridgeline"><meta property="og:description" content="${about}"><meta property="og:image" content="${HOME}/preview.jpg"><meta property="og:type" content="website"><meta name="twitter:card" content="summary_large_image">
+${[...first].map(f=>`<link rel="modulepreload" href="${at}${f}">`).join('')}
+<script>window.WEB=${JSON.stringify({at,half,less})}</script>
+</head>`;
+const page=read('index.html','utf8');for(const s of['</head>','src="main.js"'])if(page.split(s).length!==2)throw new Error('the page has changed: '+s);
+write(OUT+'/index.html',page.replace('</head>',()=>head).replace('src="main.js"',`src="${at}main.js"`));
+const all=list(to,{recursive:true}).map(f=>to+f).filter(f=>statSync(f).isFile()),big=all.filter(f=>statSync(f).size>25*2**20);if(big.length)throw new Error('over 25 MB: '+big);
+console.log(`${OUT}: ${all.length} files, ${(all.reduce((a,f)=>a+statSync(f).size,0)/1e6).toFixed(0)} MB, ${(less/1e6).toFixed(0)} MB less for phones`);

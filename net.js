@@ -1,7 +1,9 @@
 // The line to friends: a room on the server (server/worker.js) that passes on what each one says. A room has a code of five letters and takes four riders.
 // HOST: where the rooms are. ?net=local in the address: on this very computer, to work on them (npm run dev in server/)
-const HOST='ridgeline.ridgeline-game.workers.dev',LOCAL=new URLSearchParams(location.search).get('net')==='local';
+const HOST='ridgeline.ridgeline-game.workers.dev',LOCAL=new URLSearchParams(location.search).get('net')==='local'||location.host==='127.0.0.1:8787';
 export const BASE=LOCAL?'http://127.0.0.1:8787':HOST&&`https://${HOST}`,online=!!BASE,MOST=4,CODE=5;
+// what a friend is sent: it opens the game in the browser, on a phone or a computer, and goes straight into the room
+export const invite=code=>(LOCAL?BASE:`https://${HOST}`)+'/'+code;
 const WHY={none:'There is no race with this code.',full:'This race is full. Four can ride together.',lost:'The connection was lost.',off:'The race server can\'t be reached. Check your connection and try again.'};
 export const why=k=>WHY[k]||WHY.off,tidy=s=>String(s||'').toUpperCase().replace(/[^A-Z]/g,'').slice(0,CODE);
 const ask=async(path,o)=>{const stop=new AbortController(),t=setTimeout(()=>stop.abort(),9000);try{const r=await fetch(BASE+path,{...o,signal:stop.signal}),d=await r.json();if(!r.ok)throw new Error(d.error==='none'?'none':'off');return d}catch(e){throw new Error(e.message==='none'?'none':'off')}finally{clearTimeout(t)}};

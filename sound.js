@@ -51,7 +51,7 @@ const RATE=48000,CLOSE=26;   // closing speed, m/s, that the car recordings are 
 
 // one file, ready to play: brought to its level, and for a loop with its end faded into its start at equal power
 async function load(k,o){
-  const r=await fetch('assets/'+o.f);if(!r.ok)throw Error(o.f+' '+r.status);const O=window.OfflineAudioContext||window.webkitOfflineAudioContext;
+  const r=await fetch((window.WEB?.at||'')+'assets/'+o.f);if(!r.ok)throw Error(o.f+' '+r.status);const O=window.OfflineAudioContext||window.webkitOfflineAudioContext;
   const c=new O(2,1,RATE),d=await r.arrayBuffer(),b=await new Promise((ok,no)=>{const p=c.decodeAudioData(d,ok,no);p?.catch?.(no)}),sr=b.sampleRate;
   let a=Math.floor((o.from||0)*sr);if(o.hit){const s=b.getChannelData(0);let m=0;for(const v of s)m=Math.max(m,Math.abs(v));while(a<s.length&&Math.abs(s[a])<m*.02)a++;a=Math.max(0,a-Math.round(.001*sr))}   // decoders leave a little silence before the first sound, each its own
   const e=Math.min(b.length,o.to?Math.floor(o.to*sr):b.length),x=o.loop?Math.min(Math.floor(o.x*sr),(e-a)>>2):0,n=e-a-x,out=c.createBuffer(2,n,sr);
@@ -66,7 +66,7 @@ export class Sound{
     // files are fetched and decoded before the first key, so that nothing arrives late in a clip. makes no sound
     this.ready=Promise.all(Object.entries(FILES).map(([k,o])=>load(k,o).catch(e=>{if(o.need)throw e;return null}))).then(l=>{this.rec=Object.fromEntries(l.filter(Boolean));if(this.a)this.swap()},()=>{this.rec=null})}
   get mode(){return this.on?'recordings':this.syn?'synthetic':'silent'}
-  wake(){if(this.a){if(this.a.state==='suspended'&&!this.still)this.a.resume();return}const C=window.AudioContext||window.webkitAudioContext;if(!C)return;const a=this.a=new C();
+  wake(){if(this.a){if(this.a.state!=='running'&&!this.still)this.a.resume();return}const C=window.AudioContext||window.webkitAudioContext;if(!C)return;const a=this.a=new C();
     this.master=a.createGain();this.master.connect(a.destination);
     if(this.rec){this.master.gain.value=0;this.master.gain.setTargetAtTime(this.off?0:1,a.currentTime,.25);this.build()}else{this.master.gain.value=this.off?0:1;this.syn=new Synth();this.syn.wake(a,this.master)}}
   // the recordings came after the first key: change over from the noise

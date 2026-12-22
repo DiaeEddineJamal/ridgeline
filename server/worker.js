@@ -2,14 +2,16 @@
 // what goes to and fro: small JSON messages with a word in k, and while they race 24 bytes about fifteen times a second (net.js says what is in them), which are passed on unread
 import { DurableObject } from 'cloudflare:workers';
 const MOST = 4, LEAD = 5500, LATE = 45000, LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ', ROADS = ['coast', 'canyon'], KINDS = ['me', 'nico', 'aicha'];
-// only the game itself may ask: the installed app and the page it is worked on with
-const OURS = /^(https?:\/\/tauri\.localhost|tauri:\/\/localhost|http:\/\/(localhost|127\.0\.0\.1)(:\d+)?)$/;
+// only the game itself may ask: the installed app, the game in the browser (dist-web, which this worker also gives out) and the page it is worked on with
+const OURS = /^(https:\/\/ridgeline\.ridgeline-game\.workers\.dev|https?:\/\/tauri\.localhost|tauri:\/\/localhost|http:\/\/(localhost|127\.0\.0\.1)(:\d+)?)$/;
 const say = (o, status = 200, origin = '*') => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json', 'access-control-allow-origin': origin, vary: 'origin' } });
 const dice = n => crypto.getRandomValues(new Uint32Array(1))[0] % n;
 
 export default {
   async fetch(req, env) {
-    const origin = req.headers.get('origin') || '';
+    // an invitation: /ABCDE opens the game in the browser and goes into that room
+    const url = new URL(req.url), friend = /^\/([A-Za-z]{5})\/?$/.exec(url.pathname); if (friend && req.method === 'GET') return new Response(null, { status: 302, headers: { location: '/#join=' + friend[1].toUpperCase(), 'cache-control': 'no-store' } });
+    const origin = req.headers.get('origin') || (req.headers.get('sec-fetch-site') === 'same-origin' ? url.origin : '');
     if (!OURS.test(origin)) return new Response('Ridgeline', { status: 403 });
     const [, what, code] = new URL(req.url).pathname.split('/'), room = c => env.ROOMS.get(env.ROOMS.idFromName(c));
     if (what === 'new' && req.method === 'POST') {
