@@ -5,13 +5,18 @@ const KEY='low-sun-riders',{min,max,abs,exp,hypot}=Math,mix=(a,b,t)=>a+(b-a)*t,s
 const kept=(()=>{try{return JSON.parse(localStorage.getItem(KEY))||{}}catch(e){return{}}})(),keep=()=>{try{localStorage.setItem(KEY,JSON.stringify(kept))}catch(e){}};
 // size: how much wider and taller than the file's rider they are drawn
 export const RIVALS={nico:{name:'Nico',size:[1.06,1.06,1.03],about:'Broad and low on the board. Rust red shirt, pale helmet.'},aicha:{name:'Aicha',size:[.975,.975,.975],about:'Light on her feet, arms wide in the bends. Teal shirt, coral helmet.'}};
+// everybody the player can be
+export const RIDERS={me:{name:'My rider',size:[1,1,1],about:'Your own rider, in the colours you gave them under Customize.'},...RIVALS};
 export const LONGEST=14;
 const clean=s=>String(s||'').replace(/[\u0000-\u001f\u007f]/g,'').replace(/\s+/g,' ').trimStart().slice(0,LONGEST);
 export const riders={
-  get rival(){return RIVALS[kept.rival]?kept.rival:'nico'},set rival(k){kept.rival=RIVALS[k]?k:'nico';keep()},
+  // me: whom the player rides as. rival: whom they race, never the same one
+  get me(){return RIDERS[kept.me]?kept.me:'me'},set me(k){kept.me=RIDERS[k]?k:'me';keep()},
+  get rivals(){return Object.keys(RIVALS).filter(k=>k!==this.me)},
+  get rival(){const l=this.rivals;return l.includes(kept.rival)?kept.rival:l[0]},set rival(k){kept.rival=RIVALS[k]?k:'nico';keep()},
   get them(){return RIVALS[this.rival].name},
   // nobody has said a name yet: the game asks once, before the first ride
-  get asked(){return typeof kept.name==='string'},get name(){return(kept.name||'').trim()||'You'},get typed(){return kept.name||''},set name(s){kept.name=clean(s).trimEnd();keep()},clean};
+  get asked(){return typeof kept.name==='string'},get name(){return(kept.name||'').trim()||this.plain},get plain(){return this.me==='me'?'You':RIDERS[this.me].name},get typed(){return kept.name||''},set name(s){kept.name=clean(s).trimEnd();keep()},clean};
 // ---------- Aicha's body. metres at rest, z up, she faces -y
 const table=(...q)=>z=>{let i=0;while(i<q.length-2&&z>q[i+1][0])i++;return mix(q[i][1],q[i+1][1],sst(q[i][0],q[i+1][0],z))};
 const S=[.198,-.0177,1.387],E=[.38314,-.01585,1.17461],W=[.5124,-.2001,1.0511],IN=.027,HAND=.89;   // shoulder, elbow, wrist of the left arm, how much closer the shoulders stand, how large the hands are
@@ -37,3 +42,6 @@ export function reshape(x,y,z,part){if(part>=6&&part<=9)return[x,y,z];const o=x<
   return[q[0]*o,q[1],q[2]]}
 // where one of the skeleton's joints goes
 export function joint(name,J){if(!/^(upperarm|lowerarm|hand|index|middle|ring|pinky|thumb)/.test(name))return J;const o=J[0]<0?-1:1;let p=[abs(J[0]),J[1],J[2]];if(/^(index|middle|ring|pinky|thumb)/.test(name))p=hand(p);return[o*(p[0]-IN),p[1],p[2]]}
+// one of the rounded bars her shirt lies on in a fall (Cage.shapes in cloth.js): the same bar on her body
+export const bar=q=>{const out=(x)=>x<0?-1:1,arm=p=>abs(p[0])>.15&&p[2]>1,thin=[0,1].map(e=>{const p=q.p[e*2];return q.own===1?DEEP(p[2]):q.side?arm(p)?.75:p[2]<1?LEG(p[2]):.86:.86}),r=q.r.map((x,e)=>x*thin[e]);
+  return{...q,r,p:q.p.map((p,k)=>{const e=k>>1;if(q.own===1)return[out(p[0])*max(0,(abs(p[0])+q.r[e])*WIDE(p[2])-r[e]),-.02+(p[1]+.02)*DEEP(p[2]),p[2]];return q.side&&arm(p)?[p[0]-out(p[0])*IN,p[1],p[2]]:p})}};

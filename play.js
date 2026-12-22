@@ -6,7 +6,7 @@ import {FINISH,RUN} from './world.js';
 import {RoadMap} from './map.js';
 import {ROADS,keyOf,opened,saved,go} from './roads.js';
 import {Menu} from './menu.js';
-import {RIVALS,LONGEST,riders} from './riders.js';
+import {RIDERS,RIVALS,LONGEST,riders} from './riders.js';
 import {WEAR,worn,wear,finishing} from './style.js';
 import {Pace,periodOf} from './pace.js';
 import {kept,keep as keepQ,NAMES,WORDS,choice} from './quality.js';
@@ -65,19 +65,20 @@ export async function play({level,frame,stats,D,cv,say,Q,setSize,cut,ts,light,br
     ['Win the race in the canyon','race','canyon',t=>t.r>1,t=>t.t?`Your best time is ${t.t.toFixed(1)} s.`:'First one to the bottom.']];
   const onOff=(t,on,flip,note)=>({t,v:on?'On':'Off',turn:flip,note});
   // who rides: the name over the player's head and whom they race. both show on the two riders behind the menu at once
-  const naming=go=>({t:'Your name',field:{value:riders.typed,max:LONGEST,hint:'You',set:s=>{riders.name=s}},note:'It stands over your head on the road.',go}),
-    rival=()=>({t:'Rival',v:riders.them,note:RIVALS[riders.rival].about,turn:d=>{const k=Object.keys(RIVALS),i=k.indexOf(riders.rival);riders.rival=k[(i+d+k.length)%k.length];g.mate?.swap()}}),
+  const naming=go=>({t:'Your name',field:{value:riders.typed,max:LONGEST,hint:riders.plain,set:s=>{riders.name=s}},note:'It stands over your head on the road.',go}),
+    rider=()=>({t:'Ride as',v:RIDERS[riders.me].name,note:RIDERS[riders.me].about,turn:d=>{const k=Object.keys(RIDERS);riders.me=k[(k.indexOf(riders.me)+d+k.length)%k.length];g.swap()}}),
+    rival=()=>{const k=riders.rivals;return{t:'Rival',v:riders.them,note:k.length>1?RIVALS[riders.rival].about:`You ride as ${RIDERS[riders.me].name}, so ${riders.them} is the one to beat.`,...(k.length>1?{turn:d=>{riders.rival=k[(k.indexOf(riders.rival)+d+k.length)%k.length];g.swap()}}:{})}},
     ready=()=>{if(!riders.asked)riders.name='';M.open('main')};
   const PAGES={
-    hello:{title:'Who is riding?',items:()=>[naming(()=>M.move(1)),rival(),{t:'Ready',gap:true,note:'You can change both later, under Play and Settings.',go:ready}]},
+    hello:{title:'Who is riding?',items:()=>[naming(()=>M.move(1)),rider(),rival(),{t:'Ready',gap:true,note:'You can change both later, under Play and Settings.',go:ready}]},
     main:{items:()=>[{t:'Play',go:()=>M.to('play')},{t:'Challenges',go:()=>M.to('goals')},{t:'Customize',go:()=>M.to('wear')},{t:'Settings',go:()=>M.to('settings')},{t:'Quit',gap:true,go:()=>M.to('quit')}]},
     play:{title:'Play',items:()=>{const t=kept_(where),shut=!isOpen(where),why='Win the race on the coast to open the canyon.';return[
       {t:`Race ${riders.them}`,off:shut,note:shut?why:'First one to the bottom.'+(t.t?` Your best time is ${t.t.toFixed(1)} s.`:''),go:()=>start('race',where)},
       {t:'Endless',off:shut,note:shut?why:'No finish line. Ride until you fall.'+(t.e?` Your farthest is ${far(t.e)}.`:''),go:()=>start('endless',where)},
-      rival(),
+      rider(),rival(),
       {t:'Road',v:cap(called(where))+(shut?' (locked)':''),note:shut?why:'Which road you ride.',turn:d=>{const i=ROADS.findIndex(r=>r.name===where);where=ROADS[(i+d+ROADS.length)%ROADS.length].name}},back]}},
     goals:{title:'Challenges',items:()=>[...goals().map(([t,m,n,ok,note])=>{const shut=!isOpen(n),k=kept_(n),done=!shut&&!!ok(k);return{t,done,off:shut,v:done?'Done':shut?'Locked':'',note:shut?'Win the race on the coast to open the canyon.':note(k),go:()=>start(m,n)}}),back]},
-    wear:{title:'Customize',items:()=>[...Object.entries(WEAR).map(([k,q])=>({t:q.word,v:q.of[worn(k)][0],turn:d=>wear(k,d),note:'You see it on the rider at once.'})),back]},
+    wear:{title:'Customize',items:()=>[rider(),...(riders.me!=='me'?[]:Object.entries(WEAR)).map(([k,q])=>({t:q.word,v:q.of[worn(k)][0],turn:d=>wear(k,d),note:'You see it on your rider at once.'})),back]},
     settings:{title:'Settings',items:()=>[naming(()=>M.move(1)),{t:'Picture quality',v:WORDS[inUse()]+(level.auto?` (${WORDS[level.name]})`:''),go:()=>M.to('quality',OPTS.indexOf(inUse())),note:'How much the graphics card has to draw.'},onOff('Sound',!snd.off,sound),...(bright()?[onOff('HDR',hdr,shine,'The sun brighter than white.')]:[]),onOff('Full screen',!!document.fullscreenElement,wide),{t:'Controls',go:()=>M.to('keys')},back]},
     quality:{title:'Picture quality',items:()=>[...OPTS.map(n=>({t:WORDS[n],v:n===inUse()?'In use':'',go:()=>use(n),note:ABOUT[n]+(n!==inUse()?' The game loads again.':'')+(WEAK?'\nIf this computer has a second, faster graphics card, Windows lets the browser use it: Settings, System, Display, Graphics.':'')})),back]},
     keys:{title:'Controls',items:()=>[...[['Steer','← →'],['Tuck, to go faster','↑'],['Slide','Space'],['Start over','R'],['Pause','Esc'],['Film a clip','C']].map(([t,v])=>({t,v,note:t==='Slide'?'Tap to tighten your line, hold to slow down.':t==='Film a clip'?'Starts the ride over and records it. C again stops it.':'With a gamepad: stick to steer, A to slide, left trigger to tuck, Start to pause.'})),back]},
