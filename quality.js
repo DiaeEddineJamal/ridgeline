@@ -1,0 +1,35 @@
+// How much picture this computer is asked for. Four levels, picked by a short speed test before anything big is loaded, or by the player (Q). ?q=low in the address picks one for this visit only.
+// a level says:
+//   area            pixels drawn at size 1. min, max: how far the size may move from there while riding (pace.js), as a share of width and height
+//   out             up to how many pixels the picture is built up to on a finer screen. 0: the browser stretches it
+//   tex             textures at 1 / this width
+//   shade, rider    dots along the side of the two shade maps of the surroundings, and of the riders' own
+//   fine            whether the second, finer map close to the camera is drawn
+//   lod, reach      how far off the detailed shapes are kept, and how far off small plants and stones are drawn at all, as a share of the usual distance. trees keep at least the usual one: their plainest shapes don't bear being seen close by
+//   body            the same for the riders' own shapes
+//   shirt           steps a second for the cloth, his own and the other rider's
+//   corners, haze   shade in corners; how many looks along each line of sight for the sunlit haze
+//   taps            how many looks a soft edge of a rider's shade takes, near1: single leaves drawn right before the camera
+export const LEVELS={
+  low:   {area:1280*720, min:.5, max:1,   out:0,    tex:2,shade:1024,rider:1024,fine:false,lod:.36,reach:.55,body:.3,shirt:[120,0],  corners:false,haze:7, taps:6, near1:false},
+  medium:{area:1600*900, min:.6, max:1,   out:0,    tex:1,shade:2048,rider:1024,fine:true, lod:.62,reach:.8, body:.6,shirt:[240,120], corners:true, haze:10,taps:8, near1:true},
+  high:  {area:1920*1080,min:.65,max:1,   out:5.4e6,tex:1,shade:2048,rider:2048,fine:true, lod:1,  reach:1,  body:1, shirt:[240,180],corners:true, haze:14,taps:12,near1:true},
+  ultra: {area:1920*1080,min:.85,max:1.4, out:8.3e6,tex:1,shade:4096,rider:2048,fine:true, lod:1.9,reach:1.6,body:1.8,shirt:[240,240],corners:true, haze:20,taps:12,near1:true}};
+export const NAMES=Object.keys(LEVELS),WORDS={auto:'Auto',low:'Low',medium:'Medium',high:'High',ultra:'Ultra'};
+const KEY='low-sun-quality',read=()=>{try{return JSON.parse(localStorage.getItem(KEY))||{}}catch(e){return{}}};
+export const kept=read(),keep=o=>{Object.assign(kept,o);try{localStorage.setItem(KEY,JSON.stringify(kept))}catch(e){}};
+// the player's choice: a level or 'auto'
+export const choice=()=>NAMES.includes(kept.pick)?kept.pick:'auto';
+// ---------- how fast the graphics card is: the same small sum many times over, for a sixth of a second, so that a card that sleeps has time to wake. the best round counts. ms for a round
+export async function probe(D){
+  const m=D.createShaderModule({code:'@group(0) @binding(0) var<storage,read_write> o:array<vec4f>;@compute @workgroup_size(8,8) fn main(@builtin(global_invocation_id) g:vec3u){var v=vec4f(vec2f(g.xy)*.001,.3,.7);for(var i=0;i<100;i++){v=fract(v*v.yzwx*1.37+v.zwxy*.71+.137);}o[g.y*512u+g.x]=v;}'}),
+    p=await D.createComputePipelineAsync({layout:'auto',compute:{module:m,entryPoint:'main'}}),b=D.createBuffer({size:512*512*16,usage:GPUBufferUsage.STORAGE}),g=D.createBindGroup({layout:p.getBindGroupLayout(0),entries:[{binding:0,resource:{buffer:b}}]});
+  let best=1e9;const N=8;for(const t=performance.now();performance.now()-t<170;){const t0=performance.now(),e=D.createCommandEncoder(),k=e.beginComputePass();k.setPipeline(p);k.setBindGroup(0,g);for(let i=0;i<N;i++)k.dispatchWorkgroups(64,64);k.end();D.queue.submit([e.finish()]);await D.queue.onSubmittedWorkDone();best=Math.min(best,(performance.now()-t0)/N)}
+  b.destroy();return best}
+export const levelFor=ms=>ms<FAST[0]?'high':ms<FAST[1]?'medium':'low',FAST=[.45,.55];
+// the level for this visit. a laptop on battery is several times slower than on the mains, so that a level was too much is believed for one day only. auto never picks ultra, and never goes back above a level that proved too much for this card (kept.most, see pace.js)
+export async function level(D,info,ask){
+  const who=`${info.vendor||''} ${info.architecture||''}`.trim();if(kept.card!==who)keep({card:who,ms:undefined,most:undefined,fit:undefined});
+  const pick=NAMES.includes(ask)?ask:choice();if(pick!=='auto')return{name:pick,...LEVELS[pick],auto:false,who};
+  if(!(kept.ms>0))keep({ms:info.isFallbackAdapter?99:await probe(D)});
+  const n=NAMES.indexOf(levelFor(kept.ms)),m=Date.now()-kept.when<864e5?NAMES.indexOf(kept.most):-1,name=NAMES[m>=0?Math.min(n,m):n];return{name,...LEVELS[name],auto:true,who}}

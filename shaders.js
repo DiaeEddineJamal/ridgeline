@@ -48,12 +48,13 @@ fn envB(f0:vec3f,r:f32,nv:f32)->vec3f{let c0=vec4f(-1.,-.0275,-.572,.022);let c1
 fn rot2(a:f32)->mat2x2f{let c=cos(a);let s=sin(a);return mat2x2f(c,s,-s,c);}
 const PD=array<vec2f,12>(vec2f(-.326,-.406),vec2f(-.840,-.074),vec2f(-.696,.457),vec2f(-.203,.621),vec2f(.962,-.195),vec2f(.473,-.480),vec2f(.519,.767),vec2f(.185,-.893),vec2f(.507,.064),vec2f(.896,.412),vec2f(-.322,-.933),vec2f(-.792,-.598));
 // rider's shadow: softens with distance from the caster, as the real sun's does. y = metres of blocker behind the surface
+const TAPS=12; // main.js puts in what the level says (quality.js)
 var<private> soft_:f32=.0021;
 fn shadowR(P:vec3f,N:vec3f,px:vec2f)->vec2f{let nl=dot(N,F.sun.xyz);let P1=vec4f(P+N*(.004+.010*(1.-sat(nl))),1.);
  // the map holds two views side by side, one round each rider
  for(var k=0;k<2;k++){var q:vec4f;if(k==0){q=F.sunR*P1;}else{q=F.sunR2*P1;}if(any(abs(q.xy)>vec2f(.99))||q.z>1.){continue;}let uv=vec2f((q.x*.5+.5+abs(F.who.x-f32(k)))*.5,q.y*-.5+.5);let R=rot2(noiseT(px)*6.283);let S=vec2f(.5,1.)/F.sunS.zw;var bz=0.;var bn=0.;let dim=vec2f(textureDimensions(shR));
-  for(var i=0;i<12;i++){let o=R*PD[i]*min(.035,.012+q.z*F.sunS.y*.004)*S;let z=textureLoad(shR,vec2i(clamp((uv+o)*dim,vec2f(0.),dim-1.)),0);if(z<q.z-.0002){bz+=z;bn+=1.;}}
-  if(bn<.5){continue;}bz/=bn;let dist=(q.z-bz)*F.sunS.y;let rad=clamp(dist*.0047,soft_,.09)*S;var s=0.;for(var i=0;i<12;i++){s+=textureSampleCompareLevel(shR,sC,uv+R*PD[i]*rad,q.z-.0002);}return vec2f(s/12.,dist);}
+  for(var i=0;i<TAPS;i++){let o=R*PD[i]*min(.035,.012+q.z*F.sunS.y*.004)*S;let z=textureLoad(shR,vec2i(clamp((uv+o)*dim,vec2f(0.),dim-1.)),0);if(z<q.z-.0002){bz+=z;bn+=1.;}}
+  if(bn<.5){continue;}bz/=bn;let dist=(q.z-bz)*F.sunS.y;let rad=clamp(dist*.0047,soft_,.09)*S;var s=0.;for(var i=0;i<TAPS;i++){s+=textureSampleCompareLevel(shR,sC,uv+R*PD[i]*rad,q.z-.0002);}return vec2f(s/f32(TAPS),dist);}
  return vec2f(1.,0.);}
 // sun on the still world: a fine shadow map close to the rider, a wide one round that, the traced value stored in the ground further off.
 // the sun is half a degree wide, so a tree forty metres away throws a soft shade and a stone beside the wheel a sharp one. edge*: x = how wide the soft edge is here, from how far off the thing is
@@ -134,7 +135,7 @@ fn sunSpec(N:vec3f,V:vec3f,L:vec3f,r:f32,f0:vec3f)->vec3f{let H=normalize(V+L);l
 `;
 export const SKIN=/*wgsl*/`
 struct U{n:u32,ncl:u32,kp:u32,kl:u32,kw:u32,oc:u32,ob:u32,on:u32,od:u32,ns:u32,x:u32,y:u32}; // kw parts of the crease field: their amounts start at dyn[oc], their shapes at bP[ob]. the net that moves the shirt (cloth.js): which of its points move each of the first ns points, from bP[on]. from dyn[od] on two for each point of it: how far it is off and how loose it hangs, and where the stored shape has it
-@group(0) @binding(0) var<uniform> U_:U;
+@group(0) @binding(0) var<uniform> U_:U; // x: where in bL the list of the points to work out begins, y: how many there are
 @group(0) @binding(1) var<storage,read> rest:array<vec4f>;   // xyz, part
 @group(0) @binding(2) var<storage,read> bind_:array<vec4u>;  // bone ids, weights packed, then the two directions of the cloth at this point
 @group(0) @binding(3) var<storage,read> bP:array<u32>;
@@ -144,7 +145,7 @@ struct U{n:u32,ncl:u32,kp:u32,kl:u32,kw:u32,oc:u32,ob:u32,on:u32,od:u32,ns:u32,x
 @group(0) @binding(7) var<storage,read_write> pos:array<vec4f>;
 @group(0) @binding(8) var<storage,read_write> prt:array<vec4f>;
 fn rq(q:vec4f,v:vec3f)->vec3f{return v+2.*cross(q.xyz,cross(q.xyz,v)+q.w*v);}
-@compute @workgroup_size(64) fn main(@builtin(global_invocation_id) g:vec3u){let i=g.x;if(i>=U_.n){return;}
+@compute @workgroup_size(64) fn main(@builtin(global_invocation_id) g:vec3u){if(g.x>=U_.y){return;}let i=bL[U_.x+g.x];
  var v=rest[i].xyz;
  if(i<U_.ncl){let g4=U_.kp/4u;for(var k=0u;k<g4;k++){let c=dyn[k];let o=i*g4*3u+k*3u;let a=unpack4x8snorm(bP[o])*127.;let b=unpack4x8snorm(bP[o+1u])*127.;let d=unpack4x8snorm(bP[o+2u])*127.;
   v+=c.x*a.xyz+c.y*vec3f(a.w,b.xy)+c.z*vec3f(b.zw,d.x)+c.w*d.yzw;}}
@@ -183,8 +184,8 @@ fn rq(q:vec4f,v:vec3f)->vec3f{return v+2.*cross(q.xyz,cross(q.xyz,v)+q.w*v);}
  if(i<U_.ncl){var w=mL[U_.n+i].xyz;let g4=U_.kw/4u;for(var k=0u;k<g4;k++){let c=dyn[U_.oc+k];let o=U_.ob+i*g4*3u+k*3u;let a=unpack4x8snorm(bP[o])*127.;let b=unpack4x8snorm(bP[o+1u])*127.;let d=unpack4x8snorm(bP[o+2u])*127.;w+=c.x*a.xyz+c.y*vec3f(a.w,b.xy)+c.z*vec3f(b.zw,d.x)+c.w*d.yzw;}
   w*=crisp;let s=unpack4x8snorm(bind_[i].z).xyz;let t=unpack4x8snorm(bind_[i].w).xyz;prt[U_.n+i]=vec4f(w.x*s*s+2.*w.y*s*t+w.z*t*t,0.);prt[U_.n+U_.ncl+i]=vec4f(w.x*s.xxy*s.yzz+w.y*(s.xxy*t.yzz+t.xxy*s.yzz)+w.z*t.xxy*t.yzz,0.);}}`;
 export const NORM=/*wgsl*/`
-@group(0) @binding(0) var<storage,read> pos:array<vec4f>;@group(0) @binding(1) var<storage,read> off:array<u32>;@group(0) @binding(2) var<storage,read> adj:array<u32>;@group(0) @binding(3) var<storage,read_write> nor:array<vec4f>;
-@compute @workgroup_size(64) fn main(@builtin(global_invocation_id) g:vec3u){let i=g.x;if(i+1u>=arrayLength(&off)){return;}let p=pos[i].xyz;var n=vec3f(0.);var c=vec3f(0.);var e=0.;var m=0.;for(var k=off[i];k<off[i+1u];k++){let a=pos[adj[2u*k]].xyz-p;let b=pos[adj[2u*k+1u]].xyz-p;n+=cross(a,b);c+=a+b;e+=dot(a,a)+dot(b,b);m+=2.;}
+@group(0) @binding(0) var<storage,read> pos:array<vec4f>;@group(0) @binding(1) var<storage,read> off:array<u32>;@group(0) @binding(2) var<storage,read> adj:array<u32>;@group(0) @binding(3) var<storage,read_write> nor:array<vec4f>;@group(0) @binding(4) var<storage,read> list:array<u32>;
+@compute @workgroup_size(64) fn main(@builtin(global_invocation_id) g:vec3u){if(g.x>=arrayLength(&list)){return;}let i=list[g.x];let p=pos[i].xyz;var n=vec3f(0.);var c=vec3f(0.);var e=0.;var m=0.;for(var k=off[i];k<off[i+1u];k++){let a=pos[adj[2u*k]].xyz-p;let b=pos[adj[2u*k+1u]].xyz-p;n+=cross(a,b);c+=a+b;e+=dot(a,a)+dot(b,b);m+=2.;}
  // w: how hollow the surface is here, as a share of the mesh spacing. positive in a fold's valley
  let N=n/max(length(n),1e-12);nor[i]=vec4f(N,dot(c,N)/max(sqrt(e*m),1e-7));}`;
 export const RIDER=/*wgsl*/`
@@ -1143,7 +1144,7 @@ export const FX=/*wgsl*/`${WIDE}
 struct SO{@builtin(position) p:vec4f,@location(0) q:vec2f};
 @vertex fn vsV(@builtin(vertex_index) i:u32)->SO{var o:SO;o.q=vec2f(f32(i&1u)*4.-1.,f32(i>>1u)*4.-1.);o.p=vec4f(o.q,0.,1.);return o;}
 fn lz(p:vec2i)->f32{return .05/max(textureLoad(dep,clamp(p,vec2i(0),vec2i(F.res.xy)-1),0),1e-6);} // sky counts as 50 km, which a half float still holds
-@fragment fn fsV(o:SO)->@location(0) vec4f{let d0=F.cF.xyz+F.cR.xyz*o.q.x+F.cU.xyz*o.q.y;let l=length(d0);let dir=d0/l;let z=lz(vec2i(o.p.xy*4.));let tm=min(z*l,130.);let c=dot(dir,F.sun.xyz);let g=.74;let ph=(1.-g*g)/pow(1.+g*g-2.*g*c,1.5)/(4.*PI)+.02;var s=0.;let j=noiseT(o.p.xy);const n=14;
+@fragment fn fsV(o:SO)->@location(0) vec4f{let d0=F.cF.xyz+F.cR.xyz*o.q.x+F.cU.xyz*o.q.y;let l=length(d0);let dir=d0/l;let z=lz(vec2i(o.p.xy*4.));let tm=min(z*l,130.);let c=dot(dir,F.sun.xyz);let g=.74;let ph=(1.-g*g)/pow(1.+g*g-2.*g*c,1.5)/(4.*PI)+.02;var s=0.;let j=noiseT(o.p.xy);const LOOKS=14;const n=LOOKS;
  for(var i=0;i<n;i++){let t=(f32(i)+j)/f32(n);let d=tm*t*t;let P=F.cam.xyz+dir*d;let q=F.sunW*vec4f(P,1.);var v=1.;if(max(abs(q.x),abs(q.y))<.985&&q.z>0.&&q.z<1.){v=textureSampleCompareLevel(shW,sC,q.xy*vec2f(.5,-.5)+.5,q.z-.001);}s+=v*2.*t*exp(-d*.004-max(P.z-F.cam.z-6.,0.)*.03);}
  // close round the sun it glows; a hand's breadth away the air of the near hundred metres is clear, or trunks and shaded crowns go flat. dry haze scatters nearly white
  let gl=mix(.36,1.,smoothstep(.93,.996,c));
