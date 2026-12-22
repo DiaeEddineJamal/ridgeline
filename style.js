@@ -28,5 +28,7 @@ const kept=who=>who==='me'?has:has[who]&&typeof has[who]==='object'?has[who]:has
 export const worn=(who,k)=>{const i=kept(who)[k]|0;return WEAR[who][k].of[i]?i:0};
 // n goes up with every change, so that the numbers are sent only then. of: those of one rider
 export const look={n:1,finish:true,size:ORDER.length*16,of(who){const o=new Float32Array(ORDER.length*4),get=k=>WEAR[who][k]?.of[worn(who,k)][1];ORDER.forEach((k,i)=>{let v=get(k);if(v==='shirt')v=get('shirt');o.set(v?[...v,1]:[0,0,0,0],i*4)});o[7]=look.finish?1:0;return o}};
+// the same colour for the screen, as a small square in the menu. trousers are given as what their cloth is multiplied with
+export const chip=(who,k)=>{let v=WEAR[who][k].of[worn(who,k)][1];if(v==='shirt')return chip(who,'shirt');v=k==='trousers'?v.map((x,i)=>x*(who==='nico'?[.20,.145,.085]:[.066,.078,.102])[i]):v||[.62,.60,.55];return`rgb(${v.map(x=>Math.round(255*Math.min(1,x*1.25)**(1/2.2))).join(' ')})`};
 export const wear=(who,k,d)=>{const n=WEAR[who][k].of.length;kept(who)[k]=(worn(who,k)+d+n)%n;try{localStorage.setItem(KEY,JSON.stringify(has))}catch(e){}look.n++};
 export const finishing=on=>{if(look.finish!==on){look.finish=on;look.n++}};
