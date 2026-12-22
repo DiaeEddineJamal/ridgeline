@@ -10,11 +10,12 @@
 //   shirt           steps a second for the cloth, his own and the other rider's
 //   corners, haze   shade in corners; how many looks along each line of sight for the sunlit haze
 //   taps            how many looks a soft edge of a rider's shade takes, near1: single leaves drawn right before the camera
+//   sea             water whose waves meet and break, with the clouds mirrored in it (shaders.js: seaHQ)
 export const LEVELS={
   low:   {area:1280*720, min:.5, max:1,   out:0,    tex:2,shade:1024,rider:1024,fine:false,lod:.36,reach:.55,body:.3,shirt:[120,0],  corners:false,haze:7, taps:6, near1:false},
   medium:{area:1600*900, min:.6, max:1,   out:0,    tex:1,shade:2048,rider:1024,fine:true, lod:.62,reach:.8, body:.6,shirt:[240,120], corners:true, haze:10,taps:8, near1:true},
-  high:  {area:1920*1080,min:.65,max:1,   out:5.4e6,tex:1,shade:2048,rider:2048,fine:true, lod:1,  reach:1,  body:1, shirt:[240,180],corners:true, haze:14,taps:12,near1:true},
-  ultra: {area:1920*1080,min:.85,max:1.4, out:8.3e6,tex:1,shade:4096,rider:2048,fine:true, lod:1.9,reach:1.6,body:1.8,shirt:[240,240],corners:true, haze:20,taps:12,near1:true}};
+  high:  {area:1920*1080,min:.65,max:1,   out:5.4e6,tex:1,shade:2048,rider:2048,fine:true, lod:1,  reach:1,  body:1, shirt:[240,180],corners:true, haze:14,taps:12,near1:true,sea:true},
+  ultra: {area:1920*1080,min:.85,max:1.4, out:8.3e6,tex:1,shade:4096,rider:2048,fine:true, lod:1.9,reach:1.6,body:1.8,shirt:[240,240],corners:true, haze:20,taps:12,near1:true,sea:true}};
 export const NAMES=Object.keys(LEVELS),WORDS={auto:'Auto',low:'Low',medium:'Medium',high:'High',ultra:'Ultra'};
 const KEY='low-sun-quality',read=()=>{try{return JSON.parse(localStorage.getItem(KEY))||{}}catch(e){return{}}};
 export const kept=read(),keep=o=>{Object.assign(kept,o);try{localStorage.setItem(KEY,JSON.stringify(kept))}catch(e){}};
