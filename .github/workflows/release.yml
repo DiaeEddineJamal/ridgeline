@@ -5,6 +5,7 @@ on:
   push:
     branches: [main]
     paths-ignore: ['**.md']
+  workflow_dispatch:   # or by hand: Actions, Release, Run workflow
 permissions:
   contents: write
 concurrency: release
