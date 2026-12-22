@@ -7,16 +7,31 @@ function h2(i,j){let x=(Math.imul(i,374761393)+Math.imul(j,668265263))|0;x=Math.
 export function noise(x,y){const i=Math.floor(x),j=Math.floor(y);let a=x-i,b=y-j;a=a*a*(3-2*a);b=b*b*(3-2*b);return mix(mix(h2(i,j),h2(i+1,j),a),mix(h2(i,j+1),h2(i+1,j+1),a),b)*2-1}
 export function fbm(x,y,o=5){let s=0,a=.5;for(let k=0;k<o;k++){s+=a*noise(x,y);x=x*2.03+17.1;y=y*2.03-9.7;a*=.5}return s}
 // ---------- the place. what differs from run to run is in run-<name>.js, use() puts one in. whoever imports these names always sees the run in use
-export let RUN,COURSE,TOP,FINISH,PARK,JOINT,hillAt,ledgeAt,profile;
-export const use=run=>{RUN=run;({COURSE,TOP,FINISH,PARK,JOINT,hillAt,ledgeAt,profile}=run.make({RHW,clamp,mix,sst,noise,fbm}))};
+export let RUN,COURSE,TOP,FINISH,PARK,JOINT,hillAt,ledgeAt,profile;let ring=null;   // ring: the road that is closed right now, see round()
+export const use=run=>{RUN=run;let ground;({COURSE,TOP,FINISH,PARK,JOINT,hillAt,ledgeAt,profile:ground}=run.make({RHW,clamp,mix,sst,noise,fbm}));profile=(s,u)=>ring?.under(s)>0?floor(u):ground(s,u)};
+// in the tunnel: a gutter, a kerb, a walkway along the wall
+export const BORE=5.35,WALK=4.24;const floor=u=>Math.abs(u)<WALK?-.07:.16;
 use(coast);
 // JOINT: where a road is tied to the world: at which metre of it, at which place and height, and which way it heads there. without one it starts at 0,0, TOP high, heading 0
 export class Path{
   constructor(segs=COURSE,step=.5,tie=segs===COURSE&&JOINT){this.step=step;const X=[],Y=[],Z=[],H=[],K=[],G=[];let x=0,y=0,z=TOP,h=0,k0=0,g0=segs[0][2];
     for(const[len,k1,g1]of segs){const n=Math.round(len/step);for(let i=0;i<n;i++){const w=sst(0,1,(i+.5)/n),k=mix(k0,k1,w),g=mix(g0,g1,w);X.push(x);Y.push(y);Z.push(z);H.push(h);K.push(k);G.push(g);h+=k*step;x+=Math.sin(h)*step;y+=Math.cos(h)*step;z-=g*step}k0=k1;g0=g1}
     if(tie){const i=Math.round(tie.at/step),a=tie.h-H[i],c=Math.cos(a),q=Math.sin(a),x0=X[i],y0=Y[i],z0=Z[i];for(let j=0;j<X.length;j++){const dx=X[j]-x0,dy=Y[j]-y0;X[j]=tie.x+dx*c+dy*q;Y[j]=tie.y-dx*q+dy*c;Z[j]+=tie.z-z0;H[j]+=a}}
-    Object.assign(this,{X,Y,Z,H,K,G,n:X.length,len:X.length*step})}
-  at(s){const f=clamp(s/this.step,0,this.n-1.001),i=Math.floor(f),t=f-i,L=a=>mix(a[i],a[i+1],t);return{x:L(this.X),y:L(this.Y),z:L(this.Z),h:L(this.H),k:L(this.K),g:L(this.G)}}
+    Object.assign(this,{X,Y,Z,H,K,G,n:X.length,len:X.length*step});this.ends=null;if(segs===COURSE&&RUN.LOOP)this.close(RUN.LOOP)}
+  // ---------- a ride without an end. the road goes into a tunnel (in: at which metre), and in the middle of a long bend down there, where neither mouth can be seen, its end and its beginning are the same place: the tunnel that leads to metre 0 is
+  // built once more behind the end, metre by metre the same, only moved. so whoever comes to the place 'out' is set back by L metres and by D in the world, and nothing in the picture changes (Ride.wrap in game.js, move in main.js)
+  // tail: the pieces from metre 'from' to 'out'. lead: the pieces from there to metre 0, x marks the bend whose curvature is found here, so that both ends head the same way. mouth: where the road comes out into the open
+  close({in:into,from,tail,lead,x,mouth=.5}){const e=this.step,run=(segs,k0,g0,p)=>{const l=[];let{x,y,z,h}=p;for(const[len,k1,g1]of segs){const n=Math.round(len/e);for(let i=0;i<n;i++){const w=sst(0,1,(i+.5)/n),k=mix(k0,k1,w),g=mix(g0,g1,w);l.push([x,y,z,h,k,g]);h+=k*e;x+=Math.sin(h)*e;y+=Math.cos(h)*e;z-=g*e}k0=k1;g0=g1}l.end={x,y,z,h,k:k0,g:g0};return l};
+    const p=this.at(from),T=run(tail,p.k,p.g,p),B=T.end,N=lead.reduce((a,q)=>a+q[0],0),turned=c=>run(lead.map((q,i)=>x.includes(i)?[q[0],c,q[2]]:q),B.k,B.g,{x:0,y:0,z:0,h:B.h});
+    let a=-.03,b=.03;for(let i=0;i<60;i++){const c=(a+b)/2;turned(c).end.h<this.H[0]?a=c:b=c}const A=turned((a+b)/2),o=[this.X[0]-A.end.x,this.Y[0]-A.end.y,this.Z[0]-A.end.z];for(const q of A)for(let j=0;j<3;j++)q[j]+=o[j];
+    const n=Math.round(from/e),all=[...A,...Array.from({length:n},(_,i)=>[this.X[i],this.Y[i],this.Z[i],this.H[i],this.K[i],this.G[i]]),...T],out=from+T.length*e,first=-N,L=out-first,D=[B.x-A[0][0],B.y-A[0][1],B.z-A[0][2]];all.push([B.x,B.y,B.z,B.h,B.k,B.g]);
+    this.ends={into,mouth,out,first,L,D,row:all}}
+  // whether the road is closed: only on an endless ride. every other ride has the road as it always was
+  round(on){this.ring=on&&this.ends||null;ring=this.ring?this:null}
+  // how many metres it is from the place s, under the ground, to the nearest mouth. 0: in the open
+  under(s){const q=this.ring;return !q?0:s>q.into?Math.min(s-q.into,q.out+q.mouth-q.first-s):s<q.mouth?q.mouth-s:0}
+  at(s){const q=this.ring;if(q){let k=0;if(s>q.out){s-=q.L;k=1}else if(s<q.first){s+=q.L;k=-1}const f=clamp((s-q.first)/this.step,0,q.row.length-1.001),i=Math.floor(f),t=f-i,a=q.row[i],b=q.row[i+1],L=j=>a[j]+(b[j]-a[j])*t;return{x:L(0)+k*q.D[0],y:L(1)+k*q.D[1],z:L(2)+k*q.D[2],h:L(3),k:L(4),g:L(5)}}
+    const f=clamp(s/this.step,0,this.n-1.001),i=Math.floor(f),t=f-i,L=a=>mix(a[i],a[i+1],t);return{x:L(this.X),y:L(this.Y),z:L(this.Z),h:L(this.H),k:L(this.K),g:L(this.G)}}
 }
 export const crown=u=>.035*(1-(u/RHW)**2)-(Math.abs(u)>RHW?.03:0);
 export const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],nrm=a=>{const l=Math.hypot(...a)||1;return[a[0]/l,a[1]/l,a[2]/l]},sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],mul=(a,s)=>[a[0]*s,a[1]*s,a[2]*s],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];

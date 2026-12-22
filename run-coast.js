@@ -21,7 +21,9 @@
 //   LEE, HIDDEN                    LEE false: no plants or earth are added on the bank below the road for somebody who falls down it. HIDDEN: the file with the land that nobody on the road sees (build/lee.mjs), drawn only in such a fall. left out: none
 //   SHADE                          true: land and rocks on other legs of the road, the road itself and the far hills throw shade on riders, cars and ground as well. left out: only what stands along the stretch being ridden. for roads that wind back and forth or run between hills
 //   GLOOM                          how dark the traced light round a rider must be (probes.json, mean of twelve, .08 to .15) before he counts as deep in a gorge and is given more of it. left out: .084, darker than any place on the coast
+//   LOOP                           how the road closes to a ring for an endless ride: through which tunnel, see close() in world.js. cape: a headland is raised over its first mouth. far: from here on the ground beside the road is left out then
 //   shaders(name, source)          may change parts of a shader and gives it back. a mark that is no longer there has to stop with an error
+import {LINING} from './lining.js';
 const RIGHT=[1.95,1.08,2.6],LOW=[1.75,.66,2.45],BEHIND=[-.70,1.08,2.95],SEA=[1.95,1.34,2.5],COAST=[1.95,1.14,2.5];
 export default{name:'coast',title:'Ridgeline',dir:'assets/',own:null,BENDS:[{at:322,end:470,v:20},{at:480,end:625,v:18.5}],TIPS:[146,180],MILD:[143,205],CROWNS:[[150,405],[595,690]],
 // the picture opens fully sideways, with the sun coming out from behind the rock, filmed from close by and low down, so that the rider stands against the sun
@@ -41,6 +43,9 @@ GULLS:[[82,[[25,5.4,74,15],[36,7.4,112,22],[12,4.4,58,11],[47,9.6,96,19],[29,9.5
 FLY:[[0,RIGHT],[200,RIGHT],[238,LOW],[256,LOW],[284,BEHIND],[392,BEHIND],[440,SEA],[560,SEA],[590,COAST],[850,RIGHT],[884,BEHIND],[936,BEHIND],[972,RIGHT]],
 MIDDLE:[300,400],HIDDEN:'lee.js',PLACES:[60,150,300,430,560,720,725,900,1040],TWICE:[720],SURVEY:[0,210,430,600,850],TEST:[70,210,330,430,600,850,1030],STOP:1178,
 NICO:{FIRST:46.2,FASTEST:38.9,SLOWEST:52,NEAR:[39,43],TIGHT:[38.9,42],DEMO:45.1,OWN:[480,700],RISE:[60,260],TIRE:[620,1000]},
+// where the road goes on an endless ride (see close() in world.js): under the headland at its end, round a long bend to the left and out again above
+LOOP:{in:1196,from:1209,tail:[[13,0,.22],[24,-1/220,.12]],lead:[[132,-1/220,.10],[24,.005,.09],[14,.005,.09],[20,0,.10],[12,0,.12]],x:[1,2],cape:true},
+shaders:(name,s)=>name==='world'?s+LINING:s,
 make({RHW,clamp,mix,sst,noise,fbm}){
 // ---------- the course: [length, curvature at the end (1/m, + = right), grade at the end]
 const COURSE=[[34,0,.12],[28,0,.17],[16,1/44,.17],[50,1/44,.145],[22,0,.16],[46,0,.215],[24,-1/72,.20],[40,-1/72,.16],[22,0,.145],[34,0,.15],[78,0,.225],[18,-1/36,.18],[38,-1/36,.13],[20,0,.15],[34,0,.21],[20,1/38,.17],[80,1/38,.125],[24,0,.15],[40,0,.22],[20,-1/58,.19],[44,-1/58,.155],[22,0,.17],[30,0,.18],[18,-1/64,.165],[14,-1/64,.165],[20,0,.18],[30,0,.165],[62,0,.215],[22,1/70,.19],[4,1/70,.185],[24,0,.18],[60,0,.205],[72,0,.155],[30,0,.23],[70,0,.25]];

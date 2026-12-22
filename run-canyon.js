@@ -1,6 +1,7 @@
 // The upper run of the coast: a canyon road that comes down from the rim through three hairpins and a gorge, and ends sixty metres before the first metre of the coast road, on the same mountain and under the same sun.
 // What a run may hold is told in run-coast.js. Everything here follows from ROAD: change a radius there and cars, events, camera and walls move along. Only Nico's times have to be found again (test/nico.mjs)
 import ROCKS from './run-canyon-rocks.js';
+import {LINING} from './lining.js';
 const D=Math.PI/180;
 // ---------- the road, piece by piece. [length in m, grade]: straight. [radius in m, degrees round, + to the right, grade]: a bend
 // the hairpins lie almost flat: whoever has braked for them must not gain speed again halfway round. the fast bends turn by 45 to 55 degrees: in a longer one riders fold up again before its end and are carried out
@@ -40,6 +41,8 @@ EVENTS:{rocks:ROCKS,works:[{at:on(14,.35),len:42,u:.75},{at:on(8,.55),len:42,u:.
 FLY:[[0,RIGHT],[on(4),RIGHT],[on(5,.1),BEHIND],[on(5,.9),BEHIND],[on(6),HIGH],[on(7,.1),BEHIND],[on(9,.9),BEHIND],[on(12),RIGHT],[on(14,.2),RIGHT],[on(14,.6),BEHIND],[on(16),RIGHT]],
 MIDDLE:[430,-420],PLACES:[on(1),on(3),on(5),on(6),on(7),on(8),on(9),on(11),on(14),on(15),on(18)],STOP:FINISH+37,PAR:78,EVEN:true,LEE:false,HIDDEN:'lee-canyon.js',SHADE:true,GLOOM:.12,
 NICO:{FIRST:67.5,FASTEST:56.1,SLOWEST:75.5,NEAR:[56.6,62.4],TIGHT:[56.1,61],DEMO:63.7,NERVE:{fear:[.85,-.2],brake:[10.5,8,7],up:1.07},OWN:[part(.41),part(.62)],RISE:[part(.0),part(.19)],TIRE:[part(.54),part(.91)],MOST:90},
+// the way back to the top (see close() in world.js): on through the tunnel behind the line and to the left, down into the mountain, in one long bend
+LOOP:{in:FINISH+70,from:FINISH+93,tail:[[8,0,.12],[24,-1/130,.10]],lead:[[248,-1/130,.10],[26,0,.10],[14,0,.14]],x:[0],far:FINISH+123},
 // the shaders of the coast, with what is different up here, and the lining of the tunnel (fsTun).
 // steep ground is papered along the road, which draws the picture out where a face runs across it, as inside these bends: there it goes by the distance from the road
 shaders(name,s){if(name!=='world')return s;const swap=(a,b)=>{if(!s.includes(a))throw new Error('canyon: not in the shaders: '+a);s=s.replace(a,()=>b)};
@@ -59,14 +62,7 @@ shaders(name,s){if(name!=='world')return s;const swap=(a,b)=>{if(!s.includes(a))
   // above the walls dry grass takes over from bare earth
   swap('let st=smoothstep(.36,.54,n1+.10*(n2-.5))','let high=rise*smoothstep(7.,14.,d)*f32(!wall);let st=smoothstep(.36,.54,n1+.10*(n2-.5)+.16*high)');swap('alb/=w;nn/=w;','alb/=w;nn/=w;alb=mix(alb,alb*vec3f(.92,.80,.50),high*st*.75);');
   // the tunnel: sprayed concrete with water stains down its walls, none over the vault and no joints (from the stop either would make it a ribbed pipe), nearly smooth, for the sun only grazes it, and lit as it was traced (nothing that moves comes between), a lamp in the crown at every twelfth metre of the road, a front of cut stone, and the earth over it
-  return s+`
-@fragment fn fsTun(o:VO)->FO{let V=normalize(F.cam.xyz-o.w);let L=F.sun.xyz;let E=F.sunE.rgb;let G=normalize(o.n);let kind=i32(o.a.w+.5);let P=o.w;near_(F.brd.x,.5);let uv=select(o.a.xy,P.xy,kind==2);let gx=dpdx(uv)*F.cF.w;let gy=dpdy(uv)*F.cF.w;let M3=frameOf(P,G,uv);var alb=vec3f(0.);var tn=vec3f(0.,0.,1.);var cav=1.;let n1=fb2(uv*vec2f(.21,.33)+5.);
- if(kind==0){let t=lum3(gd(6,uv/1.7,gx/1.7,gy/1.7));tn=gn(6,uv/1.7,gx/1.7,gy/1.7);let wet=smoothstep(.52,.74,vn2(vec2f(uv.x*.9,uv.y*.10+3.))*.6+n1*.4)*(1.-smoothstep(3.,5.5,min(uv.y,21.4-uv.y)));alb=vec3f(.225,.208,.182)*(1.+.35*(clamp(t/.13,.5,1.6)-1.))*(.72+.55*n1);alb*=1.-.45*wet;}
- else if(kind==1){let row=floor(uv.y/.46);let q=vec2f(uv.x/.92+.5*fract(row*.5)*1.+.13*h21(vec2f(row,3.)),uv.y/.46);let c=floor(q);let f=abs(fract(q)-.5);let e=max(length(gx),length(gy));let jt=max(smoothstep(.485-e*1.1,.497,f.x),smoothstep(.465-e*2.2,.49,f.y));let h=h21(c+7.);let u=uv/2.3+vec2f(h*3.,h*7.);let t=lum3(gd(4,u,gx/2.3,gy/2.3));tn=gn(4,u,gx/2.3,gy/2.3);tn=vec3f(tn.xy*1.3,tn.z);alb=mix(vec3f(.27,.225,.170),vec3f(.355,.300,.225),h)*clamp(t/.157,.45,1.7)*(.75+.5*n1);alb=mix(alb,vec3f(.115,.098,.078),jt*.75);cav=1.-.4*jt;alb*=1.-.35*smoothstep(.55,.8,vn2(vec2f(uv.x*1.3,uv.y*.16+9.)));}
- else{let t=gd(1,uv/2.4,gx/2.4,gy/2.4);tn=gn(1,uv/2.4,gx/2.4,gy/2.4);alb=mix(vec3f(lum3(t)),t,.4)*vec3f(1.12,1.04,.86)*(.75+.5*n1);}
- let N=normalize(M3*vec3f(tn.xy*select(1.1,.05,kind==0),max(tn.z,.2)));var sh=o.l.w;if(kind!=0){sh=shadowW(P,G,noiseT(o.p.xy),6,o.l.w)*shadowR(P,G,o.p.xy).x;}sh*=step(-.02,dot(G,L));var glow=vec3f(0.);if(kind==0){let q=vec2f(abs(fract(uv.x/12.+.5)-.5)*12.,abs(o.a.z));let e=vec2f(length(gx),length(gx)*.5)+.01;let m=1.-smoothstep(vec2f(.55,.11)-e*.5,vec2f(.55,.11)+e,q);glow=vec3f(2.6,1.75,.95)*m.x*m.y;}
- let am=alb*o.l.rgb*cav*(.75+.25*sat(dot(N,G)))+glow;let c=(alb/PI*sat(dot(N,L))+sunSpec(N,V,L,.8,vec3f(.035)))*E*sh+am;var fo:FO;fo.v=vel(o,1.,shr(am,c));fo.c=vec4f(fog(c,P),1.);return fo;}
-`},
+  return s+LINING},
 make({RHW,clamp,mix,sst,noise,fbm}){
 const TOP=0,PARK=[FINISH+21,-(RHW+1.72)],JOINT={at:FINISH+60,x:0,y:0,z:108,h:0};
 // ---------- the ground beside the road. on the way down the stack the hill is on one side and the drop on the other: which, follows from where the road heads

@@ -3,6 +3,7 @@
 // The bodies themselves are bars with round ends that follow the bones. The shaders ask them how much of the sky they take from the road and from each other (barL in shaders.js).
 import {place,crown,clamp,mix} from './world.js';
 import {xf} from './motion.js';
+import {below,around} from './loop.js';
 export const SOFT=60+4+144+16+4,MOST=4;           // vec4s, as in Frame after bn: prb, key, bar, dck, rnd
 const BARS=[ // from joint to joint: radius, how far along the first end sits, how far the second
   ['pelvis','neck_01',.135,-.06,.90],['neck_01','head',.118,.95,1.75],
@@ -10,15 +11,16 @@ const BARS=[ // from joint to joint: radius, how far along the first end sits, h
   ['thigh_l','calf_l',.082,.08,1],['thigh_r','calf_r',.082,.08,1],['calf_l','foot_l',.056,0,1],['calf_r','foot_r',.056,0,1],['heel_l','toe_l',.040,0,1],['heel_r','toe_r',.040,0,1]];
 const lum=c=>c[0]*.2126+c[1]*.7152+c[2]*.0722;
 export class Soft{
-  constructor(head,M,bnd,spots,path){const e=new Uint32Array(Uint8Array.from(atob(head.light),c=>c.charCodeAt(0)).buffer),f=this.C=new Float32Array(e.length*3);for(let i=0;i<e.length;i++){const v=e[i],k=2**((v>>>27)-24);f[i*3]=(v&511)*k;f[i*3+1]=(v>>>9&511)*k;f[i*3+2]=(v>>>18&511)*k}
+  constructor(head,M,bnd,spots,path,ns){this.ns=ns;const e=new Uint32Array(Uint8Array.from(atob(head.light),c=>c.charCodeAt(0)).buffer),f=this.C=new Float32Array(e.length*3);for(let i=0;i<e.length;i++){const v=e[i],k=2**((v>>>27)-24);f[i*3]=(v&511)*k;f[i*3+1]=(v>>>9&511)*k;f[i*3+2]=(v>>>18&511)*k}
     Object.assign(this,{head,path,spots,a:new Float32Array(SOFT*4),bone:n=>M.bones.indexOf(n)});
     const J=this.J={...M.joints};for(const s of['l','r']){const x=s==='l'?1:-1,E=J['lowerarm_'+s],W=J['hand_'+s];J['palm_'+s]=W.map((w,i)=>w+(w-E[i])*.42);J['heel_'+s]=[x*.198,.030,.042];J['toe_'+s]=[x*.206,-.165,.034]}
     this.of={palm_l:'middle_01_l',palm_r:'middle_01_r',heel_l:'foot_l',heel_r:'foot_r',toe_l:'foot_l',toe_r:'foot_r'};
     const p=M.parts.find(q=>q.name==='deck'),lo=[9,9,9],hi=[-9,-9,-9];for(let i=p.off;i<p.off+p.n;i++)for(let j=0;j<3;j++){const v=bnd[i*3+j];lo[j]=Math.min(lo[j],v);hi[j]=Math.max(hi[j],v)}this.deck={c:lo.map((v,i)=>(v+hi[i])/2),h:lo.map((v,i)=>(hi[i]-v)/2)};this.P=[null,null,null,null];this.b=new Float32Array(SOFT*4)}
   // the six colours at a place, low and high above the road, into a at o
-  at(x,y,s,o){const{ds,n,u:U,h:H}=this.head;let p=this.path.at(s);for(let i=0;i<2;i++){s=clamp(s+(x-p.x)*Math.sin(p.h)+(y-p.y)*Math.cos(p.h),0,this.path.len-2);p=this.path.at(s)}const u=(x-p.x)*Math.cos(p.h)-(y-p.y)*Math.sin(p.h),S=clamp(s/ds,0,n-1.001),i=Math.floor(S),fs=S-i,V=clamp((u-U[0])/(U[1]-U[0]),0,U.length-1.001),j=Math.floor(V),fu=V-j,a=this.a,C=this.C,nu=U.length;
+  at(x,y,s,o){const{ds,n,u:U,h:H}=this.head;let p=this.path.at(s);for(let i=0;i<2;i++){s+=(x-p.x)*Math.sin(p.h)+(y-p.y)*Math.cos(p.h);if(!this.path.ring)s=clamp(s,0,this.path.len-2);p=this.path.at(s)}const u=(x-p.x)*Math.cos(p.h)-(y-p.y)*Math.sin(p.h),S=clamp(s/ds,0,n-1.001),i=Math.floor(S),fs=S-i,V=clamp((u-U[0])/(U[1]-U[0]),0,U.length-1.001),j=Math.floor(V),fu=V-j,a=this.a,C=this.C,nu=U.length;
     for(let h=0;h<2;h++)for(let k=0;k<6;k++){const q=(o+h*6+k)*4;for(let c=0;c<3;c++){const g=(I,J)=>C[(((I*2+h)*nu+J)*6+k)*3+c];a[q+c]=mix(mix(g(i,j),g(i,j+1),fu),mix(g(i+1,j),g(i+1,j+1),fu),fs)}}
-    a[o*4+3]=p.z+crown(clamp(u,-3.7,3.7))+H[0];a[o*4+7]=1/(H[1]-H[0]);a[o*4+11]=s/20}
+    below(this.path,s,u,H,a,o);
+    a[o*4+3]=p.z+crown(clamp(u,-3.7,3.7))+H[0];a[o*4+7]=1/(H[1]-H[0]);a[o*4+11]=around(this.path,s,this.ns)}
   // called once a rider's bones are set: which = 0 himself, 1 to 3 the others. Qb turns a point of the body at rest into his own frame, v.r.m that one into the world
   body(which,v,Qb){const m=v.r.m,w=(b,p)=>{const q=xf(Qb[b],p);return[0,1,2].map(i=>m[i]*q[0]+m[4+i]*q[1]+m[8+i]*q[2]+m[12+i])},J=n=>w(this.bone(this.of[n]||n),this.J[n]),a=this.a,O=(64+which*36)*4,c=[0,0,0];let n=0;
     for(const[A,B,r,s,e]of BARS){const p=J(A),q=J(B),o=O+n*8;for(let i=0;i<3;i++){a[o+i]=mix(p[i],q[i],s);a[o+4+i]=mix(p[i],q[i],e)}a[o+3]=r;n++}
