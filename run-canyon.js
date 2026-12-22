@@ -21,7 +21,7 @@ COURSE.push([20,0,.12],[40,0,.12],[34,0,.12],[28,0,.17],[16,1/44,.17],[12,1/44,.
 const on=(i,t=.5)=>Math.round(AT[i].from+AT[i].len*t),part=x=>Math.round(START+x*(FINISH-START)),START=74;   // a place on piece i, 0 at its beginning, 1 at its end. a place at this share of the whole ride
 const tight=AT.filter(p=>p.bend&&p.R<50);
 const RIGHT=[1.95,1.08,2.6],LEFT=[-1.95,1.08,2.6],BEHIND=[-.70,1.08,2.95],HIGH=[1.2,1.45,2.9];
-export default{name:'canyon',title:'Low Sun',dir:'assets-canyon/',own:/^(world|probes)/,ROAD:AT,
+export default{name:'canyon',title:'Ridgeline',dir:'assets-canyon/',own:/^(world|probes)/,ROAD:AT,
 START:[START,20,-.3],ENTRY:'tuck',GUIDED:on(1,.5),OPENING:{up:1.04,back:3.0,level:.6,room:.45},
 // only the first sharp bend is announced in words. after that the signs and the shake are enough
 BENDS:tight.slice(0,1).map(p=>({at:Math.round(p.from-20),end:Math.round(p.to-10),v:.92*Math.sqrt(15*p.R)})),TIPS:[START+20,Math.round(AT[3].from-30)],

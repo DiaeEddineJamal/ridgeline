@@ -23,7 +23,7 @@
 //   GLOOM                          how dark the traced light round a rider must be (probes.json, mean of twelve, .08 to .15) before he counts as deep in a gorge and is given more of it. left out: .084, darker than any place on the coast
 //   shaders(name, source)          may change parts of a shader and gives it back. a mark that is no longer there has to stop with an error
 const RIGHT=[1.95,1.08,2.6],LOW=[1.75,.66,2.45],BEHIND=[-.70,1.08,2.95],SEA=[1.95,1.34,2.5],COAST=[1.95,1.14,2.5];
-export default{name:'coast',title:'Low Sun',dir:'assets/',own:null,BENDS:[{at:322,end:470,v:20},{at:480,end:625,v:18.5}],TIPS:[146,180],MILD:[143,205],CROWNS:[[150,405],[595,690]],
+export default{name:'coast',title:'Ridgeline',dir:'assets/',own:null,BENDS:[{at:322,end:470,v:20},{at:480,end:625,v:18.5}],TIPS:[146,180],MILD:[143,205],CROWNS:[[150,405],[595,690]],
 // the picture opens fully sideways, with the sun coming out from behind the rock, filmed from close by and low down, so that the rider stands against the sun
 START:[65,22.5,.9],OPEN:73.4,OPENING:{up:.40,back:2.5,level:.6,room:.45},
 CARS:[
