@@ -4,7 +4,9 @@ import {Sound} from './sound.js';
 import {clip} from './clip.js';
 import {FINISH,RUN} from './world.js';
 import {RoadMap} from './map.js';
-import {ROADS,keyOf,opened,go} from './roads.js';
+import {ROADS,keyOf,opened,saved,go} from './roads.js';
+import {Menu} from './menu.js';
+import {WEAR,worn,wear,finishing} from './style.js';
 import {Pace,periodOf} from './pace.js';
 import {kept,keep as keepQ,NAMES,WORDS,choice} from './quality.js';
 const $=id=>document.getElementById(id),clamp=(x,a,b)=>Math.min(b,Math.max(a,x)),sst=(a,b,x)=>{x=clamp((x-a)/(b-a),0,1);return x*x*(3-2*x)},num=x=>Math.round(x).toLocaleString('en');
@@ -16,7 +18,7 @@ export async function play({level,frame,stats,D,cv,say,Q,setSize,cut,ts,light,br
   // another size while the ride goes on. what the steadying pass has gathered is lost with it, so it starts anew, but dust and marks stay
   const resize=()=>{scale=P.scale;fit()};
   // HDR: the sun and its glints brighter than white, on screens that can show it. X turns it off and on, and the choice is kept
-  let hdr=Q.get('hdr')!=='0';try{if(localStorage.getItem('low-sun-hdr')==='0')hdr=false}catch(e){}const lit=()=>{$('hx').hidden=!bright();return light(hdr&&!filming)};matchMedia('(dynamic-range: high)').addEventListener?.('change',lit);
+  let hdr=Q.get('hdr')!=='0';try{if(localStorage.getItem('low-sun-hdr')==='0')hdr=false}catch(e){}const lit=()=>light(hdr&&!filming);matchMedia('(dynamic-range: high)').addEventListener?.('change',lit);
   lit();fit();let sized=0;addEventListener('resize',()=>{clearTimeout(sized);sized=setTimeout(()=>{fit();cut()},180)});
   const g=new Ride(),snd=new Sound(),map=new RoadMap($('map'),g.path);g.reset(...START);
   // ---------- draw every kind of place once behind the loading text, so nothing stalls later, and time it
@@ -37,34 +39,65 @@ export async function play({level,frame,stats,D,cv,say,Q,setSize,cut,ts,light,br
   // ---------- keys, gamepad, touch
   const down=new Set(),K={ArrowLeft:'l',KeyA:'l',ArrowRight:'r',KeyD:'r',ArrowUp:'u',KeyW:'u',Space:'s',ArrowDown:'s',KeyS:'s',ShiftLeft:'s',ShiftRight:'s'};let mine=false,steer=0,paused=false,rides=0,downs=0;   // rides: how often the person has already come to the end of one, down or in the gravel. downs: how often down
   // hurry: a fall is over at .9 s. the jump keys ask for that from the moment the fall can be seen, a steering key only later, since most of those are still an answer to the bend
-  let hurry=false;const take=(again,k)=>{snd.wake();if(!again&&g.crash>(k==='s'||k==='u'?.35:.8))hurry=true;if(!again&&ended&&panel.shown&&k!=='l'&&k!=='r')restart();if(!mine){mine=true;$('tip').classList.add('off');$('clock').classList.remove('off');if(g.s>START[0]+85||g.ride!==road)restart();else g.ease()}};
-  // ---------- picture quality: Q opens it. another level needs other textures, so the page is loaded again
+  let hurry=false;const take=(again,k)=>{if(M.on)return;snd.wake();if(!again&&g.crash>(k==='s'||k==='u'?.35:.8))hurry=true;if(!again&&ended&&panel.shown&&k!=='l'&&k!=='r')restart();if(!mine){mine=true;restart()}};
+  // ---------- picture quality. another level needs other textures, so the page is loaded again
   const ABOUT={auto:'Measured on this computer. The picture size follows the ride, so it stays smooth.',low:'For small laptops and Intel graphics: smaller pictures, plainer plants and shade.',medium:'For stronger laptops without a graphics card of their own.',high:'The full picture. For a graphics card of its own.',ultra:'More pixels than the screen has, sharper shade, plants kept in full much farther off. For a strong graphics card.'};
   // a chip that is part of the processor, on a laptop that may well have a card of its own
   const WEAK=/^intel (?!.*xe-(hpg|2hpg))|^amd (rdna-2|rdna-3|gcn)|^(?:amd|intel) *$/i.test(level.who)&&level.name!=='high';
-  let at=0,held=false;const OPTS=['auto',...NAMES],paint=()=>{[...$('mq').children].forEach((e,i)=>{e.classList.toggle('on',i===at);e.setAttribute('aria-pressed',i===at)});$('ms').textContent=ABOUT[OPTS[at]]+(OPTS[at]==='auto'&&level.auto?`\nNow: ${WORDS[level.name]}.`:'')+(WEAK?'\nIf this computer has a second, faster graphics card, Windows lets the browser use it: Settings, System, Display, Graphics.':'')},
-    menu=()=>{if($('menu').hidden){held=paused;paused=true;snd.rest(true);at=OPTS.indexOf(level.auto?'auto':level.name);paint();$('menu').hidden=false}else{$('menu').hidden=true;paused=held;snd.rest(held)}},
-    use=()=>{const n=OPTS[at];if(n===(level.auto?'auto':level.name)){menu();return}keepQ({pick:n,...(n==='auto'?{most:undefined,ms:undefined}:{})});const u=new URL(location.href);u.searchParams.delete('q');{const h=new URLSearchParams(u.hash.slice(1));h.delete('q');u.hash=h.toString()}history.replaceState(null,'',u);location.reload()};
-  $('mq').replaceChildren(...OPTS.map((n,i)=>{const e=document.createElement('button');e.textContent=WORDS[n];e.onclick=()=>{at=i;paint();use()};return e}));$('qx').onclick=()=>menu();
-  // P or Escape holds the game, and any key goes on: a riding key rides at once, the others only let go
-  // ---------- the roads: once two are open, left and right pick one on the start screen, before the first key. after Nico is beaten, N goes on to the next
-  const OPEN=opened(),NEXT=ROADS[ROADS.findIndex(r=>r.name===RUN.name)+1],pick=d=>{const i=OPEN.findIndex(r=>r.name===RUN.name),j=clamp(i+d,0,OPEN.length-1);if(j!==i)go(OPEN[j].name)};
-  if(OPEN.length>1){const R=$('roads');R.hidden=false;R.replaceChildren(...[['kbd','←'],...OPEN.map(r=>['span',r.word,r.name]),['kbd','→']].map(([t,x,n])=>{const e=document.createElement(t);e.textContent=x;if(n){e.classList.toggle('on',n===RUN.name);e.onclick=()=>{if(n!==RUN.name&&!mine)go(n)}}return e}))}
-  const hold=on=>{paused=on;$('hold').hidden=!on;snd.rest(on)};
-  addEventListener('keydown',e=>{if(e.metaKey||e.ctrlKey||e.altKey)return;const k=K[e.code];if(!$('menu').hidden){if(k==='l'||k==='r'){e.preventDefault();at=clamp(at+(k==='r'?1:-1),0,OPTS.length-1);paint()}else if(e.code==='Enter'){e.preventDefault();if(!e.repeat)use()}else if(!e.repeat&&(e.code==='KeyQ'||e.code==='Escape'))menu();return}if(paused){if(e.repeat)return;hold(false);if(k){e.preventDefault();down.add(k);take(true,k)}else if(e.code==='KeyR')restart();return}if(k&&(k==='l'||k==='r')&&!mine&&OPEN.length>1&&!$('tip').classList.contains('off')){e.preventDefault();if(!e.repeat)pick(k==='r'?1:-1);return}if(k){e.preventDefault();down.add(k);take(e.repeat,k);return}if(e.repeat)return;if(e.code==='KeyN'&&ended&&panel.shown&&!$('e_next').hidden){go(NEXT.name);return}
-    if(e.code==='KeyR'){restart();snd.wake()}else if(e.code==='KeyH')document.body.classList.toggle('clean');else if(e.code==='KeyF'){tested=false;$('fps').hidden=!$('fps').hidden}else if(e.code==='KeyM'){snd.wake();snd.mute()}else if(e.code==='KeyP'||e.code==='Escape'){if(live&&!testing&&!prep)hold(true)}else if(e.code==='KeyO'){mine=false;snd.wake()}else if(e.code==='KeyT')test();else if(!$('fps').hidden&&e.key==='6'&&!filming&&!testing&&!prep){out=out?0:level.out||5.4e6;fit();cut()}else if(e.code==='KeyQ'&&!filming&&!testing&&!prep)menu();else if(e.code==='KeyK'&&lab)costs();else if(e.code==='KeyC')film();else if(e.code==='KeyX'&&bright()&&!filming){hdr=!hdr;try{localStorage.setItem('low-sun-hdr',hdr?'1':'0')}catch(x){}pop(lit()?'HDR on':'HDR off',hdr?'the sun is brighter than white':'')}else if(e.code==='Enter')ended?restart():document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.().catch(()=>{})});
+  const OPTS=['auto',...NAMES],inUse=()=>level.auto?'auto':level.name,use=n=>{if(n===inUse()){M.back();return}keepQ({pick:n,...(n==='auto'?{most:undefined,ms:undefined}:{})});const u=new URL(location.href);u.searchParams.delete('q');{const h=new URLSearchParams(u.hash.slice(1));h.delete('q');u.hash=h.toString()}history.replaceState(null,'',u);location.reload()};
+  // ---------- the roads: which ones are open. after Nico is beaten, N goes on to the next
+  const NEXT=ROADS[ROADS.findIndex(r=>r.name===RUN.name)+1];
+  // P or Escape holds the game and opens the menu over it
+  const hold=on=>{paused=on;snd.rest(on);if(on)M.open('pause');else M.close()};
+  const sound=()=>{snd.wake();snd.mute();try{localStorage.setItem('low-sun-sound',snd.off?'0':'1')}catch(e){}},shine=()=>{hdr=!hdr;try{localStorage.setItem('low-sun-hdr',hdr?'1':'0')}catch(x){}return lit()},wide=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.().catch(()=>{});
+  // ---------- the menu. while it is open on the first page the two of them ride on behind it, without end
+  const far=m=>`${(m/1609.344).toFixed(m<16093?2:1)} miles`,kept_=n=>n===RUN.name?top:saved(n),called=n=>ROADS.find(r=>r.name===n).word,cap=t=>t[0].toUpperCase()+t.slice(1),isOpen=n=>opened().some(r=>r.name===n);let where=RUN.name;
+  const start=(m,n=RUN.name)=>{if(n!==RUN.name){try{sessionStorage.setItem('low-sun-start',m)}catch(e){}go(n);return}mode=m;mine=true;paused=false;M.close();snd.rest(false);snd.wake();restart()};
+  const home=()=>{mine=false;paused=false;snd.rest(false);M.open('main');restart()};
+  const back={t:'Back',gap:true,go:()=>M.back()};
+  const goals=()=>[
+    ['Beat Nico on the coast','race','coast',t=>t.r>1,t=>t.t?`Your best time is ${t.t.toFixed(1)} s.`:'First one to the bottom.'],
+    ['Coast in 42 seconds','race','coast',t=>t.t<=42,t=>t.t?`Your best time is ${t.t.toFixed(1)} s.`:'Tuck on the straights, slide late.'],
+    ['10,000 points on the coast','race','coast',t=>t.p>=10000,t=>t.p?`Your most is ${num(t.p)}.`:'Close passes and fast slides pay most.'],
+    ['Two miles without a fall','endless','coast',t=>t.e>=3218,t=>t.e?`Your farthest is ${far(t.e)}.`:'Endless ride on the coast.'],
+    ['Five miles without a fall','endless','coast',t=>t.e>=8046,t=>t.e?`Your farthest is ${far(t.e)}.`:'Endless ride on the coast.'],
+    ['Beat Nico in the canyon','race','canyon',t=>t.r>1,t=>t.t?`Your best time is ${t.t.toFixed(1)} s.`:'First one to the bottom.']];
+  const onOff=(t,on,flip,note)=>({t,v:on?'On':'Off',turn:flip,note});
+  const PAGES={
+    main:{items:()=>[{t:'Play',go:()=>M.to('play')},{t:'Challenges',go:()=>M.to('goals')},{t:'Customize',go:()=>M.to('wear')},{t:'Settings',go:()=>M.to('settings')},{t:'Quit',gap:true,go:()=>M.to('quit')}]},
+    play:{title:'Play',items:()=>{const t=kept_(where),shut=!isOpen(where),why='Beat Nico on the coast to open the canyon.';return[
+      {t:'Race Nico',off:shut,note:shut?why:'First one to the bottom.'+(t.t?` Your best time is ${t.t.toFixed(1)} s.`:''),go:()=>start('race',where)},
+      {t:'Endless',off:shut,note:shut?why:'No finish line. Ride until you fall.'+(t.e?` Your farthest is ${far(t.e)}.`:''),go:()=>start('endless',where)},
+      {t:'Road',v:cap(called(where))+(shut?' (locked)':''),note:shut?why:'Which road you ride.',turn:d=>{const i=ROADS.findIndex(r=>r.name===where);where=ROADS[(i+d+ROADS.length)%ROADS.length].name}},back]}},
+    goals:{title:'Challenges',items:()=>[...goals().map(([t,m,n,ok,note])=>{const shut=!isOpen(n),k=kept_(n),done=!shut&&!!ok(k);return{t,done,off:shut,v:done?'Done':shut?'Locked':'',note:shut?'Beat Nico on the coast to open the canyon.':note(k),go:()=>start(m,n)}}),back]},
+    wear:{title:'Customize',items:()=>[...Object.entries(WEAR).map(([k,q])=>({t:q.word,v:q.of[worn(k)][0],turn:d=>wear(k,d),note:'You see it on the rider at once.'})),back]},
+    settings:{title:'Settings',items:()=>[{t:'Picture quality',v:WORDS[inUse()]+(level.auto?` (${WORDS[level.name]})`:''),go:()=>M.to('quality',OPTS.indexOf(inUse())),note:'How much the graphics card has to draw.'},onOff('Sound',!snd.off,sound),...(bright()?[onOff('HDR',hdr,shine,'The sun brighter than white.')]:[]),onOff('Full screen',!!document.fullscreenElement,wide),{t:'Controls',go:()=>M.to('keys')},back]},
+    quality:{title:'Picture quality',items:()=>[...OPTS.map(n=>({t:WORDS[n],v:n===inUse()?'In use':'',go:()=>use(n),note:ABOUT[n]+(n!==inUse()?' The game loads again.':'')+(WEAK?'\nIf this computer has a second, faster graphics card, Windows lets the browser use it: Settings, System, Display, Graphics.':'')})),back]},
+    keys:{title:'Controls',items:()=>[...[['Steer','← →'],['Tuck, to go faster','↑'],['Slide','Space'],['Start over','R'],['Pause','Esc'],['Film a clip','C']].map(([t,v])=>({t,v,note:t==='Slide'?'Tap to tighten your line, hold to slow down.':t==='Film a clip'?'Starts the ride over and records it. C again stops it.':'With a gamepad: stick to steer, A to slide, left trigger to tuck, Start to pause.'})),back]},
+    quit:{title:'Quit the game?',items:()=>[{t:'Quit',go:quit},{t:'Stay',go:()=>M.back()}]},
+    bye:{title:'See you on the road',items:()=>[{t:'Back to the menu',note:'You can close this tab now.',go:home}]},
+    pause:{title:'Paused',items:()=>[{t:'Resume',go:()=>hold(false)},{t:'Start over',go:()=>{hold(false);restart()}},{t:'Settings',go:()=>M.to('settings')},{t:'Main menu',gap:true,go:home}]}};
+  // a page may only close itself if a script opened it. where the browser refuses, the game stops drawing and says so
+  const quit=()=>{if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});window.close();setTimeout(()=>{paused=true;snd.rest(true);M.open('bye')},250)};
+  const M=new Menu(PAGES,{leave:n=>{if(n==='pause')hold(false);else if(n==='bye')home()}});try{if(localStorage.getItem('low-sun-sound')==='0')snd.off=true}catch(e){}
+  document.addEventListener('fullscreenchange',()=>{if(M.on)M.draw()});
+  addEventListener('keydown',e=>{if(e.metaKey||e.ctrlKey||e.altKey)return;const k=K[e.code];if(M.on){if(M.key(e)){e.preventDefault();snd.wake();return}if(e.code!=='KeyF'&&e.code!=='KeyM')return}else if(k){e.preventDefault();down.add(k);take(e.repeat,k);return}if(e.repeat)return;if(e.code==='KeyN'&&ended&&panel.shown&&!$('e_next').hidden){go(NEXT.name);return}
+    if(e.code==='KeyR'){restart();snd.wake()}else if(e.code==='KeyH')document.body.classList.toggle('clean');else if(e.code==='KeyF'){tested=false;$('fps').hidden=!$('fps').hidden}else if(e.code==='KeyM'){sound();if(M.on)M.draw()}else if(e.code==='KeyP'||e.code==='Escape'){if(live&&!testing&&!prep)hold(true)}else if(e.code==='KeyO'){mine=false;snd.wake()}else if(e.code==='KeyT')test();else if(!$('fps').hidden&&e.key==='6'&&!filming&&!testing&&!prep){out=out?0:level.out||5.4e6;fit();cut()}else if(e.code==='KeyQ'&&live&&!filming&&!testing&&!prep){hold(true);M.to('settings');M.to('quality',OPTS.indexOf(inUse()))}else if(e.code==='KeyK'&&lab)costs();else if(e.code==='KeyC')film();else if(e.code==='KeyX'&&bright()&&!filming){pop(shine()?'HDR on':'HDR off',hdr?'the sun is brighter than white':'')}else if(e.code==='Enter')ended?restart():wide()});
   addEventListener('keyup',e=>{const k=K[e.code];if(k)down.delete(k)});addEventListener('blur',()=>down.clear());document.addEventListener('visibilitychange',()=>snd.leave(document.hidden));
   let fingers=false;const pts=new Map(),touch=()=>{for(const k of['l','r','s'])down.delete('t'+k);for(const x of pts.values())down.add(x<.33?'tl':x>.67?'tr':'ts')};
-  cv.addEventListener('pointerdown',e=>{if(paused)hold(false);if(e.pointerType==='mouse'){snd.wake();return}fingers=true;pts.set(e.pointerId,e.clientX/innerWidth);touch();take(false,'s')});for(const n of['pointerup','pointercancel'])addEventListener(n,e=>{pts.delete(e.pointerId);touch()});
-  const input=dt=>{let x=(down.has('r')||down.has('tr')?1:0)-(down.has('l')||down.has('tl')?1:0),sl=down.has('s')||down.has('ts'),up=down.has('u')||fingers&&!pts.size;for(const p of navigator.getGamepads?.()||[])if(p){const a=p.axes[0]||0;if(Math.abs(a)>.12){x=a;take(true)}const go=!!(p.buttons[0]?.pressed||p.buttons[7]?.value>.3);if(go){sl=true;take(p.was,'s')}p.was=go;if(p.buttons[6]?.value>.3||(p.axes[1]||0)<-.6){up=true;take(true)}}
+  cv.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'){snd.wake();return}fingers=true;pts.set(e.pointerId,e.clientX/innerWidth);touch();take(false,'s')});for(const n of['pointerup','pointercancel'])addEventListener(n,e=>{pts.delete(e.pointerId);touch()});
+  const input=dt=>{let x=(down.has('r')||down.has('tr')?1:0)-(down.has('l')||down.has('tl')?1:0),sl=down.has('s')||down.has('ts'),up=down.has('u')||fingers&&!pts.size;for(const p of navigator.getGamepads?.()||[])if(p){const a=p.axes[0]||0;if(Math.abs(a)>.12){x=a;take(true)}const go=!!(p.buttons[0]?.pressed||p.buttons[7]?.value>.3);if(go){sl=true;take(p.was,'s')}p.was=go;if(p.buttons[9]?.pressed&&!p.held&&live)hold(true);p.held=!!p.buttons[9]?.pressed;if(p.buttons[6]?.value>.3||(p.axes[1]||0)<-.6){up=true;take(true)}}
     steer+=(x-steer)*(1-Math.exp(-dt*(x?9:14)));return{steer,slide:sl,tuck:up}};
   // the first bend of the very first ride: it steers by itself and keys only nudge it, but sliding and tucking already answer, as far as the bend allows
   const guide=a=>{const q=autopilot(g),need=g.v*g.v*Math.abs(g.path.at(g.s+3).k),slide=a.slide||q.slide&&!(a.tuck&&need<8.5);return{...q,steer:clamp(q.steer+a.steer*.3,-1,1),slide,tuck:!slide&&(q.tuck||a.tuck&&need<5.8)}};
   // ---------- start over: a white-out into the sun, then the top of the road again
-  let fade=0,fadeTo=0,lastNear=-9,slid=false,tucked=false,whole=true;const bends=(RUN.BENDS||[]).map(b=>({...b,new:true}));const veil=$('veil');const restart=()=>{fadeTo=1};
+  let mode='race',trip={m:0,lap:0},lapping=false;const gone=()=>trip.m+Math.max(0,g.s-START[0]);   // mode: 'race' to the bottom against Nico, or 'endless'. trip: metres and laps behind him on an endless ride
+  let fade=0,fadeTo=0,lastNear=-9,slid=false,tucked=false,whole=true;const bends=(RUN.BENDS||[]).map(b=>({...b,new:true}));const veil=$('veil');const restart=()=>{fadeTo=1;lapping=false};
+  // the road is only so long. on an endless ride he comes to its end in the glare of the sun and out of it at the top again, with other traffic and a little more of it. what he has earned stays
+  const lap=()=>{const k={};for(const n of['score','slides','passes','close','top'])k[n]=g[n];trip={m:gone(),lap:trip.lap+1};g.ride=trip.lap+2;g.salt=Math.random()*1e5|0;g.more=Math.min(3,trip.lap);g.reset(...START);Object.assign(g,k);g.events.length=0;seenAt=g.s;lapping=false;if(mine)pop(far(trip.m),trip.lap===1?'keep riding':`lap ${trip.lap+1}`,1500)};
   // what a new ride clears away
   let seenAt=0;const past=x=>seenAt<=x&&g.s>x;   // seenAt: the place in the last picture. a picture takes several small steps, so g.ps would miss most crossings
-  const fresh=()=>{ended=0;seenAt=g.s;word=null;queue=null;stays=0;popE.style.opacity=TRACE;panel.shown=false;panel.e.classList.add('off');document.body.classList.remove('over');whole=true;$('clock').lastChild.textContent=top.t?`best ${top.t.toFixed(1)}`:'';$('clock').classList.toggle('off',!mine);if(mine&&rides)pop(next?'Next ride':'Same ride','',1300);next=false};
+  const fresh=()=>{ended=0;trip={m:0,lap:0};lapping=false;seenAt=g.s;word=null;queue=null;stays=0;popE.style.opacity=TRACE;panel.shown=false;panel.e.classList.add('off');document.body.classList.remove('over');whole=true;$('clock').lastChild.textContent=g.endless?top.e?`farthest ${far(top.e)}`:'':top.t?`best ${top.t.toFixed(1)}`:'';$('clock').classList.toggle('off',!mine);if(mine&&g.endless)pop('Endless','ride until you fall',1700);else if(mine&&rides)pop(next?'Next ride':'Same ride','',1300);next=false};
   let next=false;   // Nico was beaten, so another ride comes
   // the words in the middle. their layer is there all the time, at least a trace of it, and only its opacity changes with the pictures: an animation that ends, or a layer that comes and goes over an HDR canvas, cost one picture of 65 ms each time
   let told=['',-1e9],word=null,stays=0;let queue=null;const popE=$('pop'),TRACE=.006,silent=Q.has('nopop'),show=now=>{if(queue&&now>=queue[4]){const q=queue;queue=null;pop(...q)}if(!word)return;const k=(now-word.at)/word.ms;if(k>=1){told=['end of '+told[0],now];word=null;popE.style.opacity=TRACE;return}
@@ -81,7 +114,7 @@ export async function play({level,frame,stats,D,cv,say,Q,setSize,cut,ts,light,br
   // road: the ride the person is on, the same one until Nico is beaten there. it is kept too, with the number its cars come from
   let road=top.r||(top.t?2:1),salt=Q.has('slow')?0:top.s??=Math.random()*1e5|0;if(top.t)downs=1;
   // his time belongs to the road: found when the road comes up, kept until he is beaten there
-  const meet=()=>{top.g=goalFor(road>1?top.t:undefined);top.l=0;top.r=road};if(!(top.r===road&&top.g))meet();const begin=()=>{g.ride=mine||demos<2?road:demos;g.salt=salt;g.goal=mine?goalOf(top.g,top.l):undefined;g.reset(...START);if(mine)g.ease()};
+  const meet=()=>{top.g=goalFor(road>1?top.t:undefined);top.l=0;top.r=road};if(!(top.r===road&&top.g))meet();const begin=()=>{g.ride=mine||demos<2?road:demos;g.endless=mine?mode==='endless':M.on;g.more=0;finishing(!g.endless);map.finish(!g.endless);g.salt=g.endless&&mine?Math.random()*1e5|0:salt;g.goal=mine?goalOf(top.g,top.l):undefined;g.reset(...START);if(mine)g.ease()};
   let own=null;   // what the person's own keys ask for right now
   let ended=0;const panel={e:$('end'),shown:false};   // ended: seconds since the line
   // whether he was beaten and by how much, then the time, the points and one thing to tell others: the closest pass, or the top speed if no car came close
@@ -94,7 +127,7 @@ export async function play({level,frame,stats,D,cv,say,Q,setSize,cut,ts,light,br
   const saver=window.claude?.use?.('downloads');let dl=null;saver?.then?.(d=>dl=d,()=>{});const card=$('card');let prep=false,rolled=0;
   const filmed=()=>{filming=null;lit();cv.style.objectFit='';fit();cut()};
   const offer=(b,ext,sec)=>{window.CLIP=b;$('cardt').textContent=`Clip ready: ${sec.toFixed(0)} seconds, ${Math.round(b.size/1e6)} MB`;const btn=$('save');btn.textContent='Save';btn.disabled=false;card.hidden=false;
-    btn.onclick=async()=>{const filename=`low-sun-${new Date().toISOString().slice(0,16).replace(/[-:T]/g,'')}.${ext}`;if(dl){btn.disabled=true;try{await dl.save({filename,data:b});card.hidden=true}catch(e){btn.disabled=false;btn.textContent=e?.code==='declined'?'Save':'Try again'}}else{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),6e4);card.hidden=true}}};
+    btn.onclick=async()=>{const filename=`ridgeline-${new Date().toISOString().slice(0,16).replace(/[-:T]/g,'')}.${ext}`;if(dl){btn.disabled=true;try{await dl.save({filename,data:b});card.hidden=true}catch(e){btn.disabled=false;btn.textContent=e?.code==='declined'?'Save':'Try again'}}else{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),6e4);card.hidden=true}}};
   const film=async()=>{
     if(filming){filming.stop();return}if(testing||prep)return;snd.wake();
     filming={stop(){}};prep=true;lit();fit();cv.style.objectFit='contain';g.reset(...START);cut();fade=fadeTo=0;lastNear=-9;fresh();
@@ -127,19 +160,19 @@ export async function play({level,frame,stats,D,cv,say,Q,setSize,cut,ts,light,br
   // a card that is too slow for this level at its smallest size and pace gets the next lower one the next time the page is loaded
   let told_=false;const tooMuch=()=>{const i=NAMES.indexOf(level.name);if(told_||P.floor<4||i<1)return;told_=true;if(level.auto)keepQ({most:NAMES[i-1],when:Date.now()});pop('Q: picture quality',level.auto?`${WORDS[NAMES[i-1]]} from the next start`:`${WORDS[NAMES[i-1]]} would run smoother`,2600,1)};
   // the first second and a half is drawn behind the loading text, at the real pace, so that the graphics card is up to speed. then the ride opens out of white
-  let live=Q.has('slow'),born=0,demos=1;const open=()=>{LOAD.push(['done',performance.now()/1e3]);live=true;begin();g.events.length=0;cut();fresh();lastNear=-9;seen.length=0;fade=1;fadeTo=0;say('');if(!mine)$('tip').classList.remove('off')};g.reset(...START);cut();if(live)open();
+  let live=Q.has('slow'),born=0,demos=1;const open=()=>{LOAD.push(['done',performance.now()/1e3]);live=true;{let m=null;try{m=sessionStorage.getItem('low-sun-start');sessionStorage.removeItem('low-sun-start')}catch(e){}if(m){mode=m;mine=true}else if(!window.HANDS)M.open()}begin();g.events.length=0;cut();fresh();lastNear=-9;seen.length=0;fade=1;fadeTo=0;say('');};g.reset(...START);cut();if(live)open();
   // at most three pictures are under way at once, which only acts when the graphics card is really jammed. two cost a frame a second on the M1 Pro and cured no long picture. RIDE.line=0 takes the limit away
   let line=0,waited=0;let LINE=+(Q.get('line')??3)||99;
   const loop=now=>{requestAnimationFrame(loop);pace(now);const rate=pictures();if(now-lastDraw<(1/rate-period*.5)*1000||line>=LINE)return;   // by the clock, not by counting refreshes: the browser leaves some out while the graphics card is busy
-    const real=(now-lastDraw)/1000;lastDraw=now;show(now);if(!live&&(born+=Math.min(real,.5))>1.5)open();if(real>.25&&!Q.has('slow')||paused||testing||prep||document.hidden){return}
+    const real=(now-lastDraw)/1000;lastDraw=now;show(now);if(M.on)M.pad(now);if(!live&&(born+=Math.min(real,.5))>1.5)open();if(real>.25&&!Q.has('slow')||paused||testing||prep||document.hidden){return}
     const dt=filming&&now-rolled<1200?1/rate:Math.min(1,Math.max(1,Math.round(real/period))*period);ema+=(real-ema)*.05;if(live){log.push([g.s,real*1e3,work,parts,stats.gpu,stats.parts,now-told[1]<250?told[0]:'']);}const begun=performance.now();seen.push(real);if(seen.length>120)seen.shift();
     // without a clock on the card, how long it took until the picture was done stands in for it
     if(live&&!fixed&&!filming&&!force){if(P.drawn(real,ts?stats.gpu:waited,work))resize();if(P.floor)tooMuch()}
     const calm=ended?(1-(RUN.CALM??.76)*sst(0,.9,ended))*clamp((RUN.STOP-g.s)/14,0,1):1,n=Math.max(1,Math.ceil(dt*120-.01)),h=dt/n*calm;if(ended)ended+=dt;for(let i=0;i<n;i++){const a=mine?input(h):null;own=a;if(a&&rides&&g.guided&&(a.slide||Math.abs(a.steer)>.3))g.mine=true;g.step(h,!a?autopilot(g):g.guided?guide(a):a)};   // who has ridden before is in charge as soon as they steer
-    for(const[what,q,pts]of g.events.splice(0)){if(RUN.say?.(what,q,{g,snd,pop,mine,live},pts))continue;if(what==='near'){const two=g.time-lastNear<.5;lastNear=g.time;pop(`+${g.near.pts}`,two?'Between them':'Close pass');snd.horn(q.u<g.u?-1:1,g.near.pts/300)}else if(what==='mate'){if(mine)pop(`+${pts}`,'Past Nico',1300,1)}else if(what==='finish'){finish();if(mine){rides++;downs++}}else if(what==='clear'){if(mine)pop(`+${pts}`,q==='works'?'Through the roadworks':'Past the rocks')}else if(what==='stone'){if(live)snd.stone(q,g)}else if(what==='birds'){if(live)snd.birds()}else if(what==='cone'){if(live)snd.cone()}else if(what==='knock'){if(live&&!g.crash)snd.pebble(clamp(q*.85,.2,1))}else{if(!live)continue;snd.crash(g.fall);hurry=false;const far=Math.min(g.s,FINISH)-START[0];if(mine&&whole&&top.t===undefined&&!(top.d>=far)){top.d=far;keep();map.mark(START[0]+far)}
+    for(const[what,q,pts]of g.events.splice(0)){if(RUN.say?.(what,q,{g,snd,pop,mine,live},pts))continue;if(what==='near'){const two=g.time-lastNear<.5;lastNear=g.time;pop(`+${g.near.pts}`,two?'Between them':'Close pass');snd.horn(q.u<g.u?-1:1,g.near.pts/300)}else if(what==='mate'){if(mine)pop(`+${pts}`,'Past Nico',1300,1)}else if(what==='finish'){finish();if(mine){rides++;downs++}}else if(what==='clear'){if(mine)pop(`+${pts}`,q==='works'?'Through the roadworks':'Past the rocks')}else if(what==='stone'){if(live)snd.stone(q,g)}else if(what==='birds'){if(live)snd.birds()}else if(what==='cone'){if(live)snd.cone()}else if(what==='knock'){if(live&&!g.crash)snd.pebble(clamp(q*.85,.2,1))}else{if(!live)continue;snd.crash(g.fall);hurry=false;const went=g.endless&&mine&&whole?gone():0,most=went>(top.e||0);if(most){top.e=went;keep()}const down_=Math.min(g.s,FINISH)-START[0];if(mine&&whole&&!g.endless&&top.t===undefined&&!(top.d>=down_)){top.d=down_;keep();map.mark(START[0]+down_)}
         // what he fell over. until the first ride to the end, a fall off the road says what to do about it
         const why=mine&&!downs&&{fast:'too fast for the bend, hold space sooner',cut:'too tight on the inside'}[g.why]||(g.fall.by?'into a car':g.fall.rock?'into a rock':'off the road');
-        pop('Crashed',why+(mine&&rides<4?'\nspace: same ride again':''),mine&&rides<4?2600:1900,2);if(mine)rides++}}
+        if(went)pop(far(went),`${why}\n${most?'your farthest yet':`your farthest is ${far(top.e)}`}${rides<4?'\nspace: ride again':''}`,3400,2);else pop('Crashed',why+(mine&&rides<4?'\nspace: same ride again':''),mine&&rides<4?2600:1900,2);if(mine)rides++}}
     // a fall is watched until the body lies still, or until it has gone far down the bank. a key held all the while shortens it, one pressed during the fall ends it
     if(g.crash>(hurry?.8:mine&&down.size?2.4:g.gone?2.2:4.6)||g.fall?.still>.5)fadeTo=fadeTo||1;
     if(mine&&!downs&&!slid&&!g.crash){if(own.slide&&g.slideW>.5&&!g.guided)slid=true;else if(past(RUN.TIPS[1]))pop('Hold space','to slide through the bend')}
@@ -147,11 +180,12 @@ export async function play({level,frame,stats,D,cv,say,Q,setSize,cut,ts,light,br
     // both hairpins, for whoever has not come down yet, until they are round them, and is too fast for them
     if(mine&&!downs)for(const b of bends){if(g.crash){if(g.s>b.at&&g.s<b.end)b.new=true}else if(g.s>b.end){if(seenAt<=b.end&&!fadeTo)b.new=false}else if(b.new&&past(b.at)&&g.v>b.v)pop('Sharp bend','hold space early to slow down',1700,1)}
     seenAt=g.s;
+    if(lapping&&g.crash){lapping=false;fadeTo=0}else if(g.endless&&!g.crash&&!fadeTo&&g.s>FINISH-36){fadeTo=1;lapping=true}
     if(ended){if(!panel.shown&&ended>.35){panel.shown=true;panel.e.classList.remove('off');document.body.classList.add('over')}
       if(filming?.grab||filming?.stop&&!prep){if(ended>3.2)filming.stop()}else if(!mine&&ended>5)fadeTo=1}
-    fade+=(fadeTo-fade)*(1-Math.exp(-dt*(fadeTo?g.crash||ended?11:5:rides?4.5:2.6)));if(fadeTo&&fade>.97){demos++;begin();cut();fadeTo=0;lastNear=-9;fresh();RIDES.push(log);log=[];if(P.g>0&&!fixed&&!force&&!filming)keepQ({fit:{...kept.fit,[FIT]:+P.whole.toFixed(1)}})}veil.style.opacity=fade<.004?0:fade;
+    fade+=(fadeTo-fade)*(1-Math.exp(-dt*(fadeTo?g.crash||ended?11:5:rides?4.5:2.6)));if(fadeTo&&fade>.97&&lapping){lap();cut();fadeTo=0;lastNear=-9}else if(fadeTo&&fade>.97){demos++;begin();cut();fadeTo=0;lastNear=-9;fresh();RIDES.push(log);log=[];if(P.g>0&&!fixed&&!force&&!filming)keepQ({fit:{...kept.fit,[FIT]:+P.whole.toFixed(1)}})}veil.style.opacity=fade<.004?0:fade;
     const view=g.view();view.slow=calm;const ridden=performance.now()-begun;frame(view,dt,g.time);line++;{const t0=performance.now(),done=()=>{line--;waited=performance.now()-t0};D.queue.onSubmittedWorkDone().then(done,done)}filming?.grab?.(dt);snd.set(g,dt,calm);if(!g.crash&&!ended)map.set(g);work=performance.now()-begun;const sp=stats.split;parts=work>30&&sp?` (ride ${ridden.toFixed(0)}, body ${sp[0].toFixed(0)}, shadows ${sp[1].toFixed(0)}, picture ${sp[2].toFixed(0)}, sending ${sp[3].toFixed(0)}, sound ${(work-ridden-sp[0]-sp[1]-sp[2]-sp[3]).toFixed(0)})`:'';
-    if(++shown%3===0&&mine&&!g.crash&&!ended)$('clock').firstChild.textContent=Math.max(0,g.time).toFixed(1);
+    if(++shown%3===0&&mine&&!g.crash&&!ended)$('clock').firstChild.textContent=g.endless?far(gone()):Math.max(0,g.time).toFixed(1);
     if(shown%3===0)RUN.hud?.(g,{mine,ended,map,snd,slow:calm});
     if(shown%6===0){$('mph').textContent=Math.round(g.v*2.23694);$('pts').textContent=num(g.score);{const n=g.crash||ended?0:g.chain,x=$('x');x.textContent=n>1?`x${n}`:'';x.style.opacity=n>1?clamp((4.5-(g.time-g.chainT))/1.2,.25,1):0}
       // while he slides it counts up. what it came to stays for a second and a bit after the board is straight again

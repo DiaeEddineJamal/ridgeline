@@ -2,6 +2,8 @@
 export const ROADS=[{name:'coast',word:'the coast'},{name:'canyon',word:'the canyon'}];
 // what the browser keeps of a road (told in play.js): every road its own
 export const keyOf=n=>'low-sun-best-2'+(n==='coast'?'':'-'+n);
+// what is kept of any road, for the menu
+export const saved=n=>read(keyOf(n))||{};
 const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},PICK='low-sun-road';
 // the roads open so far: the first, and each one after a road where Nico has been beaten (r, the ride one is on there, has gone past the first)
 export const opened=()=>ROADS.filter((_,i)=>i===0||read(keyOf(ROADS[i-1].name))?.r>1);

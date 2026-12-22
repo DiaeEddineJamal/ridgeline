@@ -22,7 +22,10 @@ export class RoadMap{
     for(let i=1;i<P.length;i++)line(P[i-1],P[i],wide,'#fff7e8');
     this.svg.setAttribute('width',c.width/q);this.svg.setAttribute('height',c.height/q);for(const b of this.bends){b.e.setAttribute('points',P.slice(b.a,b.b+1).map(p=>`${(X(p)/q).toFixed(1)},${(Y(p)/q).toFixed(1)}`).join(' '));b.e.style.setProperty('--w',(wide*1.06).toFixed(1)+'px')}
     // the finish: a bar across the road
+    if(this.open){this.far.style.display='none';return}
     const a=place(this.path,FINISH,-14),b=place(this.path,FINISH,14);g.lineCap='butt';line(a,b,H*.024,'#fff');this.mark(this.best||0)}
+  // open: a ride without a finish has no bar across the road
+  finish(on){if(!this.open===on)return;this.open=!on;this.fit()}
   mark(s){this.best=s;const e=this.far;e.style.display=s?'':'none';if(!s)return;const k=this.k,a=place(this.path,s,-13),b=place(this.path,s,13);for(const[n,v]of[['x1',a[0]-this.x0],['y1',this.y1-a[1]],['x2',b[0]-this.x0],['y2',this.y1-b[1]]])e.setAttribute(n,(v*k).toFixed(1))}
   set(g){const{k,path}=this,p=place(path,g.s,g.u),h=path.at(Math.min(g.s+12,path.len-1)).h;
     this.land.style.transform=`translate(${this.cx}px,${this.cy}px) rotate(${(-h).toFixed(4)}rad) translate(${((this.x0-p[0])*k).toFixed(2)}px,${((p[1]-this.y1)*k).toFixed(2)}px)`;

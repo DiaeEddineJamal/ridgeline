@@ -96,7 +96,7 @@ export class Traffic{
       if(!q.seen&&d0>0&&d1<=0){q.seen=1;if(!g.crash&&du<2.45){const pts=round((2.6-du)*400*clamp(g.v/27,.2,1.3)/10)*10*g.link();g.score+=pts;g.passes+=pts;g.near={t:g.time,gap:max(0,du-1.13),pts};g.close=min(g.close,g.near.gap);g.events.push(['near',q])}}
       if(q.s<g.s-45||q.s>this.path.len-6||q.s<6)this.list.splice(this.list.indexOf(q),1)}
     // whoever came to fetch the rider stands past the line. it moves for nobody and pays nothing
-    if(g.s>FINISH-150&&this.list.length<3&&!this.list.some(q=>q.parked))this.list.push({id:9,s:PARK[0],u:PARK[1],v:0,dir:1,col:[.42,.40,.34],parked:1,stop:1})}
+    if(!g.endless&&g.s>FINISH-150&&this.list.length<3&&!this.list.some(q=>q.parked))this.list.push({id:9,s:PARK[0],u:PARK[1],v:0,dir:1,col:[.42,.40,.34],parked:1,stop:1})}
   // where each one stands in the world
   view(){return this.list.map(q=>{const p=this.path.at(q.s);return{id:q.id,s:q.s,P:place(this.path,q.s,q.u,q.parked?profile(q.s,q.u):crown(q.u)),h:p.h+(q.dir<0?PI:0)-(q.parked?.05:0),g:p.g*q.dir+(q.dip||0),col:q.col,stop:q.stop?1:0,v:q.v}})}
 }
@@ -131,7 +131,7 @@ const Z=[0,.25,.5,.75,1];let plans=null;const pace=path=>plans=plans||Z.map(z=>{
 const enter=r=>{r.pose=null;r.moves.idle=1.3;if(RUN.ENTRY!=='tuck'){r.held=1;Object.assign(r.moves,{state:'in',t:1.3,w:1,show:1})}},stay=r=>()=>{r.saved=(r.saved||0)+1;r.u=clamp(r.u,-RHW+.05,RHW-.05);r.vu*=.3};
 export class Mate{
   constructor(g){this.g=g;const r=this.r=new Ride(g.path,true),t=g.traffic;r.traffic={list:t.list,step(){},clear(){}};r.rocks=g.rocks;r.cones=g.cones;r.camera=()=>{};r.tumble=stay(r)}
-  reset(){const g=this.g,r=this.r;r.reset(g.s+AHEAD,g.v+.5,g.u*.5);r.wx=g.wx?{step(){},get grip(){return g.wx.grip},get brake(){return g.wx.brake},pay:1}:null;r.pose=null;r.moves.idle=1.3;this.led=true;this.passed=0;this.z=null;this.given=0;this.by=this.o=0;if(g.s<START[0]+15)enter(r)}
+  reset(){const g=this.g,r=this.r;r.endless=g.endless;r.reset(g.s+AHEAD,g.v+.5,g.u*.5);r.wx=g.wx?{step(){},get grip(){return g.wx.grip},get brake(){return g.wx.brake},pay:1}:null;r.pose=null;r.moves.idle=1.3;this.led=true;this.passed=0;this.z=null;this.given=0;this.by=this.o=0;if(g.s<START[0]+15)enter(r)}
   get gap(){return this.r.s-this.g.s}
   // how long it is from s to the line for each z. need: what he has to ride so that he gets from s to the place 'to' in t seconds, and by how much even that is too slow (+) or too fast (-)
   left(s){return pace(this.g.path).map(p=>{const i=clamp(s|0,0,p.length-2);return mix(p[i],p[i+1],clamp(s-i,0,1))})}
@@ -159,7 +159,7 @@ export class Mate{
     if((pinned||clash&&busy)&&d>-5&&r.v>g.v-6){inp.slide=true;inp.tuck=false;r.push=-PUSH}
     if(hold&&r.v>g.v+clamp((-(B+2.4)-d)*(inside?3:.6),-9,6)){inp.tuck=false;inp.slide=r.v>11;r.push=min(r.push,-PUSH)}
     if(room!==null&&!inp.risk&&(room-r.u)*this.o>0&&d>-(B+1.5)){const near=d<1;r.vu+=clamp((room-r.u)*(near?40:16)-(r.vu-g.vu*.8)*(near?10:8),near?-30:-14,near?30:14)*dt}
-    r.step(dt,inp);r.events.length=0;
+    r.step(dt,inp);r.events.length=0;if(g.endless)r.s=min(r.s,g.path.len-8);   // on an endless ride he goes on over the line as well, but not off the end of the road
     // shoulder to shoulder: both are pushed apart, and it is felt. he braces himself where a car comes on the side he is pushed to
     const e=r.s-g.s,f=r.u-g.u;if(!g.crash&&!g.done&&abs(e)<1.15&&abs(f)<.62){const o=f<0?-1:1,k=(.62-abs(f));g.vu-=o*k*26*dt+o*.25*dt*20*k;r.vu+=o*k*(met.some(q=>q.dir===o&&soon(q)<2.5)?30:110)*dt;g.hit=max(g.hit||0,.22)}
     if(this.led&&d<-1.2){this.led=false;if(!g.crash&&!g.done&&!this.passed){this.passed=1;const pts=300;g.score+=pts;g.passes+=pts;g.events.push(['mate','past',pts])}}else if(d>1.6)this.led=true}
@@ -169,7 +169,8 @@ export class Mate{
 }
 // ---------- the ride itself
 export class Ride{
-  constructor(path=new Path(),alone=false){this.path=path;this.alone=alone;this.traffic=new Traffic(this.path);this.rocks=new Rocks(this.path);this.cones=new Cones(this.rocks);this.ride=1;this.salt=0;this.mate=null;if(!alone)this.mate=new Mate(this);this.reset(...START)}
+  constructor(path=new Path(),alone=false){this.path=path;this.alone=alone;this.traffic=new Traffic(this.path);this.rocks=new Rocks(this.path);this.cones=new Cones(this.rocks);this.ride=1;this.salt=0;this.mate=null;this.endless=false;this.more=0;   // endless: there is no finish, play.js brings the rider back to the top of the road. more: how many more cars than usual come
+    if(!alone)this.mate=new Mate(this);this.reset(...START)}
   reset(s=START[0],v=START[1],u=START[2],lead=0){ // lead: how many seconds before the picture opens to stop
     Object.assign(this,{s,u,v,vu:0,lean:0,slideW:0,slip:0,tuck:1,flick:0,down:0,thrown:-9,time:0,moves:new Moves(),score:0,slideM:0,slideRun:0,runPts:0,lastRun:null,slides:0,passes:0,mine:false,done:null,crash:0,fall:null,near:null,gaze:0,feel:new Feel(this.alone?STYLES.nico:STYLES.rider),ps:s,events:[],chain:0,chainT:-9,close:9,top:0});this.traffic.clear();this.wx=this.alone?null:RUN.weather?.(this)||null;this.back=0;if(!this.alone)this.plan();
     this.cam={s:s-3.1,u:u*.8,up:s===START[0]?OPENING.up:1.04,roll:-.03,fov:64,back:3.1,sh:0,look:0,side:s===START[0]?0:fly(s)[0],lv:s===START[0]?0:1};this.held=0;this.flick=0;this.down=0;
@@ -188,7 +189,7 @@ export class Ride{
       if(kind==='queue'){const at=site.at+(r()-.5)*16,v=12.5+1.5*r(),b=at+36+6*r();cars.push({at,dir:1,v,col:any(PAINT)},{at:b,dir:1,v,keep:62,col:any(PAINT)},...(r()<.67?[{at:b+(r()-.5)*8,dir:-1,v:14.5,keep:62,col:any(PAINT)}]:[]))}
       if(kind==='works')cars.push({at:site.at+site.len*.62,dir:1,v:0,stand:1,col:[.50,.24,.02]},{at:site.at+site.len*.45,dir:-1,v:14.5,lock:95,col:any(PAINT)});
       if(kind==='slow')cars.push({at:site.at,dir:1,v:site.v,slow:1,col:any(PAINT)});
-      if(CARS[0]&&CARS[0].at<START[0]+90&&r()<.6)cars.push(CARS[0]);const want=5+r()*2.99|0,l2=MEET.filter(p=>free(p)&&p!==two).map(p=>[r(),p]).sort((a,b)=>a[0]-b[0]).map(q=>q[1]);if(two)l2.unshift(two);
+      if(CARS[0]&&CARS[0].at<START[0]+90&&r()<.6)cars.push(CARS[0]);const want=(5+r()*2.99|0)+this.more,l2=MEET.filter(p=>free(p)&&p!==two).map(p=>[r(),p]).sort((a,b)=>a[0]-b[0]).map(q=>q[1]);if(two)l2.unshift(two);
       for(const p of l2){if(cars.length>=want+(two?1:0))break;const at=p+(r()-.5)*(p===two?14:36);if(cars.some(c=>Math.abs(c.at-at)<46)||!free(at))continue;cars.push({at,dir:-1,v:13.5+2.5*r(),col:any(PAINT)});if(p===two)cars.push({at,dir:1,v:12+r(),col:any(PAINT)})}
       cars.sort((a,b)=>a.at-b.at)}
     const f=n<=1?FLOCKS[0]:r()<.7?any(FLOCKS):0;this.birds=f?{s:f,age:-1,list:Array.from({length:7+r()*2.9|0},()=>{const s=f+(r()-.5)*13,u=-(3.05+1.45*r()**.7),p=this.path.at(s),q=place(this.path,s,u,crown(u));return{x:[q[0],q[1],q[2]],h:p.h-.42+(r()-.5)*1.1,k:.95+.2*r(),r:r(),wait:.45*r()*r()}})}:null;   // they go up when somebody comes near, and are out over the water before anyone is where they stood
@@ -204,7 +205,7 @@ export class Ride{
   step(dt,inp){ // inp: steer -1..1 (right +), slide bool, tuck bool, side: force which hand goes down (+1 right)
     const P=this.path,p=P.at(this.s),v=this.v,k=p.k;this.time+=dt;this.ps=this.s;const W=this.wx;W?.step(dt,this);if(this.crash){this.crash+=dt;this.sprawl(dt);this.traffic.step(dt,this);if(!this.alone){this.rocks.step(dt,this);this.cones.step(dt,this)}this.mate?.step(dt);this.camera(dt);return}
     // over the line: up on the board, slowing down, on into the sun
-    if(!this.done&&this.s>FINISH){this.done={t:this.time-(this.s-FINISH)/v};this.events.push(['finish'])}
+    if(!this.done&&!this.endless&&this.s>FINISH){this.done={t:this.time-(this.s-FINISH)/v};this.events.push(['finish'])}
     if(this.done){inp={steer:clamp((-.4-this.u)*.5-this.vu*.5,-.6,.6)}}
     let steer=inp.steer,sl=inp.slide&&v>7;
     // a tap throws the board out for a moment and pulls the line in, holding on is the long slide that burns speed. which of the two it was is known when the key comes up

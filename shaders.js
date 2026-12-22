@@ -15,7 +15,8 @@ struct Frame{vp:mat4x4f,vpN:mat4x4f,vpP:mat4x4f,sunR:mat4x4f,sunW:mat4x4f,rm:mat
  bn:array<vec4u,256>, // 64 x 64 dither values, a byte each
  // from light.js, see there. prb: the soft light round him, the other rider and three cars, six colours low and six high above the road. key: where most of it comes from, and how much of the road's share that is
  // bar: eighteen bars with round ends per rider, the last four his wheels. dck: his board as a plate. rnd: a ball round it all
- prb:array<vec4f,60>,key:array<vec4f,2>,bar:array<vec4f,72>,dck:array<vec4f,8>,rnd:array<vec4f,2>};
+ prb:array<vec4f,60>,key:array<vec4f,2>,bar:array<vec4f,72>,dck:array<vec4f,8>,rnd:array<vec4f,2>,
+ sty:array<vec4f,4>}; // what the rider wears (style.js): shirt (w: 0 as it was dyed), trousers, helmet, wheels. trousers.w: whether the finish is there, 0 on an endless ride
 @group(0) @binding(0) var<uniform> F:Frame;
 @group(0) @binding(1) var sL:sampler; @group(0) @binding(2) var sW:sampler; @group(0) @binding(3) var sC:sampler_comparison;
 @group(0) @binding(4) var skyT:texture_2d<f32>; @group(0) @binding(5) var envT:texture_2d_array<f32>;
@@ -314,7 +315,7 @@ fn material(o:VO,N0:ptr<function,vec3f>,px:f32)->Mat{var m:Mat;m.f0=vec3f(.04);m
  case 4u:{ // full-face helmet: gloss shell, smoked visor with a rubber gasket, vents, rubber rim
   let z=r.z;let y=r.y;let q=vec2f(y+.128,z-1.617-.10*(y+.12));let v=rbox(q,vec2f(.088,.047),.034)+smoothstep(.0,.03,y+.03)*.1;
   let sd=ax/.11;let stripe=line(ax,.021,px);let pin=line(ax-.028,.0022,px);let low=smoothstep(-px,px,-(z-1.592+.35*(y-.02)-.018*sin(y*22.)));
-  let oth=F.who.y>.5;m.alb=mix(select(vec3f(.0135,.0145,.017),vec3f(.50,.475,.42),oth),select(vec3f(.44,.41,.35),vec3f(.030,.095,.105),oth),max(stripe,0.));m.alb=mix(m.alb,select(vec3f(.42,.045,.018),vec3f(.030,.095,.105),oth),max(pin,low*step(.03,ax)*(1.-stripe)));m.rough=.30;m.coat=1.;
+  let oth=F.who.y>.5;m.alb=mix(select(F.sty[2].rgb,vec3f(.50,.475,.42),oth),select(vec3f(.44,.41,.35),vec3f(.030,.095,.105),oth),max(stripe,0.));m.alb=mix(m.alb,select(vec3f(.42,.045,.018),vec3f(.030,.095,.105),oth),max(pin,low*step(.03,ax)*(1.-stripe)));m.rough=.30;m.coat=1.;
   // vents: two on the crown, two at the back
   let c1=cap(vec2f(ax-.052,y),vec2f(0.,-.045),vec2f(.006,.018))+step(z,1.70)*.05;let c2=cap(vec2f(ax-.040,z),vec2f(0.,1.632),vec2f(.004,1.682))+step(y,.02)*.05;let ve=min(c1,c2)-.0062;
   let rim=z-(1.5535+.16*(y-.08)+select(0.,.22*(y+.02),y<-.02));
@@ -355,7 +356,7 @@ fn material(o:VO,N0:ptr<function,vec3f>,px:f32)->Mat{var m:Mat;m.f0=vec3f(.04);m
   let g=fb2(r.xy*80.+r.z*60.);let gs=smoothstep(.66,.88,vn2(vec2f(r.x*70.+r.z*40.,(r.y+r.z)*900.)))*smoothstep(.0024,.0010,px);m.alb=vec3f(.125,.121,.114)*(.6+.7*g)*(1.+.5*gs);m.f0=vec3f(.42,.41,.395)*(1.-.35*smoothstep(.45,.7,g));m.rough=.40+.24*g-.10*gs;hgt=.0004*g-.00015*gs;
   if(length(vec2f(ax,abs(r.y)-.335))<.0145&&r.z<-.0312&&r.z>-.0562){m.alb=vec3f(.42,.085,.022);m.f0=vec3f(.04);m.rough=.5;}
   if(ax>.066){m.alb=vec3f(.05);m.f0=vec3f(.55,.54,.52);m.rough=.30;}}
- case 8u:{let y=vec2f(r.y-sign(r.y)*.335,r.z+.083);let d=length(y);if(d<.0178){m.alb=vec3f(.35,.34,.32);m.rough=.45;}else{m.alb=vec3f(.72,.085,.018);m.rough=.42;m.tr=vec3f(.13,.012,.002);let dust=fb2(r.xy*vec2f(50.,120.));m.alb=mix(m.alb,vec3f(.30,.26,.22),smoothstep(.030,.0349,d)*(.35+.3*dust));let e=max(px,.0004);m.alb=mix(m.alb,vec3f(.62,.55,.46),(smoothstep(.0212-e,.0212+e,d)-smoothstep(.0272-e,.0272+e,d))*.42*step(.066,ax));}if(ax>.066&&d<.0118){m.alb=mix(vec3f(.05),vec3f(.42),smoothstep(.0102,.0112,d));m.f0=vec3f(.42);m.rough=.34;if(d<.0052){m.alb=vec3f(.14,.135,.13);m.rough=.42;}}}
+ case 8u:{let y=vec2f(r.y-sign(r.y)*.335,r.z+.083);let d=length(y);if(d<.0178){m.alb=vec3f(.35,.34,.32);m.rough=.45;}else{let pu=select(F.sty[3].rgb,vec3f(.72,.085,.018),F.who.y>.5);m.alb=pu;m.rough=.42;m.tr=pu*.16;let dust=fb2(r.xy*vec2f(50.,120.));m.alb=mix(m.alb,vec3f(.30,.26,.22),smoothstep(.030,.0349,d)*(.35+.3*dust));let e=max(px,.0004);m.alb=mix(m.alb,vec3f(.62,.55,.46),(smoothstep(.0212-e,.0212+e,d)-smoothstep(.0272-e,.0272+e,d))*.42*step(.066,ax));}if(ax>.066&&d<.0118){m.alb=mix(vec3f(.05),vec3f(.42),smoothstep(.0102,.0112,d));m.f0=vec3f(.42);m.rough=.34;if(d<.0052){m.alb=vec3f(.14,.135,.13);m.rough=.42;}}}
  case 10u:{ // slide puck: a white plastic disc with a coloured heart, its face ground dull and scored one way by the road, tar in the scores, its rim chipped
   let d=vec3f(ax,r.y,r.z)-vec3f(.51326,-.25601,.9909);let hn=dot(d,vec3f(.7542,.0159,.6564));let p=vec2f(dot(d,vec3f(.429,-.769,-.474)),dot(d,vec3f(-.4972,-.6391,.5868)));let l=length(p);let face=smoothstep(-.0035,-.0050,hn);
   let sc_=vn2(vec2f(p.y*900.+vn2(p*70.)*4.,p.x*26.))*.6+vn2(vec2f(p.y*2100.,p.x*50.))*.4;let gr_=fb2(p*85.+7.);let e=px+.0004;m.alb=vec3f(.60,.575,.52)*(.72+.40*gr_);
@@ -378,6 +379,8 @@ fn mirror(d:vec3f,px:f32)->vec3f{let e=env(d,1);if(d.z<.004){return e;}let s=sky
  N=-N;if(o.id==1u&&o.r.z>.21){discard;}}if(o.id==1u&&o.r.z>1.018){discard;}if(o.id==0u&&o.r.z<hemZ(o.r)){discard;} // where a fold of the jeans pokes through the cloth in front of it, its inside is not drawn. the jeans end behind the belt
  let ds=length(F.cam.xyz-o.w);let px=ds*F.cR.w;var N1=N;dX=dpdx(o.r)*F.cF.w*.8;dY=dpdy(o.r)*F.cF.w*.8;inside_=select(0.,1.,o.id==0u&&!ff);var m=material(o,&N1,px*F.cF.w*.7);let gn=N;
  // the other rider: rust red shirt, tan canvas trousers, natural leather gloves, pale helmet, green wheels. dark clothes made one black shape of him wherever the sun stood in front
+ // the player's own colours. the print keeps its ink, denim keeps its folds and wear
+ if(F.who.y<.5){if(o.id==0u&&F.sty[0].w>0.){let l=dot(m.alb,vec3f(.2126,.7152,.0722))/.476;m.alb=mix(F.sty[0].rgb*l,m.alb,ink_);m.tr*=F.sty[0].rgb/.49;m.sheen*=.3+1.4*F.sty[0].rgb;}else if(o.id==1u){m.alb*=F.sty[1].rgb;}}
  if(F.who.y>.5){let l=dot(m.alb,vec3f(.2126,.7152,.0722));switch(o.id){case 0u:{m.alb=vec3f(.170,.046,.038)*l/.46;m.tr=vec3f(.250,.036,.015);m.sheen=vec3f(.010,.005,.004);}case 8u:{if(m.alb.r>m.alb.g*2.){m.alb=vec3f(.050,.33,.20);m.tr=vec3f(.01,.06,.03);}}default:{}}}
  // what a fall leaves on him: dust of the road in patches, dark rub marks on the shirt, pale ones on denim and helmet
  if(o.rn.y>.01&&(o.id<6u||o.id>9u)){let q=o.r;let n=fb2(vec2f(q.x*19.+q.y*13.,q.z*17.-q.y*7.)+3.);let f=fb2(vec2f((q.x-q.y)*150.,q.z*140.));let k=select(smoothstep(.10,.62,o.rn.y*1.25-n*.75+.10*f),smoothstep(-.10,.95,o.rn.y*1.35-n*.95+.12*f),o.id==1u);// scraped places: patches with ragged edges, inside them hairlines side by side and grit rubbed in, thinning out at the rim
@@ -600,7 +603,7 @@ fn roadAt(q:vec2f,e:vec2f,ms:vec2f,gx:vec2f,gy:vec2f,det:vec3f,h:f32,j:f32)->Rd{
  let yl=stripe(ay-.105,.052,e.y);let wl=stripe(ay-3.38,.055,e.y);if(yl+wl>0.){let w=sat(.90-.30*smoothstep(-.1,.6,c2.x+.6*c1.z)-1.1*max(det.g-1.05,0.)-.30*max(h,0.)-.45*smoothstep(.25,.6,c2.z));let k=max(yl,wl)*w;
   a=mix(a,select(vec3f(.55,.54,.50),vec3f(.56,.365,.085),yl>wl)*(.86+.14*det.g)*(1.+.12*c2.x),k);o.p=k;}
  // the finish: four rows of checks from line to line
- if(abs(q.x-(LINE+.9))<1.3){var ck=0.;for(var i=0;i<4;i++){let b=vec2f((q.x+ms.x*(f32(i)-1.5)*.25-LINE)/.45,(q.y+3.38)/.4507);ck+=.25*step(0.,b.x)*step(b.x,4.)*select(-1.,1.,fract(floor(b.x)*.5+floor(b.y)*.5)<.5);}let k=stripe(q.y,3.38,e.y)*(.86+.2*c2.x);a=mix(a,vec3f(.58,.57,.53)*(.8+.2*det.g),max(ck,0.)*k);a=mix(a,vec3f(.022),max(-ck,0.)*k);}
+ if(F.sty[1].w>.5&&abs(q.x-(LINE+.9))<1.3){var ck=0.;for(var i=0;i<4;i++){let b=vec2f((q.x+ms.x*(f32(i)-1.5)*.25-LINE)/.45,(q.y+3.38)/.4507);ck+=.25*step(0.,b.x)*step(b.x,4.)*select(-1.,1.,fract(floor(b.x)*.5+floor(b.y)*.5)<.5);}let k=stripe(q.y,3.38,e.y)*(.86+.2*c2.x);a=mix(a,vec3f(.58,.57,.53)*(.8+.2*det.g),max(ck,0.)*k);a=mix(a,vec3f(.022),max(-ck,0.)*k);}
  // the edge: broken asphalt, gravel and blown sand
  if(ay>2.5){let b1=gn(6,vec2f(q.y/7.+sd*.2,q.x/8.3),gm.yx/vec2f(7.,8.3),gy.yx/vec2f(7.,8.3));let b2=gn(6,vec2f(q.y/2.1,q.x/2.6+.3),gm.yx/2.3,gy.yx/2.3);let cut=.26*b1.x+.17*b1.z+.09*b2.x+.33*smoothstep(.15,.65,b1.z);let rim=smoothstep(3.76,4.03,ay+.10*(cut+.1));let eg=ay-3.84+cut+.75*rim;
   if(eg>-.6){let ga=gm.yx/1.5;let t5=gd(5,q.yx/1.5,ga,gy.yx/1.5);let l5=max(lum3(t5),.01);let g=smoothstep(-.34-e.y-1.1*abs(ms.x),.02+e.y+1.1*abs(ms.x),eg+(l5-.25)*.8);

@@ -15,6 +15,7 @@ import {Cage,Shirt} from './cloth.js';
 import {Soft,SOFT} from './light.js';
 import {chosen} from './roads.js';
 import {level} from './quality.js';
+import {look} from './style.js';
 // the road: the one the address names, else the one picked last (roads.js)
 const Q=new URLSearchParams(location.search.slice(1)+'&'+location.hash.slice(1)),ROAD=/^[a-z]+$/.test(Q.get('run')||'')?Q.get('run'):chosen();if(ROAD!==RUN.name){use((await import(`./run-${ROAD}.js`)).default);begin(RUN)}
 const STEP=!!Q.get('step'),OFF=STEP||!!Q.get('off');for(const k in OPENING)if(Q.get('open_'+k))OPENING[k]=+Q.get('open_'+k);const Fall=Q.get('fall')==='old'?Points:Body;   // ?fall=old: the crash of points and rods, for comparison
@@ -155,7 +156,7 @@ async function boot(){
   // on a screen that can go brighter than white, the sun, its path on the sea and the shine on the road do. everything below white stays as it is
   const bright=()=>OFF?Q.get('hdr')==='2':matchMedia('(dynamic-range: high)').matches,light=on=>{on=!!on&&!!X.compH&&bright();if(on!==hdr){hdr=on;if(OFF&&outT)outT=D.createTexture({size:[CW,CH],format:on?hdrF:fmt,usage:TU.RENDER_ATTACHMENT|TU.COPY_SRC});ctx.configure({device:D,format:on?hdrF:fmt,...(on?{toneMapping:{mode:'extended'}}:{})})}return hdr};
   // ---------- pipelines
-  const FL=416,fA=new Float32Array(FL),FN=FL*4+4096+SOFT*16,fB=D.createBuffer({size:FN,usage:BU.UNIFORM|BU.COPY_DST}),V=GPUShaderStage.VERTEX,VF=V|GPUShaderStage.FRAGMENT,tx=(b,o={})=>({binding:b,visibility:VF,texture:o});
+  const FL=416,fA=new Float32Array(FL),SA=FL*4+4096+SOFT*16,FN=SA+look.data.byteLength,fB=D.createBuffer({size:FN,usage:BU.UNIFORM|BU.COPY_DST}),V=GPUShaderStage.VERTEX,VF=V|GPUShaderStage.FRAGMENT,tx=(b,o={})=>({binding:b,visibility:VF,texture:o});
   const bgl=D.createBindGroupLayout({entries:[{binding:0,visibility:VF,buffer:{}},{binding:1,visibility:VF,sampler:{}},{binding:2,visibility:VF,sampler:{}},{binding:3,visibility:VF,sampler:{type:'comparison'}},tx(4),tx(5,{viewDimension:'2d-array'}),tx(6,{sampleType:'depth'}),tx(7,{sampleType:'depth'}),tx(10),tx(11,{sampleType:'depth'}),...[8,9,12,13,15,16,17,18,19].map(i=>tx(i,{viewDimension:'2d-array'}))]});
   const fM_=D.createBuffer({size:FN,usage:BU.UNIFORM|BU.COPY_DST}),fSM=D.createBuffer({size:FN,usage:BU.UNIFORM|BU.COPY_DST});for(const b of[fB,fM_,fSM])D.queue.writeBuffer(b,FL*4,NOISE);   // fM_, fSM: the same numbers as fB and fS, but as the other rider needs them
   const arr=t=>t.createView({dimension:'2d-array'}),flat=t=>t.createView({dimension:'2d'}),four=f=>[0,1].map(w=>[0,1].map(n=>f(flat(shW[w]),flat(shN[n])))),[bg,bgM]=[fB,fM_].map(F_=>four((w,n)=>D.createBindGroup({layout:bgl,entries:[{buffer:F_},sL,sW,sC,skyT,envT,flat(shR),w,arr(tG),arr(tGN),flat(tSky),n,arr(tCl),arr(tClN),arr(tProp),arr(tPropN),arr(tArt),arr(tTree),arr(tTreeN)].map((r,i)=>({binding:i+(i>13),resource:r}))})));
@@ -235,7 +236,7 @@ async function boot(){
   // keeps a shadow map's grid still while its centre moves, so edges don't crawl when it is redrawn
   const snap=(c,h,v)=>{const X=nrm(cross(mul(sun,-1),[0,0,1])),Y=cross(X,mul(sun,-1)),q=(a,s)=>{const d=dot(c,a),u=2*s/SW;return Math.round(d/u)*u-d};return add(c,add(mul(X,q(X,h)),mul(Y,q(Y,v))))};
   const bin=(w,s)=>w.bins[clamp(Math.floor(s/4),0,w.bins.length-1)];
-  function draw(k,w,s0,s1,shadow,mid){if(w.lee&&!lee&&!w.leaf)return;const t0=stats.tris;draw_(k,w,s0,s1,shadow,mid);if(stats.by){const n=(shadow?'s:':'')+w.name;stats.by[n]=(stats.by[n]||0)+stats.tris-t0}}
+  function draw(k,w,s0,s1,shadow,mid){if(w.lee&&!lee&&!w.leaf||w.name==='flag'&&!look.finish)return;const t0=stats.tris;draw_(k,w,s0,s1,shadow,mid);if(stats.by){const n=(shadow?'s:':'')+w.name;stats.by[n]=(stats.by[n]||0)+stats.tris-t0}}
   // of the things between two places on the road, only those that this picture or this map can show
   let kept=null,lee=false;const batch=(k,q,v,n,at)=>{k.setVertexBuffer(1,v);k.setVertexBuffer(0,q.vb);k.setIndexBuffer(q.ib,'uint32');k.drawIndexed(q.n,n,0,0,at);stats.tris+=q.n/3*n};
   const some=(k,w,q,i,j)=>{if(j<=i)return;const n=ALL?-1:see.pick(w.raw,w.ball,i,j);if(!n)return;const d=n<0?[q,w.inst,j-i,i]:[q,see.vb,n,see.at];batch(k,...d);kept?.push(d)};
@@ -286,6 +287,7 @@ async function boot(){
       if(q.k>.3)for(let i=Math.ceil(7*k);i>0;i--)dust.puff(at(.16,.10),out(.2,.9,1.3,r(.9,3.6)*Math.sqrt(k)),r(.010,.030),r(.6,1.4),1,0,0,3)}}};
   const on=n=>!stats.no||!stats.no.test(n); // the cost test leaves things out by name
   const now=()=>performance.now(),split=stats.split=[0,0,0,0]; // how long the script took for the body, for the shadow maps, for the picture, and for handing it all over
+  let dressed=0;   // which state of style.js the graphics card has
   function frame(cur,dt,clock){const t0=now();
     const p=prev||cur,n=fr,jn=n%(S.up_?32:16)+1,jx=halton(jn,2)-.5,jy=halton(jn,3)-.5,c=cur.c,q=p.c,fx=1/Math.tan(c.fov*Math.PI/360),fy=fx*RW/RH,gx=1/Math.tan(q.fov*Math.PI/360),gy=gx*RW/RH,s=cur.r.s,put=(o,a)=>fA.set(a,o);
     put(0,camMat(c,fx,fy,2*jx/RW,-2*jy/RH));put(16,camMat(c,fx,fy));put(32,camMat(q,gx,gy));
@@ -302,6 +304,7 @@ async function boot(){
     {const l=cur.loose||[],d=loose.pack(l,!prev);if(loose.n)D.queue.writeBuffer(loose.buf,0,d);loose.shades(l,c.c,fA,280)}
     if(RUN.frame)put(332,RUN.frame(cur,c));
     {const q=cur.rush||0;put(188,[1.1+Math.min(.65,.65*q),.24-.15*Math.min(1.2,q),.52-.11*Math.min(1.2,q),.45*Math.min(1,q)])}   // how much longer things streak toward the edges of the picture, from where to where that grows, and how much longer everywhere
+    if(look.n!==dressed){dressed=look.n;for(const b of[fB,fM_,fSM,fS])D.queue.writeBuffer(b,SA,look.data)}
     D.queue.writeBuffer(fB,0,fA);
     // the other rider's copy: his board where the first one's was, his half of the shade map first, his clothes
     if(mt){const g=fO;g.set(fA);const was=lastM&&prev?.mate;g.set(fA.subarray(252,268),48);g.set(fA.subarray(48,64),252);const stout=m=>m.map((x,i)=>i<8?x*1.06:i<12?x*1.03:x);g.set(stout(mt.r.m),80);g.set(stout((was||mt).r.m),96);if(!was)g[127]=-1;g.set([1,1,0,0],268);D.queue.writeBuffer(fM_,0,g);D.queue.writeBuffer(fSM,0,g)}
