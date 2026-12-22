@@ -11,7 +11,7 @@
 //   corners, haze   shade in corners; how many looks along each line of sight for the sunlit haze
 //   taps            how many looks a soft edge of a rider's shade takes, near1: single leaves drawn right before the camera
 //   sea             water whose waves meet and break, with the clouds mirrored in it (shaders.js: seaHQ)
-import {phone} from './phone.js';
+import {phone,ios} from './phone.js';
 const DESK={
   low:   {area:1280*720, min:.5, max:1,   out:0,    tex:2,shade:1024,rider:1024,fine:false,lod:.36,reach:.55,body:.3,shirt:[120,0],  corners:false,haze:7, taps:6, near1:false},
   medium:{area:1600*900, min:.6, max:1,   out:0,    tex:1,shade:2048,rider:1024,fine:true, lod:.62,reach:.8, body:.6,shirt:[240,120], corners:true, haze:10,taps:8, near1:true},
@@ -23,6 +23,8 @@ const PHONE={
   medium:{...DESK.medium,area:.9e6, min:.55,out:1.9e6,tex:2,shade:1536,shirt:[120,120],haze:8,taps:8},
   high:  {...DESK.high,  area:1.2e6,min:.55,out:2.7e6,tex:2,rider:1024,lod:.8,body:.8,shirt:[240,120],haze:10,taps:10},
   ultra: {...DESK.high,  area:1.7e6,min:.7, max:1.15,out:3.7e6,tex:2,lod:1.1,reach:1.1}};
+// a phone that ran out of memory while loading: the smallest picture, and textures of trees, cliffs and props at a quarter of their width
+const LEAN={...PHONE.low,tex:4,lean:true};
 export const LEVELS=phone?PHONE:DESK;
 export const NAMES=Object.keys(LEVELS),WORDS={auto:'Auto',low:'Low',medium:'Medium',high:'High',ultra:'Ultra'};
 const KEY='low-sun-quality',read=()=>{try{return JSON.parse(localStorage.getItem(KEY))||{}}catch(e){return{}}};
@@ -32,6 +34,11 @@ export const BLURS={off:['Off',0],light:['Light',.5],normal:['Normal',1],strong:
 export const blurring=()=>BLURS[kept.blur]?kept.blur:'normal';
 // the player's choice: a level or 'auto'
 export const choice=()=>NAMES.includes(kept.pick)?kept.pick:'auto';
+// ---------- phones only: loading that breaks off for want of memory is begun again with LEAN. kept.begun: loading has started and not come to its end, which is all that is left to see when the browser itself was closed over it. kept.lean stays until the player picks a level
+let loading=false,again=false;const begin=()=>{if(!phone)return;if(kept.begun)keep({lean:1});loading=true;keep({begun:1});addEventListener('pagehide',()=>{if(loading)keep({begun:0})});document.addEventListener('visibilitychange',()=>{if(loading)keep({begun:document.hidden?0:1})})};
+export const stands=()=>{if(loading){loading=false;keep({begun:0})}};
+// true: the page is being loaded once more, so there is nothing to tell
+export const lighter=()=>{if(again)return true;if(!loading||kept.lean)return false;again=true;loading=false;keep({lean:1,begun:0});location.reload();return true};
 // ---------- how fast the graphics card is: the same small sum many times over, for a sixth of a second, so that a card that sleeps has time to wake. the best round counts. ms for a round
 export async function probe(D){
   const m=D.createShaderModule({code:'@group(0) @binding(0) var<storage,read_write> o:array<vec4f>;@compute @workgroup_size(8,8) fn main(@builtin(global_invocation_id) g:vec3u){var v=vec4f(vec2f(g.xy)*.001,.3,.7);for(var i=0;i<100;i++){v=fract(v*v.yzwx*1.37+v.zwxy*.71+.137);}o[g.y*512u+g.x]=v;}'}),
@@ -41,7 +48,8 @@ export async function probe(D){
 export const levelFor=ms=>ms<FAST[0]?'high':ms<FAST[1]?'medium':'low',FAST=phone?[.36,.95]:[.45,.55];
 // the level for this visit. a laptop on battery is several times slower than on the mains, so that a level was too much is believed for one day only. auto never picks ultra, and never goes back above a level that proved too much for this card (kept.most, see pace.js)
 export async function level(D,info,ask){
-  const who=`${info.vendor||''} ${info.architecture||''}`.trim();if(kept.card!==who)keep({card:who,ms:undefined,most:undefined,fit:undefined});
+  const who=`${info.vendor||''} ${info.architecture||''}`.trim();if(kept.card!==who)keep({card:who,ms:undefined,most:undefined,fit:undefined});begin();
+  if(phone&&kept.lean&&!ask)return{name:'low',...LEAN,auto:true,who};
   const pick=NAMES.includes(ask)?ask:choice();if(pick!=='auto')return{name:pick,...LEVELS[pick],auto:false,who};
   if(!(kept.ms>0))keep({ms:info.isFallbackAdapter?99:await probe(D)});
-  const n=NAMES.indexOf(levelFor(kept.ms)),m=Date.now()-kept.when<864e5?NAMES.indexOf(kept.most):-1,name=NAMES[m>=0?Math.min(n,m):n];return{name,...LEVELS[name],auto:true,who}}
+  const n=Math.min(NAMES.indexOf(levelFor(kept.ms)),ios?1:9),m=Date.now()-kept.when<864e5?NAMES.indexOf(kept.most):-1,name=NAMES[m>=0?Math.min(n,m):n];return{name,...LEVELS[name],...(ios?{tex:4,lean:true}:{}),auto:true,who}}   // an iPhone starts with the small textures, which hardly shows on its screen. a level the player picks has the full ones

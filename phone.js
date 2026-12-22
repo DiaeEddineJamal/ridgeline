@@ -3,6 +3,8 @@ const Q=new URLSearchParams(location.search.slice(1)+'&'+location.hash.slice(1))
 // a laptop whose screen can be touched as well keeps the keys, since a finger is not what it is mostly used with. whether there is a pen or a mouse too says nothing: many phones claim to have one. ?phone=1: the same on a computer, to work on it
 const UA=navigator.userAgent,hand=navigator.userAgentData?.mobile||/Android|iPhone|iPad|iPod/.test(UA)||/Mac/.test(UA)&&navigator.maxTouchPoints>1;
 export const phone=Q.get('phone')==='1'||!window.APP&&(hand||can('(pointer:coarse)'));
+// an iPhone or iPad gives a page far less memory than others do, and doesn't say how much
+export const ios=phone&&(/iPhone|iPad|iPod/.test(UA)||/Mac/.test(UA)&&navigator.maxTouchPoints>1);
 if(phone){document.documentElement.classList.add('phone');
   // the page is as large as what can really be seen of it, or after turning an iPhone the buttons may lie under the bars of the browser. not while somebody writes: the keyboard takes half of it
   const v=window.visualViewport,pin=()=>{if(!v||Math.abs(v.scale-1)>.02||document.activeElement?.tagName==='INPUT')return;const b=document.body.style;b.width=v.width+'px';b.height=v.height+'px';b.top=v.offsetTop+'px';b.left=v.offsetLeft+'px'},late=()=>{pin();setTimeout(()=>{pin();dispatchEvent(new Event('resize'))},400)};

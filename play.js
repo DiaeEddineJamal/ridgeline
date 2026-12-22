@@ -14,7 +14,7 @@ import {Room,PUSH} from './friends.js';
 import {Pace,periodOf} from './pace.js';
 import {phone,Thumbs,canFill,fill} from './phone.js';
 import {install} from './install.js';
-import {kept,keep as keepQ,NAMES,WORDS,choice,BLURS,blurring} from './quality.js';
+import {stands,kept,keep as keepQ,NAMES,WORDS,choice,BLURS,blurring} from './quality.js';
 const $=id=>document.getElementById(id),clamp=(x,a,b)=>Math.min(b,Math.max(a,x)),sst=(a,b,x)=>{x=clamp((x-a)/(b-a),0,1);return x*x*(3-2*x)},num=x=>Math.round(x).toLocaleString('en');
 
 export async function play({level,frame,stats,D,cv,say,Q,setSize,cut,move,ts,light,bright,lab,size}){
@@ -51,7 +51,7 @@ export async function play({level,frame,stats,D,cv,say,Q,setSize,cut,move,ts,lig
     ...(phone?{low:'For older phones, or to save the battery.',medium:'For most phones.',high:'For the fastest phones.',ultra:'More than most phones can keep up for long. It gets warm.'}:{})};
   // a chip that is part of the processor, on a laptop that may well have a card of its own
   const WEAK=!phone&&/^intel (?!.*xe-(hpg|2hpg))|^amd (rdna-2|rdna-3|gcn)|^(?:amd|intel) *$/i.test(level.who)&&level.name!=='high';
-  const OPTS=['auto',...NAMES],inUse=()=>level.auto?'auto':level.name,use=n=>{if(n===inUse()){M.back();return}keepQ({pick:n,...(n==='auto'?{most:undefined,ms:undefined}:{})});if(net)rejoin(net.code);const u=new URL(location.href);u.searchParams.delete('q');{const h=new URLSearchParams(u.hash.slice(1));h.delete('q');u.hash=h.toString()}history.replaceState(null,'',u);location.reload()};
+  const OPTS=['auto',...NAMES],inUse=()=>level.auto?'auto':level.name,use=n=>{if(n===inUse()){M.back();return}keepQ({pick:n,lean:0,...(n==='auto'?{most:undefined,ms:undefined}:{})});if(net)rejoin(net.code);const u=new URL(location.href);u.searchParams.delete('q');{const h=new URLSearchParams(u.hash.slice(1));h.delete('q');u.hash=h.toString()}history.replaceState(null,'',u);location.reload()};
   // ---------- the roads: which ones are open. after Nico is beaten, N goes on to the next
   const NEXT=ROADS[ROADS.findIndex(r=>r.name===RUN.name)+1];
   // P or Escape holds the game and opens the menu over it
@@ -228,7 +228,7 @@ export async function play({level,frame,stats,D,cv,say,Q,setSize,cut,move,ts,lig
   // a card that is too slow for this level at its smallest size and pace gets the next lower one the next time the page is loaded
   let told_=false;const tooMuch=()=>{const i=NAMES.indexOf(level.name);if(told_||P.floor<4||i<1)return;told_=true;if(level.auto)keepQ({most:NAMES[i-1],when:Date.now()});pop(phone?'Picture quality':'Q: picture quality',level.auto?`${WORDS[NAMES[i-1]]} from the next start`:`${WORDS[NAMES[i-1]]} would run smoother`,2600,1)};
   // the first second and a half is drawn behind the loading text, at the real pace, so that the graphics card is up to speed. then the ride opens out of white
-  let live=Q.has('slow'),born=0,demos=1;const open=()=>{document.body.classList.add('on');LOAD.push(['done',performance.now()/1e3]);live=true;{let m=null;try{m=sessionStorage.getItem('low-sun-start');sessionStorage.removeItem('low-sun-start')}catch(e){}if(m){mode=m;mine=true}else if(!window.HANDS)M.open(riders.asked?'main':'hello')}begin();g.events.length=0;cut();fresh();{let c=null;try{c=sessionStorage.getItem('low-sun-room');sessionStorage.removeItem('low-sun-room')}catch(e){}if(c&&online&&!window.HANDS){if(riders.asked)enter(c);else guest=c}}lastNear=-9;seen.length=0;fade=1;fadeTo=0;say('');};g.reset(...START);cut();if(live)open();
+  let live=Q.has('slow'),born=0,demos=1;const open=()=>{stands();document.body.classList.add('on');LOAD.push(['done',performance.now()/1e3]);live=true;{let m=null;try{m=sessionStorage.getItem('low-sun-start');sessionStorage.removeItem('low-sun-start')}catch(e){}if(m){mode=m;mine=true}else if(!window.HANDS)M.open(riders.asked?'main':'hello')}begin();g.events.length=0;cut();fresh();{let c=null;try{c=sessionStorage.getItem('low-sun-room');sessionStorage.removeItem('low-sun-room')}catch(e){}if(c&&online&&!window.HANDS){if(riders.asked)enter(c);else guest=c}}lastNear=-9;seen.length=0;fade=1;fadeTo=0;say('');};g.reset(...START);cut();if(live)open();
   // at most three pictures are under way at once, which only acts when the graphics card is really jammed. two cost a frame a second on the M1 Pro and cured no long picture. RIDE.line=0 takes the limit away
   let line=0,waited=0;let LINE=+(Q.get('line')??3)||99;
   const loop=now=>{requestAnimationFrame(loop);pace(now);const rate=pictures();if(now-lastDraw<(1/rate-period*.5)*1000||line>=LINE)return;   // by the clock, not by counting refreshes: the browser leaves some out while the graphics card is busy
