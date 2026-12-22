@@ -179,7 +179,10 @@ fn rq(q:vec4f,v:vec3f)->vec3f{return v+2.*cross(q.xyz,cross(q.xyz,v)+q.w*v);}
  for(var k=0u;k<4u;k++){let w0=bw[k];if(w0==0.){continue;}let q=dyn[o2+bi[k]*2u];let w=select(-w0,w0,dot(q,q0)>=0.||falls);r+=q*w;d+=dyn[o2+bi[k]*2u+1u]*w;}
  let n=1./length(r);r*=n;d*=n;d-=r*dot(r,d);
  var soil=0.;if(falls){let o4=U_.oc+U_.kw/4u+1u;for(var k=0u;k<4u;k++){soil+=bw[k]*dyn[o4+bi[k]/4u][bi[k]%4u];}}
- var p=rq(r,v)+2.*(r.w*d.xyz-d.w*r.xyz+cross(r.xyz,d.xyz));if(i<U_.ns){let e=(p-mid.xyz)*mix(1.,.1,smoothstep(.05,.45,off.w));p=mid.xyz+off.xyz+e*min(1.,(.014+mid.w*(1.-smoothstep(.006,.045,length(off.xyz))))/max(length(e),1e-5));}
+ var p=rq(r,v)+2.*(r.w*d.xyz-d.w*r.xyz+cross(r.xyz,d.xyz));
+ // blended turns push a deep bend outward: in the tuck the hips swell. Aicha's jeans (part 1.25) take half of the plain mean of the bones there, which draws them in again
+ if(pt>1.2&&pt<1.3){var s=vec3f(0.);for(var k=0u;k<4u;k++){let w=bw[k];if(w==0.){continue;}let q=dyn[o2+bi[k]*2u];let e=dyn[o2+bi[k]*2u+1u];s+=w*(rq(q,v)+2.*(q.w*e.xyz-e.w*q.xyz+cross(q.xyz,e.xyz)));}p=mix(p,s,.5*smoothstep(.60,.74,rest[i].z));}
+ if(i<U_.ns){let e=(p-mid.xyz)*mix(1.,.1,smoothstep(.05,.45,off.w));p=mid.xyz+off.xyz+e*min(1.,(.014+mid.w*(1.-smoothstep(.006,.045,length(off.xyz))))/max(length(e),1e-5));}
  pos[i]=vec4f(p,soil);prt[i]=vec4f(rq(r,l.yzw),l.x);
  // creases finer than the mesh: slope times d d^T, d being the way the cloth is squeezed here, as the six numbers of a symmetric matrix over the body at rest
  if(i<U_.ncl){var w=mL[U_.n+i].xyz;let g4=U_.kw/4u;for(var k=0u;k<g4;k++){let c=dyn[U_.oc+k];let o=U_.ob+i*g4*3u+k*3u;let a=unpack4x8snorm(bP[o])*127.;let b=unpack4x8snorm(bP[o+1u])*127.;let d=unpack4x8snorm(bP[o+2u])*127.;w+=c.x*a.xyz+c.y*vec3f(a.w,b.xy)+c.z*vec3f(b.zw,d.x)+c.w*d.yzw;}
