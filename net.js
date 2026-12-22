@@ -1,6 +1,6 @@
 // The line to friends: a room on the server (server/worker.js) that passes on what each one says. A room has a code of five letters and takes four riders.
-// HOST: where the rooms are. empty: nowhere yet, and the menu doesn't offer races with friends. while the game is worked on they are on this very computer
-const HOST='',LOCAL=/^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+// HOST: where the rooms are. ?net=local in the address: on this very computer, to work on them (npm run dev in server/)
+const HOST='ridgeline.ridgeline-game.workers.dev',LOCAL=new URLSearchParams(location.search).get('net')==='local';
 export const BASE=LOCAL?'http://127.0.0.1:8787':HOST&&`https://${HOST}`,online=!!BASE,MOST=4,CODE=5;
 const WHY={none:'There is no race with this code.',full:'This race is full. Four can ride together.',lost:'The connection was lost.',off:'The race server can\'t be reached. Check your connection and try again.'};
 export const why=k=>WHY[k]||WHY.off,tidy=s=>String(s||'').toUpperCase().replace(/[^A-Z]/g,'').slice(0,CODE);
