@@ -240,16 +240,18 @@ export class Ride{
       if(!this.crash){this.cones.step(dt,this);for(const w of this.parts)if(!w.past&&this.s>w.site.at+(w.site.len||9)){w.past=true;const pts=(w.kind==='works'?200:250)*this.link();this.score+=pts;this.passes+=pts;this.events.push(['clear',w.kind,pts])}}else this.cones.step(dt,this)}
     this.mate?.step(dt);this.camera(dt)}
   // off the board: into the gravel, or into a car. the body then moves by itself (fall.js) and this place on the road follows it
-  tumble(by=null){const p=this.path.at(this.s),h=p.h+this.slip,o=sign(this.u)||1;this.crash=1e-3;this.hit=1;
+  tumble(by=null){const p=this.path.at(this.s),h=p.h+this.slip,o=sign(this.u)||1;this.crash=1e-3;this.hit=1;this.knock=0;
     this.fall={by,s:this.s,u:this.u,v:[sin(h)*this.v,cos(h)*this.v,-p.g*this.v],out:[cos(p.h)*o,-sin(p.h)*o,0],car:by?[sin(p.h)*by.v*by.dir,cos(p.h)*by.v*by.dir,0]:null,root:this.root(),cur:this.moves.cursors(),life:this.life(),lean:this.feel.bank.x,low:this.slideW,P:null,V:null};
     this.events.push(['crash',by])}
   // far down the bank, or so deep inside a hairpin that the road is no longer a place to look from
   // why he went off the road, for whoever hasn't learnt it yet: 'fast' for the bend, or 'cut' it on the inside. nothing on a straight, and nothing for cars and stones, which can be seen
   get why(){if(!this.crash||this.fall?.by||this.fall?.rock)return'';let k=0;for(let a=-14;a<8;a+=2){const q=this.path.at(this.s+a).k;if(abs(q)>abs(k))k=q}return abs(k)<.006?'':this.u*k>0?'cut':this.v*this.v*abs(k)>5?'fast':''}
   get gone(){return this.u<-30||this.u*this.path.at(this.s).k>.6}
-  sprawl(dt){const f=this.fall;if(f.P){for(let i=0;i<2;i++){const q=this.path.at(this.s),x=f.P[0]-q.x,y=f.P[1]-q.y;this.s+=clamp(x*sin(q.h)+y*cos(q.h),-20*dt,20*dt);this.u=x*cos(q.h)-y*sin(q.h)}this.v=Math.hypot(...f.V);f.off=abs(this.u);
+  // how fast time runs in a crash: slow while he comes off the board and flies, back to its own pace as he rolls, and held for a moment at a hard knock
+  get slowed(){if(!this.crash)return 1;const t=this.crash,f=this.fall,k=this.knock||0;return min(mix(1,.34,sst(.02,.13,t)*(1-sst(.42,1.15,t))),mix(1,.42,k))}
+  sprawl(dt){const f=this.fall;this.knock=max(0,(this.knock||0)-dt/.16);if(f.P){for(let i=0;i<2;i++){const q=this.path.at(this.s),x=f.P[0]-q.x,y=f.P[1]-q.y;this.s+=clamp(x*sin(q.h)+y*cos(q.h),-20*dt,20*dt);this.u=x*cos(q.h)-y*sin(q.h)}this.v=Math.hypot(...f.V);f.off=abs(this.u);
       // every hard knock shakes the camera and is heard. the fall is over once the body has lain still for a moment
-      const j=f.sim?.jolt||0;if(j>.25){this.hit=max(this.hit||0,.95*j);this.events.push(['knock',j])}if(f.sim)f.sim.jolt=0;f.still=this.v<.9&&(f.sim?.rest??1)>.95?(f.still||0)+dt:0}
+      const j=f.sim?.jolt||0;if(j>.25){if(j>.62&&this.crash-(f.held||0)>.5){f.held=this.crash;this.knock=sst(.55,1,j)*(1-sst(1.8,3,this.crash))}this.hit=max(this.hit||0,.95*j);this.events.push(['knock',j])}if(f.sim)f.sim.jolt=0;f.still=this.v<.9&&(f.sim?.rest??1)>.95?(f.still||0)+dt:0}
     else{this.v=max(0,this.v-(6+(f.by?40:0))*dt);this.s+=this.v*dt}
     this.slideW=ease(this.slideW,0,3,dt);this.lean=ease(this.lean,0,3,dt)}
   camera(dt){

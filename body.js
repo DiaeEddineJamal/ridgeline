@@ -235,7 +235,7 @@ export class Fall{
     let m=0;for(const b of this.all)m=Math.max(m,Math.abs(b.v[0])+Math.abs(b.v[1])+Math.abs(b.v[2]));this.rest=clamp(this.rest+(t<.8||m>(this.rest>.5?1.2:.7)?-STEP/.2:STEP/.45),0,1)}
   // ---------- what he does about it. the muscles get aims and tension, no more than that
   reflex(){const N=this.N,t=this.age,p=this.parts;if(this.at.limp){for(const j of this.joins)j.f=0;return}const n=N.hl.g.n,hi=c=>(c.x[2]-c.g.z)*c.g.n[2]-c.r,dn=c=>-dot(c.v,c.g.n),row=(b,i)=>[b.R[i],b.R[3+i],b.R[6+i]],H=[0,1,2].map(i=>row(p.pelvis,i)),X=[0,1,2].map(i=>row(p.chest,i)),big=[N.hl,N.hr,N.sl,N.sr,N.d],h=STEP;
-    let blow=0;for(const c of big)if(dn(c)>1.2&&hi(c)/dn(c)<.12)blow=1;if(this.hurt){blow=1;this.hurt=0}const e=this.tight=blow?Math.min(1,this.tight+h/.05):this.tight*Math.exp(-h/.22);
+    let blow=0;for(const c of big)if(dn(c)>1.2&&hi(c)/dn(c)<.12)blow=1;if(this.hurt){blow=1;this.hurt=0}{const j=this.jolt;if(j>.45)this.daze=Math.max(this.daze||0,clamp((j-.35)/.5,0,1));else this.daze=(this.daze||0)*Math.exp(-h/.28)}const e=this.tight=blow?Math.min(1,this.tight+h/.05):this.tight*Math.exp(-h/.22);
     let M=0,v=[0,0,0];for(const b of this.all){M+=b.m;for(let i=0;i<3;i++)v[i]+=b.m*b.v[i]}v=mul(v,1/M);const vh=sub(v,mul(n,dot(v,n))),s=len(vh),inv=-dot(H[2],n),face=-dot(X[1],n);
     // slow and on the ground he stops himself: arms and legs go out as soon as he comes to lie on back or side, a round body would only roll on. over his face he rolls on with his limbs drawn in. if he stays on it he turns over the way his hips and shoulders already lean, downhill on a bank, pushed up by the arm of the side that is higher, and strength leaves him once he lies on side or back
     const down=Math.min(hi(N.hl),hi(N.hr),hi(N.sl),hi(N.sr))<.25,go=mul(vh,1/(s||1));this.brakes=clamp((this.brakes||0)+(t>.4&&down&&s<5&&face<.15?h/.2:s>6||face>.3?-h/.15:0),0,1);
@@ -247,7 +247,7 @@ export class Fall{
     const hump=lies>.2&&Math.min(hi(N.hl),hi(N.hr))>.18,bent=down&&s<2.6&&(!this.side||hump)&&!tired&&high;if(bent)this.long=(this.long||0)+h;this.reach=clamp((this.reach||0)+(bent?h/.12:-h/.3),0,1);
     const busy=this.side&&!this.spent||bent;if(this.lax>=1)this.spent=1;else if(s>3)this.spent=0;this.lax=clamp(this.lax+(busy||s>3?-h/.3:t>.5&&down&&s<2.2?h/.6:0),0,1);
     // soft: as soon as both hips are off the ground he stops pushing with arm, legs and trunk, or he would come up on hands and feet
-    const soft=1-clamp((Math.min(hi(N.hl),hi(N.hr))-.15)/.1,0,1),live=this.live=1-this.lax,w=this.brakes,A=bent?0:this.side,TURN=WAYS[Math.floor((this.over_||0)/TRY)%WAYS.length],T=(a,b)=>(a+b*e)*live;
+    const soft=1-clamp((Math.min(hi(N.hl),hi(N.hr))-.15)/.1,0,1),live=this.live=(1-this.lax)*(1-.72*(this.daze||0)),w=this.brakes,A=bent?0:this.side,TURN=WAYS[Math.floor((this.over_||0)/TRY)%WAYS.length],T=(a,b)=>(a+b*e)*live;
     const tuck=clamp((inv-.1)/.35,0,1)*(1-w);if(A){const q=TURN.trunk;this.want('waist',q[2]*live*soft,q[0],A*q[3],A*q[1]*.35);this.want('back',q[2]*live*soft,q[0],A*q[3],A*q[1]*.65)}else{const u=this.reach,q=mix(T(.12,.6),.6*live,u);this.want('waist',q,mix(mix(-16,-2,w),4,u));this.want('back',q,mix(mix(-20,-4,w),4,u))}this.want('neck',T(Math.max(.25,.8*tuck),.6),-18-26*tuck);
     for(const k of'lr'){const o=k==='l'?-1:1,m=this.mood[k],K=N['k'+k],F=N['a'+k],to=(c,on,up,down)=>{m[c]+=(on-m[c])*Math.min(1,h/((on>m[c]?up:down)*m.slow))};
       const near=K.on||F.on||Math.min(hi(K),hi(F))<.3&&Math.max(dn(K),dn(F))>1.5,free=.36+.28*Math.sin(m.wa*t+m.a);to('f',inv>.3?.9:near?.85:free,.10,.18);
@@ -261,7 +261,7 @@ export class Fall{
       // the arm that is uppermost while he lies on his side stays by the body instead of pointing at the sky (z)
       const z=clamp((dot(X[0],n)*o-.3)/.4,0,1)*Math.max(this.reach,w),loose=[mix(mix(40+14*wv,26,w),8,z),mix(mix(24,62,w),12,z),mix(mix(20,0,w),0,z),mix(mix(62+26*wv,34,w),20,z)],reach=[a0*fw/l,a0*ot/l,0,24],cover=[128,18,20,122];let P=loose.map((x,i)=>mix(mix(x,reach[i],m.r*(1-m.c)),cover[i],m.c)),q=T(.08+.35*m.r+.4*m.c+.12*w,.35);
       // an arm in the air has nothing to do once he hardly moves: it falls by its own weight
-      if(down&&t>.6&&!N['w'+k].on&&!N['t'+k].on&&!N['e'+k].on)q*=clamp((s-.8)/1.7,0,1);const fall=down&&t>.6&&!N['w'+k].on&&!N['t'+k].on?clamp((s-.8)/1.7,0,1):1;
+      if(down&&t>.6&&!N['w'+k].on&&!N['t'+k].on&&!N['e'+k].on)q*=clamp((s-.8)/1.7,0,1);const fall=down&&t>.6&&!N['w'+k].on&&!N['t'+k].on?clamp((s-.8)/1.7,0,1):1;if(!A&&down&&t>.6&&hi(N['t'+k])>.45)q*=clamp((s-2.5)/2.5,0,1);
       if(A){P=TURN[A===o?this.over_%TRY<TURN.load[5]?'load':'push':'under'];q=P[4]*live*soft;if(A===o&&this.over_%TRY>TURN.load[5]+0.25&&!(N['t'+k].on||N['w'+k].on||N['e'+k].on))q*=0.1}
       this.want('shoulder '+k,q,P[0],P[1],P[2]);this.want('elbow '+k,A?q:q*fall,P[3]);this.want('wrist '+k,T(.1,.3),0,-10,0)}}
   // how much of the road each bone's cloth and skin has picked up, 0 to 1. what slid or rolled over the ground carries its dust
