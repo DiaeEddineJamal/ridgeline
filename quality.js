@@ -19,6 +19,9 @@ export const LEVELS={
 export const NAMES=Object.keys(LEVELS),WORDS={auto:'Auto',low:'Low',medium:'Medium',high:'High',ultra:'Ultra'};
 const KEY='low-sun-quality',read=()=>{try{return JSON.parse(localStorage.getItem(KEY))||{}}catch(e){return{}}};
 export const kept=read(),keep=o=>{Object.assign(kept,o);try{localStorage.setItem(KEY,JSON.stringify(kept))}catch(e){}};
+// motion blur: how long the shutter stays open, as a share of the usual 1/96 of a second. it works at once, whatever the level
+export const BLURS={off:['Off',0],light:['Light',.5],normal:['Normal',1],strong:['Strong',1.8]};
+export const blurring=()=>BLURS[kept.blur]?kept.blur:'normal';
 // the player's choice: a level or 'auto'
 export const choice=()=>NAMES.includes(kept.pick)?kept.pick:'auto';
 // ---------- how fast the graphics card is: the same small sum many times over, for a sixth of a second, so that a card that sleeps has time to wake. the best round counts. ms for a round

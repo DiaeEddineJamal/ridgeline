@@ -22,7 +22,7 @@ export class Soft{
   // called once a rider's bones are set: which = 0 himself, 1 the other one. Qb turns a point of the body at rest into his own frame, v.r.m that one into the world
   body(which,v,Qb){const m=v.r.m,w=(b,p)=>{const q=xf(Qb[b],p);return[0,1,2].map(i=>m[i]*q[0]+m[4+i]*q[1]+m[8+i]*q[2]+m[12+i])},J=n=>w(this.bone(this.of[n]||n),this.J[n]),a=this.a,O=(62+which*36)*4,c=[0,0,0];let n=0;
     for(const[A,B,r,s,e]of BARS){const p=J(A),q=J(B),o=O+n*8;for(let i=0;i<3;i++){a[o+i]=mix(p[i],q[i],s);a[o+4+i]=mix(p[i],q[i],e)}a[o+3]=r;n++}
-    const D=this.bone('deck'),d=this.deck,o1=w(D,d.c),ax=[0,1,2].map(j=>{const q=w(D,d.c.map((x,i)=>x+(i===j)));return q.map((x,i)=>x-o1[i])});
+    const D=this.bone('deck'),d=this.deck,o1=w(D,d.c),ax=[0,1,2].map(j=>{const q=w(D,d.c.map((x,i)=>x+(i===j)));const l=q.map((x,i)=>x-o1[i]),n=1/Math.hypot(...l);return l.map(x=>x*n)});
     for(const q of this.spots.slice(0,4)){const p=w(q.b,q.c),o=O+n*8;for(let i=0;i<3;i++){a[o+i]=p[i]-ax[0][i]*.017;a[o+4+i]=p[i]+ax[0][i]*.017}a[o+3]=.034;n++}
     const o=(134+which*4)*4;a.set([...o1,1],o);a.set([...ax[0],d.h[0]*.93],o+4);a.set([...ax[1],d.h[1]*.93],o+8);a.set([...ax[2],0],o+12);
     for(let k=0;k<14;k++)for(let i=0;i<3;i++)c[i]+=(a[O+k*8+i]+a[O+k*8+4+i])/28;let R=0;for(let k=0;k<18;k++)for(const e of[0,4])R=Math.max(R,Math.hypot(a[O+k*8+e]-c[0],a[O+k*8+e+1]-c[1],a[O+k*8+e+2]-c[2]));

@@ -9,7 +9,7 @@ import {Menu} from './menu.js';
 import {RIDERS,RIVALS,LONGEST,riders} from './riders.js';
 import {WEAR,worn,wear,finishing} from './style.js';
 import {Pace,periodOf} from './pace.js';
-import {kept,keep as keepQ,NAMES,WORDS,choice} from './quality.js';
+import {kept,keep as keepQ,NAMES,WORDS,choice,BLURS,blurring} from './quality.js';
 const $=id=>document.getElementById(id),clamp=(x,a,b)=>Math.min(b,Math.max(a,x)),sst=(a,b,x)=>{x=clamp((x-a)/(b-a),0,1);return x*x*(3-2*x)},num=x=>Math.round(x).toLocaleString('en');
 
 export async function play({level,frame,stats,D,cv,say,Q,setSize,cut,ts,light,bright,lab,size}){
@@ -78,8 +78,8 @@ export async function play({level,frame,stats,D,cv,say,Q,setSize,cut,ts,light,br
       rider(),rival(),
       {t:'Road',v:cap(called(where))+(shut?' (locked)':''),note:shut?why:'Which road you ride.',turn:d=>{const i=ROADS.findIndex(r=>r.name===where);where=ROADS[(i+d+ROADS.length)%ROADS.length].name}},back]}},
     goals:{title:'Challenges',items:()=>[...goals().map(([t,m,n,ok,note])=>{const shut=!isOpen(n),k=kept_(n),done=!shut&&!!ok(k);return{t,done,off:shut,v:done?'Done':shut?'Locked':'',note:shut?'Win the race on the coast to open the canyon.':note(k),go:()=>start(m,n)}}),back]},
-    wear:{title:'Customize',items:()=>[rider(),...(riders.me!=='me'?[]:Object.entries(WEAR)).map(([k,q])=>({t:q.word,v:q.of[worn(k)][0],turn:d=>wear(k,d),note:'You see it on your rider at once.'})),back]},
-    settings:{title:'Settings',items:()=>[naming(()=>M.move(1)),{t:'Picture quality',v:WORDS[inUse()]+(level.auto?` (${WORDS[level.name]})`:''),go:()=>M.to('quality',OPTS.indexOf(inUse())),note:'How much the graphics card has to draw.'},onOff('Sound',!snd.off,sound),...(bright()?[onOff('HDR',hdr,shine,'The sun brighter than white.')]:[]),onOff('Full screen',!!document.fullscreenElement,wide),{t:'Controls',go:()=>M.to('keys')},back]},
+    wear:{title:'Customize',items:()=>[rider(),...Object.entries(WEAR[riders.me]).map(([k,q])=>({t:q.word,v:q.of[worn(riders.me,k)][0],turn:d=>wear(riders.me,k,d),note:'You see it on the road at once. Everybody keeps their own outfit, also as your rival.'})),back]},
+    settings:{title:'Settings',items:()=>[naming(()=>M.move(1)),{t:'Picture quality',v:WORDS[inUse()]+(level.auto?` (${WORDS[level.name]})`:''),go:()=>M.to('quality',OPTS.indexOf(inUse())),note:'How much the graphics card has to draw.'},{t:'Motion blur',v:BLURS[blurring()][0],note:'How much the road and what stands beside it streak past. You see it at once.',turn:d=>{const k=Object.keys(BLURS);keepQ({blur:k[(k.indexOf(blurring())+d+k.length)%k.length]})}},onOff('Sound',!snd.off,sound),...(bright()?[onOff('HDR',hdr,shine,'The sun brighter than white.')]:[]),onOff('Full screen',!!document.fullscreenElement,wide),{t:'Controls',go:()=>M.to('keys')},back]},
     quality:{title:'Picture quality',items:()=>[...OPTS.map(n=>({t:WORDS[n],v:n===inUse()?'In use':'',go:()=>use(n),note:ABOUT[n]+(n!==inUse()?' The game loads again.':'')+(WEAK?'\nIf this computer has a second, faster graphics card, Windows lets the browser use it: Settings, System, Display, Graphics.':'')})),back]},
     keys:{title:'Controls',items:()=>[...[['Steer','← →'],['Tuck, to go faster','↑'],['Slide','Space'],['Start over','R'],['Pause','Esc'],['Film a clip','C']].map(([t,v])=>({t,v,note:t==='Slide'?'Tap to tighten your line, hold to slow down.':t==='Film a clip'?'Starts the ride over and records it. C again stops it.':'With a gamepad: stick to steer, A to slide, left trigger to tuck, Start to pause.'})),back]},
     quit:{title:'Quit the game?',items:()=>[{t:'Quit',go:quit},{t:'Stay',go:()=>M.back()}]},
