@@ -4,7 +4,7 @@ name: Release
 on:
   push:
     branches: [main]
-    paths-ignore: ['**.md']
+    paths-ignore: ['**.md', 'server/**', 'docs/**']   # words, pictures and the race server are not in the app
   workflow_dispatch:   # or by hand: Actions, Release, Run workflow
 permissions:
   contents: write

@@ -6,7 +6,7 @@ const SLIDE=9,LOST=14.5;   // turning force, m/s2, above which carving slips, an
 export class RoadMap{
   constructor(box,path){this.box=box;this.path=path;const el=(t,c)=>{const e=document.createElement(t);e.className=c;return e};
     this.land=el('div','land');this.road=document.createElement('canvas');this.land.append(this.road);this.cars=[0,1,2].map(()=>{const e=el('i','car');this.land.append(e);return e});
-    this.mate=el('i','car mate');this.mate.hidden=true;this.land.append(this.mate);this.me=el('b','me');this.svg=document.createElementNS('http://www.w3.org/2000/svg','svg');this.road.after(this.svg);box.append(this.land,this.me);
+    this.mates=[0,1,2].map(()=>{const e=el('i','car mate');e.hidden=true;this.land.append(e);return e});this.me=el('b','me');this.svg=document.createElementNS('http://www.w3.org/2000/svg','svg');this.road.after(this.svg);box.append(this.land,this.me);
     const P=[];for(let s=0;s<path.len;s+=2)P.push([...place(path,s,0),Math.abs(path.at(s).k)]);this.P=P;
     // every bend sharp enough to matter: where it starts and ends, how tight it gets
     this.bends=[];let q=null;for(let i=0;i<P.length;i++){const k=P[i][3];if(k>1/90&&i*2<FINISH){if(!q)this.bends.push(q={a:i,b:i,k:0,lv:0,e:null});q.b=i;q.k=Math.max(q.k,k)}else q=null}
@@ -31,6 +31,6 @@ export class RoadMap{
     this.land.style.transform=`translate(${this.cx}px,${this.cy}px) rotate(${(-h).toFixed(4)}rad) translate(${((this.x0-p[0])*k).toFixed(2)}px,${((p[1]-this.y1)*k).toFixed(2)}px)`;
     // a level is left again only a little below the speed that reached it, so that nothing flickers
     for(const b of this.bends){let lv=0;if(g.s<b.b*2){const need=g.v*g.v*b.k;lv=need>LOST*(b.lv>1?.94:1)?2:need>SLIDE*(b.lv>0?.94:1)?1:0}if(lv!==b.lv){b.lv=lv;b.e.setAttribute('class',['','warm','hot'][lv])}}
-    {const m=g.mate,e=this.mate;e.hidden=!m||Math.abs(m.gap)>AHEAD;if(!e.hidden){const c=place(path,m.r.s,m.r.u*1.4);e.style.transform=`translate(${((c[0]-this.x0)*k).toFixed(2)}px,${((this.y1-c[1])*k).toFixed(2)}px)`}}
+    this.mates.forEach((e,i)=>{const m=g.mates[i];e.hidden=!m||m.gone||Math.abs(m.gap)>AHEAD;if(!e.hidden){const c=place(path,m.r.s,m.r.u*1.4);e.style.transform=`translate(${((c[0]-this.x0)*k).toFixed(2)}px,${((this.y1-c[1])*k).toFixed(2)}px)`}});
     const l=g.traffic.list.filter(q=>!q.parked);this.cars.forEach((e,i)=>{const q=l[i];if(!q){e.hidden=true;return}const c=place(path,q.s,q.u*1.4);e.hidden=false;e.style.transform=`translate(${((c[0]-this.x0)*k).toFixed(2)}px,${((this.y1-c[1])*k).toFixed(2)}px)`});}
 }

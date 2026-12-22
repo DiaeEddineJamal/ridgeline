@@ -1,0 +1,28 @@
+// The line to friends: a room on the server (server/worker.js) that passes on what each one says. A room has a code of five letters and takes four riders.
+// HOST: where the rooms are. empty: nowhere yet, and the menu doesn't offer races with friends. while the game is worked on they are on this very computer
+const HOST='',LOCAL=/^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+export const BASE=LOCAL?'http://127.0.0.1:8787':HOST&&`https://${HOST}`,online=!!BASE,MOST=4,CODE=5;
+const WHY={none:'There is no race with this code.',full:'This race is full. Four can ride together.',lost:'The connection was lost.',off:'The race server can\'t be reached. Check your connection and try again.'};
+export const why=k=>WHY[k]||WHY.off,tidy=s=>String(s||'').toUpperCase().replace(/[^A-Z]/g,'').slice(0,CODE);
+const ask=async(path,o)=>{const stop=new AbortController(),t=setTimeout(()=>stop.abort(),9000);try{const r=await fetch(BASE+path,{...o,signal:stop.signal}),d=await r.json();if(!r.ok)throw new Error(d.error==='none'?'none':'off');return d}catch(e){throw new Error(e.message==='none'?'none':'off')}finally{clearTimeout(t)}};
+export const open=async road=>(await ask('/new?road='+road,{method:'POST'})).code,about=code=>ask('/room/'+code);
+const QUIET=13e3;   // ms without an answer from the server after which the line counts as down
+export class Net{
+  // on: what to do with news. room(state), go(start), place(id, where), end(why)
+  constructor(code,on){this.code=code;this.on=on;this.state=null;this.pings=[];this.shift=0;this.ended=false}
+  join(me){return new Promise((yes,no)=>{let in_=false;const w=this.w=new WebSocket(BASE.replace('http','ws')+'/join/'+this.code),fail=k=>{if(this.ended)return;this.close();if(in_)this.on.end(k);else no(new Error(k))},late=setTimeout(()=>fail('off'),9000);w.binaryType='arraybuffer';
+    w.onopen=()=>{this.heard=performance.now();this.tell(me);this.ping();this.beat=setInterval(()=>this.ping(),400);setTimeout(()=>{if(!this.ended){clearInterval(this.beat);this.beat=setInterval(()=>this.ping(),4000)}},4000)};
+    w.onmessage=e=>{if(typeof e.data!=='string'){const q=read(e.data);if(q)this.on.place(q.id,q);return}const d=JSON.parse(e.data);if(d.k==='pong')this.pong(d);else if(d.k==='no')fail(d.why);else if(d.k==='go')this.on.go(d);else if(d.k==='room'){this.state=d;if(!in_){in_=true;clearTimeout(late);yes(this)}this.on.room(d)}};
+    w.onclose=()=>fail(in_?'lost':'off')})}
+  say(o){if(this.w?.readyState===1)this.w.send(typeof o==='string'||o instanceof ArrayBuffer?o:JSON.stringify(o))}
+  tell(me){this.say({k:'me',...me})}
+  // the server's clock is everybody's clock. of the last answers the quickest one says best how far this computer's is off
+  ping(){if(performance.now()-this.heard>QUIET){this.w.onclose();return}this.say({k:'ping',t:performance.now()})}
+  pong({t,now}){const n=this.heard=performance.now(),q=this.pings;q.push([n-t,now+(n-t)/2-n]);if(q.length>12)q.shift();const b=q.reduce((a,b)=>b[0]<a[0]?b:a);this.shift=b[1];this.trip=b[0]}
+  get now(){return performance.now()+this.shift}
+  close(){this.ended=true;clearInterval(this.beat);try{this.w?.close()}catch(e){}}
+}
+// where a rider is and what he is doing, in 24 bytes: kind, flags, steering, who (put in by the server), then second of the race, metres along the road, metres across it, speed, speed across
+const S=1,T=2,DOWN=4,RIGHT=8;
+export const pack=(g,a)=>{const b=new ArrayBuffer(24),v=new DataView(b);v.setUint8(0,1);v.setUint8(1,(g.held?S:0)|(a.tuck&&!g.held?T:0)|(g.crash?DOWN:0)|(g.held>0?RIGHT:0));v.setInt8(2,Math.round((a.steer||0)*127));[g.time,g.s,g.u,g.v,g.vu].forEach((x,i)=>v.setFloat32(4+i*4,x));return b};
+const read=b=>{const v=new DataView(b);if(b.byteLength!==24||v.getUint8(0)!==1)return null;const f=v.getUint8(1),x=[0,1,2,3,4].map(i=>v.getFloat32(4+i*4));if(!x.every(Number.isFinite))return null;const c=(x,a,b)=>Math.min(b,Math.max(a,x));return{id:v.getUint8(3),slide:!!(f&S),tuck:!!(f&T),down:!!(f&DOWN),side:f&RIGHT?1:-1,steer:v.getInt8(2)/127,t:x[0],s:c(x[1],0,1e5),u:c(x[2],-60,60),v:c(x[3],0,60),vu:c(x[4],-30,30)}};
