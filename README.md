@@ -6,6 +6,8 @@ A downhill longboard game: two mountain roads, a low sun, and a rider who has to
 
 **[Download for Windows](https://github.com/DiaeEddineJamal/ridgeline/releases/latest/download/Ridgeline-setup.exe)**. Once it is installed, it updates itself.
 
+**[Play in the browser](https://ridgeline.ridgeline-game.workers.dev)**, on a computer or a phone, upright or sideways. It can be installed from its menu too, and friends there can race friends with the Windows app.
+
 ## Race friends
 
 Up to four riders in one race, each on their own computer. One of you creates a race under Play, Race friends, and gets a code of five letters. The others join with it. Everybody sets off at the same second and meets the same cars in the same places.
