@@ -1,0 +1,12 @@
+{
+  "name": "ridgeline",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dist": "node tools/dist.mjs",
+    "app": "tauri build"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.1"
+  }
+}
