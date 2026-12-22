@@ -1,0 +1,59 @@
+# Ridgeline
+
+A downhill longboard game: two mountain roads, a low sun, and a rider who has to be beaten to the bottom. Race Nico or Aicha, race up to three friends live, or ride without a finish line.
+
+![The menu, over a live ride](docs/menu.jpg)
+
+**[Download for Windows](https://github.com/DiaeEddineJamal/ridgeline/releases/latest/download/Ridgeline-setup.exe)**. Once it is installed, it updates itself.
+
+## Race friends
+
+Up to four riders in one race, each on their own computer. One of you creates a race under Play, Race friends, and gets a code of five letters. The others join with it. Everybody sets off at the same second and meets the same cars in the same places.
+
+![Four friends go into the first bend against the sun](docs/friends.jpg)
+
+| | |
+|---|---|
+| ![The countdown](docs/start.jpg) | ![Between two cars at 52 mph](docs/traffic.jpg) |
+| ![Three riders in a row](docs/pack.jpg) | ![Aicha slides past falling rocks in the canyon](docs/canyon-rocks.jpg) |
+
+## Two roads, two riders
+
+The coast is open from the start. Win there to open the canyon, which has sharper bends and falling rocks.
+
+![A slide at 55 mph into the canyon](docs/canyon.jpg)
+
+Ride as Nico, as Aicha or as your own rider, and choose the colours of the shirt, jeans, helmet and wheels.
+
+![Customize](docs/customize.jpg)
+
+- Race on easy, medium or hard, or ride endless until you fall
+- Shirts and long hair that move with the wind, and falls worked out body part by body part
+- Four picture qualities, from laptops with built-in graphics to large screens, with adjustable motion blur
+- Films your ride as a clip
+
+## Controls
+
+| | Keyboard | Gamepad |
+|---|---|---|
+| Steer | ← → | Left stick |
+| Tuck, to go faster | ↑ | Left trigger |
+| Slide | Space | A |
+| Start over | R | |
+| Pause | Esc | Start |
+| Film a clip | C | |
+
+Tap the slide to tighten your line, hold it to slow down.
+
+## How it is made
+
+Plain JavaScript modules and WebGPU, with no game engine and no libraries. The Windows app is a small [Tauri](https://tauri.app) shell around the same files.
+
+To run it from the source, serve this folder with any static web server and open `index.html` in a browser that has WebGPU. To build the installer you need Node and Rust:
+
+```
+npm install
+npm run app
+```
+
+The races with friends go through a small room server on Cloudflare Workers, in [`server/`](server). It passes on where everybody is and keeps nothing once the room is empty.
