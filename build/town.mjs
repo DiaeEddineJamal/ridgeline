@@ -22,16 +22,18 @@ export function town(list,{ground,free,style,close=75,edges=[],forts=[]}){const 
   for(const q of list)for(let p of cut(q.p,q.p[0][0]*.37+q.p[0][1]*.11,q.lot||(free(...q.p[0])>205?1500:130))){if(area(p)<0)p=p.slice().reverse();p=p.filter((a,i)=>hypot(a[0]-p[(i+1)%p.length][0],a[1]-p[(i+1)%p.length][1])>.3);if(p.length<3)continue;const cx=p.reduce((a,v)=>a+v[0],0)/p.length,cy=p.reduce((a,v)=>a+v[1],0)/p.length,s=k=>H(cx*.13,cy*.17,k),A=area(p);
     let road=1e9;for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p.length],l=hypot(b[0]-a[0],b[1]-a[1]);for(let t=0;t<=1;t+=min(1,1.5/l))road=min(road,free(a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t))}if(road<q.keep||A<14){left++;continue}
     const g=p.flatMap((v,i)=>{const w=p[(i+1)%p.length],n=road<60?4:1;return Array.from({length:n},(_,k)=>ground(v[0]+(w[0]-v[0])*k/n,v[1]+(w[1]-v[1])*k/n))}).filter(v=>v!==null);if(!g.length){left++;continue}
-    id=floor(s(1)*4095);const lo=min(...g),hi=max(...g),F0=min(q.most||9,q.floors||floor(Y.floors[0]+(Y.floors[1]-Y.floors[0]+.99)*s(2)**1.25*(A>45?1:.45))),floors=max(1,F0),fh=2.95+.25*s(3),z0=hi*.55+lo*.45+.12,near=road<close,top=z0+floors*fh,wallTop=.95;lots.push({p,z:z0,h:floors*fh+wallTop,cx,cy});n++;
+    id=floor(s(1)*4095);const lo=min(...g),hi=max(...g),F0=min(q.most||9,q.floors||floor(Y.floors[0]+(Y.floors[1]-Y.floors[0]+.99)*s(2)**1.25*(A>45?1:.45))),floors=max(1,F0),fh=2.95+.25*s(3),z00=hi*.55+lo*.45+.12,near=road<close,wallTop=.95;let z0=z00;n++;
     const small=(...a)=>near&&quad(D,...a),stone=s(4)<Y.stone,bare=floors>1&&s(5)<Y.bare,tiled=p.length<=5&&A>40&&A<260&&s(6)<Y.tiled,crown=!tiled&&s(7)<Y.crown,hasArch=s(8)<Y.arches,pick=(l,k)=>l[min(l.length-1,floor(s(k)*l.length))],mine=pick(Y.win,9),shutter=pick(Y.win,10);
     // the side the street is on: where the wall comes nearest to the road
     let front=0,fd=1e9;p.forEach((a,i)=>{const b=p[(i+1)%p.length],l=hypot(b[0]-a[0],b[1]-a[1]),d=free((a[0]+b[0])/2,(a[1]+b[1])/2)-min(4,l*.25);if(l>3&&d<fd){fd=d;front=i}});if(fd>90){let m=0;p.forEach((a,i)=>{const b=p[(i+1)%p.length],l=hypot(b[0]-a[0],b[1]-a[1]);if(l>m){m=l;front=i}})}
+    // the ground floor lies at the street in front of the door, a step above it
+    if(road<95){const a=p[front],b=p[(front+1)%p.length],zs=[.25,.5,.75].map(t=>ground(a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t)).filter(v=>v!==null).sort((x,y)=>x-y);if(zs.length)z0=max(zs[zs.length>>1]+.10,hi-1.6)}const top=z0+floors*fh;lots.push({p,z:z0,h:floors*fh+wallTop,cx,cy});
     // a block standing out of a wall: from u0 to u1 along it, z0 to z1, out by d0 to d1 metres
     p.forEach((a,wi)=>{const b=p[(wi+1)%p.length],l=hypot(b[0]-a[0],b[1]-a[1]);if(l<.3)return;const T=[(b[0]-a[0])/l,(b[1]-a[1])/l],N=[T[1],-T[0],0],at=(u,z,d=0)=>[a[0]+T[0]*u+N[0]*d,a[1]+T[1]*u+N[1]*d,z],face=wi===front;
       const wall=(u0,u1,za,zb,code,d=0,o=main)=>quad(o,[at(u0,za,d),at(u1,za,d),at(u1,zb,d),at(u0,zb,d)],N,[[u0,za-z0],[u1,za-z0],[u1,zb-z0],[u0,zb-z0]],code,[za-z0,za-z0,zb-z0,zb-z0]);
       const block=(u0,u1,za,zb,d0,d1,code,o=D)=>{if(o===D&&!near)return;const h=za-z0,Q=(P,M,w,v)=>quad(o,P,M,[[0,0],[w,0],[w,v],[0,v]],code,[h,h,h,h]);Q([at(u0,za,d1),at(u1,za,d1),at(u1,zb,d1),at(u0,zb,d1)],N,u1-u0,zb-za);Q([at(u0,zb,d1),at(u1,zb,d1),at(u1,zb,d0),at(u0,zb,d0)],[0,0,1],u1-u0,d1-d0);Q([at(u0,za,d0),at(u1,za,d0),at(u1,za,d1),at(u0,za,d1)],[0,0,-1],u1-u0,d1-d0);Q([at(u1,za,d1),at(u1,za,d0),at(u1,zb,d0),at(u1,zb,d1)],[T[0],T[1],0],d1-d0,zb-za);Q([at(u0,za,d0),at(u0,za,d1),at(u0,zb,d1),at(u0,zb,d0)],[-T[0],-T[1],0],d1-d0,zb-za)};
-      // the foot of the wall goes down into the ground
-      wall(0,l,lo-2.2,z0,21);// from afar a wall is one panel: across it counts the bays, up it the floors, and the shader sets a window into each (code 16, with the kind of window in its fraction)
+      // the foot of the wall goes down into the ground. where a door stands lower than the floor it is left open for it
+      const gaps=[],foot=()=>{let u=0;for(const[a_,b_,g]of gaps.sort((x,y)=>x[0]-y[0])){if(a_>u)wall(u,a_,lo-2.2,z0,21);wall(a_,b_,lo-2.2,g,21);u=b_}if(u<l)wall(u,l,lo-2.2,z0,21)};if(road>95)foot();// from afar a wall is one panel: across it counts the bays, up it the floors, and the shader sets a window into each (code 16, with the kind of window in its fraction)
       if(road>95){const n=max(1,round(l/3.1)),w=l<2.2?20:16+(mine+.5)/16;quad(main,[at(0,z0),at(l,z0),at(l,top+wallTop),at(0,top+wallTop)],N,w===20?[[0,0],[l,0],[l,3],[0,3]]:[[0,0],[n,0],[n,floors+wallTop/fh],[0,floors+wallTop/fh]],w,[0,0,floors*fh,floors*fh]);if(crown&&road<420)for(let u=.15;u+.5<l;u+=1.1)wall(u,u+.5,top+wallTop,top+wallTop+.35,27);return}
       const bays=max(1,floor(l/(face?2.75:3.3))),bw=l/bays,tight=l<1.7;
       for(let f=0;f<floors;f++){const za=z0+f*fh,zb=za+fh,base=stone&&f===0?21:bare&&f===floors-1?22:20;if(tight){wall(0,l,za,zb,base);continue}
@@ -42,9 +44,11 @@ export function town(list,{ground,free,style,close=75,edges=[],forts=[]}){const 
           else if(loggia){code=5;w=bw-.12;h=fh-.35;sill=0}
           else if(balc){code=k%2===0||bays<3?13:mine;w=code===13?1.9:1.3;h=code===13?2.25:1.4;sill=code===13?0:.85}
           else if(r<(face?.94:.72)){code=r<.62?mine:shutter;if(code===15||code===14){w=min(2.6,bw-.3);h=code===14?1.9:1.35}}
-          if(code<0){wall(u0,u1,za,zb,base);continue}w=min(w,bw-.2);const x0=m-w/2,x1=m+w/2,y0=za+sill,y1=min(zb-.12,y0+h);
-          wall(u0,x0,za,zb,base);wall(x1,u1,za,zb,base);if(sill>.02)wall(x0,x1,za,y0,base);wall(x0,x1,y1,zb,base);quad(main,[at(x0,y0),at(x1,y0),at(x1,y1),at(x0,y1)],N,[[0,0],[1,0],[1,1],[0,1]],code+(base===21?.25:base===22?.5:0),[y0-z0,y0-z0,y1-z0,y1-z0]);
-          if(sill>.3&&code!==14)block(x0-.06,x1+.06,y0-.07,y0,0,.09,27);if(f===0&&sill===0&&code!==11)block(x0-.15,x1+.15,z0-.4,z0+.02,0,.42,27);
+          if(code<0){wall(u0,u1,za,zb,base);continue}w=min(w,bw-.2);const x0=m-w/2,x1=m+w/2;let y0=za+sill;
+          // a door stands on the ground it opens to
+          if(f===0&&sill===0){const q=at(m,0,.35),gd=ground(q[0],q[1]);if(gd!==null){y0=min(max(gd+.06,za-2.6),za+.9);if(y0<za-.02)gaps.push([x0,x1,y0])}}const y1=min(zb-.12,y0+(f===0&&sill===0&&y0<za-.02?max(h,min(h+.25,za-y0+.35)):h));
+          wall(u0,x0,za,zb,base);wall(x1,u1,za,zb,base);if(y0>za+.02)wall(x0,x1,za,y0,base);if(y1<za)wall(x0,x1,y1,za,21);wall(x0,x1,max(y1,za),zb,base);quad(main,[at(x0,y0),at(x1,y0),at(x1,y1),at(x0,y1)],N,[[0,0],[1,0],[1,1],[0,1]],code+(base===21?.25:base===22?.5:0),[max(.3,y0-z0),max(.3,y0-z0),max(1.6,y1-z0),max(1.6,y1-z0)]);
+          if(sill>.3&&code!==14)block(x0-.06,x1+.06,y0-.07,y0,0,.09,27);if(f===0&&sill===0&&code!==11){block(x0-.15,x1+.15,y0-.6,y0,0,.42,27);const q=at(m,0,.85),g2=ground(q[0],q[1]);if(g2!==null&&g2<y0-.22)for(let k=1;k<4&&y0-.17*k>g2;k++)block(x0-.15,x1+.15,y0-.17*k-.6,y0-.17*k,.42+.28*(k-1),.42+.28*k,27)}
           // an awning over a shop, a machine that cools under a window
           if(code===12&&near){const h0=y1+.10,A_=at(u0+.1,h0,0),B_=at(u1-.1,h0,0),C_=at(u1-.1,h0-.55,1.25),E_=at(u0+.1,h0-.55,1.25),M=[N[0]*.4,N[1]*.4,.9];quad(D,[E_,C_,B_,A_],M,[[0,0],[bw,0],[bw,1.35],[0,1.35]],28);quad(D,[at(u0+.1,h0-.78,1.25),at(u1-.1,h0-.78,1.25),C_,E_],N,[[0,0],[bw,0],[bw,.23],[0,.23]],28)}
           if(f>0&&code===4&&H(id,k,f+20)<.3)block(x1+.12,min(u1-.05,x1+.85),y0-.1,y0+.45,0,.32,29)}
@@ -59,6 +63,7 @@ export function town(list,{ground,free,style,close=75,edges=[],forts=[]}){const 
         if(near&&f===0&&face)hooks.push([at(l*.5,min(top,z0+2*fh)-.35,.05),at(l*.5,z0,0),N]);
         // iron rods that stand ready for the next floor are left to the far end of poor taste: a bare storey shows its pillars instead
         if(base===22&&near)for(const u of[.0,l-.28])block(u,u+.28,za,zb,0,.03,23)}
+      foot();
       // outside stairs up to the first floor along a side wall
       if(near&&!face&&l>6.5&&floors>1&&s(20)<Y.stairs&&wi===(front+1)%p.length){const m=12,r=fh/m,d=.30;for(let i=0;i<m;i++)block(.6+i*d,.6+(i+1)*d,z0-.4+(i>6?(i-6)*r:0),z0+(i+1)*r,.02,1.0,i%1?20:27);block(.6+m*d,.6+m*d+1.1,z0+fh-.18,z0+fh,0,1.0,27)}
       // the wall above the roof
