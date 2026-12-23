@@ -1,0 +1,80 @@
+// What the real roads have beyond the coast and the canyon: wind that bends whole trees, plants that dissolve instead of popping (woods.js), clouds, rain, wet ground and water on the lens (weather.js says how much of each, F.wx).
+//   F.wx[0]: which way the wind blows and how hard (x, y), then how strong the sun still comes through a gap, then how wet everything is.   F.wx[1]: clouds before the sun, water on the lens, haze a metre, rain that falls.   F.wx[2]: metres the clouds have gone (x, y), how far the wood is real trees, lightning
+const swapper=(where,s)=>[(a,b)=>{if(!s.includes(a))throw new Error(`air: not in the shaders (${where}): `+a);s=s.replace(a,()=>b)},()=>s];
+const SKY=`
+fn sky(d:vec3f)->vec3f{let c=sky0(d);let k=F.wx[1].x;if(k<=.001){return c;}return mix(c,vec3f(.330,.300,.268)*(.86+.55*sat(d.z*1.15+.05))*(1.+3.*F.wx[2].w),k*.97);}
+fn env(d:vec3f,l:i32)->vec3f{let c=env0(d,l);let k=F.wx[1].x;if(k<=.001){return c;}let lu=dot(c,vec3f(.2126,.7152,.0722));return mix(c,.40*lu/(lu+.24)*vec3f(.985,1.,1.02)*(1.+2.6*F.wx[2].w),k*.94);}
+// where water stands: shallow hollows of the road, a few metres wide, and a film everywhere else
+fn pool(p:vec2f)->f32{return smoothstep(.50,.66,vn2(p*.23+4.)*.62+vn2(p*.71+9.)*.38)*smoothstep(.45,1.,F.wx[0].w);}
+// rings where drops strike: each cell has one that spreads and dies. xy: how the water leans
+fn rings(p:vec2f,t:f32)->vec2f{var o=vec2f(0.);for(var l=0;l<3;l++){let q=p*(3.4+1.3*f32(l))+f32(l)*17.3;let c=floor(q);let h=h21(c+f32(l)*3.1);let u=fract(t*(1.15+.5*h)+h*7.);let k=floor(t*(1.15+.5*h)+h*7.);let e=q-c-.5-(vec2f(h21(c+k*1.7+1.),h21(c+k*2.3+5.))-.5)*.5;let r=length(e);let w=r-u*.52;o+=e/max(r,.01)*sin(w*42.)*exp(-w*w*260.)*(1.-u)*(1.-u);}return o;}
+`;
+const WIND=`
+fn wdir()->vec2f{let w=F.wx[0].xy;let l=length(w);return select(vec2f(.80,.60),w/max(l,1e-4),l>.01);}
+// what the wind does to a point p of a plant that stands at b: the stem leans with every gust, boughs swing each in its own time, leaves flutter
+fn blow(b:vec3f,p:vec3f,t:f32,kind:f32)->vec3f{let st=length(F.wx[0].xy);let dr=wdir();let h=max(p.z-b.z,0.);let g=vn2((b.xy-dr*t*8.)*.035)*.68+vn2((b.xy-dr*t*11.)*.11+7.)*.32;let gs=st*(.30+1.35*smoothstep(.28,.76,g));let ph=dot(b.xy,vec2f(.37,.71));
+ let bend=min(gs*(1.+.28*sin(t*1.7+ph))*h*h*.0034,.17*h);let r=length(p.xy-b.xy);let q=dot(p-b,vec3f(.55,.75,.40))+ph;let br=(.007+.050*gs)*min(r,5.)*smoothstep(.15,1.6,h);let a=sin(t*2.3+q);let c=sin(t*3.1+q*1.31+1.);
+ var o=vec3f(dr*bend,-bend*bend/max(2.*h,.6));o+=vec3f(dr*(.35+.65*a)+vec2f(-dr.y,dr.x)*.40*c,.62*c-.25*gs)*br;
+ if(kind<19.9){let f=(.0035+.017*gs)*min(r+.35,2.2);o+=vec3f(sin(t*10.9+p.x*8.+p.z*5.),cos(t*12.3+p.y*8.+p.z*3.),sin(t*9.7+p.x*5.+p.y*7.))*f;}return o;}
+// a thing that is coming or going: the picture has a dot of it here or not. both shapes ask the same dice, so together they fill the picture
+fn faded(c:f32,px:vec2f)->bool{let q=round(c*255.);if((q>126.&&q<130.)||q>250.){return false;}let n=noiseT(px+37.);if(q<126.){return n>=q/120.;}return n<(q-135.)/114.;}
+`;
+const MIRROR=/*wgsl*/`
+fn seenAt(p:vec2i)->vec3f{let q=(vec2f(p)+.5)*F.res.zw*2.-1.;return F.cam.xyz+(F.cF.xyz+F.cR.xyz*q.x-F.cU.xyz*q.y)*lz(p);}
+@fragment fn fsR(o:SO)->@location(0) vec4f{let px=vec2i(o.p.xy*2.);if(textureLoad(vlT,px,0).z>.008){return vec4f(0.);}let z=lz(px);if(z>110.){return vec4f(0.);}let P=seenAt(px);var N=normalize(cross(seenAt(px+vec2i(2,0))-P,seenAt(px+vec2i(0,2))-P));if(N.z<0.){N=-N;}if(N.z<.80){return vec4f(0.);}
+ let V=normalize(F.cam.xyz-P);let pl=pool(P.xy);let wt=F.wx[0].w;let rg=rings(P.xy,F.t.x)*F.wx[1].w*smoothstep(16.,4.,z)*.35;let wv=(vec2f(vn2(P.xy*2.1+F.t.x*.9),vn2(P.xy*2.1+31.-F.t.x*.8))-.5)*mix(.07,.018,pl);let M=normalize(N+vec3f(wv+rg*pl,0.));let R=reflect(-V,M);if(R.z<=.002){return vec4f(0.);}near_(F.brd.x,.5);let fr=(.02+.98*pow(1.-max(dot(M,V),0.),5.))*mix(.62,1.,pl)*wt;if(fr<.012){return vec4f(0.);}
+ var t0=0.;var hit=-1.;let j=noiseT(o.p.xy);var uv=vec2f(0.);const N_=26;for(var i=0;i<N_;i++){let t=.12+75.*pow((f32(i)+j)/f32(N_),2.4);let C=F.vpN*vec4f(P+R*t,1.);if(C.w<.06){break;}let q=C.xy/C.w*vec2f(.5,-.5)+.5;if(any(q<vec2f(0.))||any(q>vec2f(1.))){break;}let d=C.w-lz(vec2i(q*F.res.xy));if(d>0.&&d<.35+.22*t){hit=t;break;}t0=t;}
+ if(hit<0.){return vec4f(0.);}for(var i=0;i<4;i++){let t=(t0+hit)*.5;let C=F.vpN*vec4f(P+R*t,1.);let q=C.xy/C.w*vec2f(.5,-.5)+.5;if(C.w>lz(vec2i(q*F.res.xy))){hit=t;}else{t0=t;}}
+ let C=F.vpN*vec4f(P+R*hit,1.);uv=C.xy/C.w*vec2f(.5,-.5)+.5;let ed=min(min(uv.x,1.-uv.x),min(uv.y,1.-uv.y));let c=min(textureLoad(vol,vec2i(uv*F.res.xy),0).rgb,vec3f(6.));let k=smoothstep(0.,.07,ed)*smoothstep(75.,45.,hit)*smoothstep(110.,70.,z);let rw=mix(.30,.045,pl);return vec4f((c-envR(normalize(vec3f(R.xy,abs(R.z)+.01+rw*.12)),rw))*fr*k,1.);}
+// smoothed as far as the film of water is uneven, and only among dots of the road
+@fragment fn fsRU(o:SO)->@location(0) vec4f{let px=vec2i(o.p.xy);if(textureLoad(vlT,px,0).z>.008){return vec4f(0.);}let z=lz(px);let mx=vec2i(textureDimensions(vol))-1;let b=o.p.xy*.5;let r=mix(2.6,.8,pool(seenAt(px).xy))*clamp(14./z,.35,1.6);let R=rot2(noiseT(o.p.xy)*6.283);var c=vec3f(0.);var w=0.;for(var i=0;i<7;i++){let q=vec2i(b+R*PD[i]*r*vec2f(.7,1.5));if(any(q<vec2i(0))||any(q>mx)){continue;}let e=1./(1.+8.*abs(lz(q*2)-z)/z);c+=textureLoad(vol,q,0).rgb*e;w+=e;}return vec4f(c/max(w,1e-4),0.);}
+`;
+export function air(name,s,{mist=''}={}){
+  if(s.includes('fn sky(d:vec3f)')){const[swap,out]=swapper('common',s);swap('fn sky(d:vec3f)','fn sky0(d:vec3f)');swap('fn env(d:vec3f,l:i32)','fn env0(d:vec3f,l:i32)');
+    // rain and low cloud stand between things: a hundred metres off colours go, at five hundred only shapes are left
+    swap('let k=1.-exp(-e);','let k=1.-exp(-e*(1.+1.5*F.wx[1].x)-d*F.wx[1].z*(.55+.45*smoothstep(0.,60.,d))'+(mist?`-(${mist})`:'')+');');s=out()+SKY}
+  if(name==='world'){const[swap,out]=swapper('world',s);
+    // the light stored in every point has the sun's share of the slopes round about in it: under clouds it is evened out
+    swap('var o:VO;o.l=l;','var o:VO;let kc=F.wx[1].x;let lc=dot(l.rgb,vec3f(.2126,.7152,.0722));o.l=vec4f(mix(l.rgb,.40*lc/(lc+.24)*vec3f(.985,1.,1.02)*(1.+2.6*F.wx[2].w),kc*.94),l.w);');
+    // ---------- wind
+    swap('+vec3f((i.i1.w-.50196)*.75*k*(.6+.05*k),(fract(i.i1.y*9.7)-.5)*abs(i.i1.w-.50196)*.5*k,0.)','+vec3f(0.,0.,0.)*k');
+    swap('fn gust(P:vec2f)->f32{return smoothstep(.46,.80,vn2((P-vec2f(.80,.60)*F.t.x*7.5)*vec2f(.085,.13))*.72+vn2((P-vec2f(.80,.60)*F.t.x*9.)*.31+5.)*.28);}','fn gust(P:vec2f)->f32{let w=wdir();return smoothstep(.46-.16*length(F.wx[0].xy),.80,vn2((P-w*F.t.x*7.5)*vec2f(.085,.13))*.72+vn2((P-w*F.t.x*9.)*.31+5.)*.28);}');
+    swap('var o=vec2f(.80,.60)*g*(.30+.07*sin(F.t.x*9.+P.x*1.3+P.y*.9));','let st_=length(F.wx[0].xy);var o=wdir()*(g*(.30+.07*sin(F.t.x*9.+P.x*1.3+P.y*.9))*(.6+1.5*st_)+.20*st_);');
+    swap(' if(v.a.z>9.9&&v.a.z<20.){let k=max(P.z-i.i0.z,0.);P+=vec3f(sin(F.t.x*1.3+i.i0.x*.7)+.4*sin(F.t.x*4.1+P.x*1.7+P.z*2.1),cos(F.t.x*1.1+i.i0.y*.6)+.4*cos(F.t.x*3.7+P.y*1.9),0.)*.0035*k;}',
+      ' var was=vec3f(0.);let palm_=abs(v.a.z-8.8)<.05;if((v.a.z>9.9&&v.a.z<39.)||palm_){let k=select(1.,smoothstep(2.6,5.,P.z-i.i0.z),palm_);if(k>0.){let t=F.t.x;let a1=blow(i.i0.xyz,P,t,select(v.a.z,30.,palm_))*k;let b1=blow(i.i0.xyz,P,t-max(F.cU.w,0.),select(v.a.z,30.,palm_))*k;P+=a1;was=b1-a1;}}\n var code=i.i1.w;');
+    swap('N=normalize(R*v.n.x*.95+vec3f(0.,0.,v.n.y*1.25-.25)+e*.55);}','N=normalize(R*v.n.x*.95+vec3f(0.,0.,v.n.y*1.25-.25)+e*.55);let t=F.t.x;let a1=blow(i.i0.xyz,P,t,30.);was=blow(i.i0.xyz,P,t-max(F.cU.w,0.),30.)-a1;P+=a1;\n  // near by the real tree stands in its place\n  let wd=F.wx[2].z;if(wd>1.){let d=distance(F.cam.xyz,i.i0.xyz);if(d<wd*.84){P=i.i0.xyz;code=.5;}else if(d<wd){code=(1.+floor(119.*(d-wd*.84)/(wd*.16)))/255.;}}}');
+    swap(' return fin(P,N,a,vec3f(i.i1.y,i.i1.z,z),i.l);}',' var o_=fin(P,N,a,vec3f(i.i1.y,i.i1.z,z),vec4f(i.l.xyz,code));o_.q=F.vpP*vec4f(P+was,1.);return o_;}');
+    // ---------- nothing pops
+    for(const f of['fsRock(o:VO,@builtin(front_facing) ff:bool)->FO{','fsProp(o:VO,@builtin(front_facing) ff:bool)->FO{','fsMisc(o:VO,@builtin(front_facing) ff:bool)->FO{','fsLeaf(o:VO)->FO{','fsTreeZ(o:VO){','fsFarT(o:VO)->FO{'])swap('fn '+f,'fn '+f+'if(faded(o.l.w,o.p.xy)){discard;}');
+    swap('let sh=o.l.w;let am=alb*mix(o.l.rgb,env(normalize(S','let sh=o.sd.y;let am=alb*mix(o.l.rgb,env(normalize(S');
+    // ---------- clouds
+    swap('-.5)*3.);let a=acos(clamp(cs,-1.,1.));','-.5)*3.*(1.-.85*F.wx[1].x));if(F.wx[1].x>.01){let q=d.xy/(max(d.z,0.)+.20)*1.15-F.wx[2].xy;let n=fb2(q)*.62+fb2(q*2.6+n0_(q))*.38;c*=mix(1.,.34+1.16*smoothstep(.24,.74,n),F.wx[1].x*smoothstep(.0,.16,d.z));}let a=acos(clamp(cs,-1.,1.));');
+    // ---------- wet ground and leaves: darker, and they shine
+    swap(' var bs=0.;var bn=vec3f(0.);',' alb*=mix(1.,.56,F.wx[0].w);\n var bs=0.;var bn=vec3f(0.);');
+    swap('var alb=tx*(.86+.30*o.sd.x);','var alb=tx*(.86+.30*o.sd.x)*mix(1.,.62,F.wx[0].w);');
+    swap('let ev=envR(reflect(-V,N),.88)*envB(vec3f(.035),.88,nv)*sat(lum3(o.l.rgb)/up0())*oc*.8;','let rg_=mix(.88,.52,F.wx[0].w);let ev=envR(reflect(-V,N),rg_)*envB(vec3f(.035),rg_,nv)*sat(lum3(o.l.rgb)/up0())*oc*.8;');
+    // ---------- the road under water: the film closes over the stones, so it darkens, mirrors, and shines the more the flatter one looks along it. pools lie still but for the rings of the drops
+    swap('let m=roadAt(su,e,ms,gx,gy,det,h,j);','var m=roadAt(su,e,ms,gx,gy,det,h,j);let wt=F.wx[0].w;let pl_=pool(o.w.xy);let ds_=distance(F.cam.xyz,o.w);var Nw=N0;var rw=.62;if(wt>.01){let nv0=max(dot(N0,V),.02);m.a*=mix(1.,mix(.50,.40,pl_),wt);rw=mix(.62,mix(.30,.045,pl_),wt);let rg=rings(o.w.xy,F.t.x)*F.wx[1].w*smoothstep(16.,4.,ds_)*(1.-smoothstep(.02,.20,ml));Nw=normalize(N0+vec3f((rg*.55*(.35+.65*pl_)+(vec2f(vn2(o.w.xy*2.1+F.t.x*.9),vn2(o.w.xy*2.1+31.-F.t.x*.8))-.5)*.030*pl_+rel*.10*(1.-pl_)),0.));}');
+    swap('let ev=envR(normalize(reflect(-V,N0)+vec3f(0.,0.,.10)),.62)*envB(vec3f(.04),.62,max(dot(N0,V),.02))*ao*.45*m.k;c+=ev;','var ev=envR(normalize(reflect(-V,N0)+vec3f(0.,0.,.10)),.62)*envB(vec3f(.04),.62,max(dot(N0,V),.02))*ao*.45*m.k;if(wt>.01){let R=reflect(-V,Nw);let F0=.02+.98*pow(1.-max(dot(Nw,V),.0),5.);ev=mix(ev,envR(normalize(vec3f(R.xy,abs(R.z)+.01+rw*.12)),rw)*F0*mix(.62,1.,pl_)*mix(ao,1.,.3),wt);c+=sunSpec(Nw,V,L,max(rw,.14),vec3f(.02))*E*sh*wt*.7;}c+=ev;');
+    // the hills behind the rain
+    swap('N=normalize(N-cd.yzw*(2.3*veg','alb*=mix(1.,.66,F.wx[0].w);N=normalize(N-cd.yzw*(2.3*veg');
+    swap('mix(vec3f(lum3(a))*mix(vec3f(1.),vec3f(.93,1.02,.84),lf)','mix(vec3f(lum3(a))*mix(1.,.74,F.wx[0].w)*mix(vec3f(1.),vec3f(.93,1.02,.84),lf)');
+    s=out()+WIND+'fn n0_(q:vec2f)->vec2f{return vec2f(vn2(q*1.3+3.),vn2(q*1.3+19.))*.8;}'}
+  if(name==='post'){const[swap,out]=swapper('post',s);
+    // ---------- water on the lens: beads that sit and shrink, and runs that find their way down. each shows the picture behind it upside down, as a drop does
+    swap('var uv=.5+(d*k)/vec2f(as_,1.);','var uv=.5+(d*k)/vec2f(as_,1.);let wet_=lens(o.uv,as_,F.t.x,F.wx[1].y);uv=clamp(uv+wet_.xy,vec2f(.002),vec2f(.998));');
+    swap('let bl=textureSampleLevel(b,s,uv,0.).rgb;c=mix(c,bl,F.ex.y);','let bl=textureSampleLevel(b,s,uv,0.).rgb;c=mix(c,bl,max(F.ex.y,wet_.w));c*=1.+wet_.z;\n {let k=F.wx[1].x;if(k>0.){let l=lum(c);c=mix(c,mix(vec3f(l),c,.60)*vec3f(1.035,1.,.955),k);}\n  let rn=F.wx[1].w;if(rn>.02){c+=sheet(o.uv,as_,F.t.x)*rn*(.13*lum(textureSampleLevel(lo,s,vec2f(.5,.25),0.).rgb)+.02);}}');
+    s=out()+`
+// rain farther off than the single drops reach: three curtains of fine streaks, each finer and slower than the one before it
+fn sheet(uv:vec2f,as_:f32,t:f32)->f32{var o=0.;let w=F.wx[0].xy;let sl=clamp(dot(w,normalize(F.cR.xy+vec2f(1e-5))),-1.,1.)*.30+.05;for(var l=0;l<3;l++){let f=f32(l);let n=44.+38.*f;let p=vec2f((uv.x-.5)*as_*(1.+.12*uv.y)+uv.y*sl,uv.y);let x=p.x*n;let c=floor(x);let h=hv(vec2f(c,f*7.+1.));let y=p.y*(1.15+.55*f)-t*(3.4-.55*f)*(.85+.3*h.x)+h.y*9.;let k=floor(y);let g=hv(vec2f(c+k*3.1,k+f*13.));let u=fract(y);let e=max(fwidth(x)*.7,.03);let ln=1.-smoothstep(.03,.03+e*1.6,abs(fract(x)-.5-(g.x-.5)*.6));o+=ln*step(g.y,.42)*smoothstep(0.,.25,u)*smoothstep(.36,.14,u)*(.60-.13*f)*min(1.,.10/e);}return o;}
+fn hv(p:vec2f)->vec3f{var q=fract(vec3f(p.xyx)*vec3f(.1031,.1030,.0973));q+=dot(q,q.yxz+33.33);return fract((q.xxy+q.yzz)*q.zyx);}
+// xy: where the picture is looked up instead, z: brighter or darker, w: how far out of focus
+fn bead(q:vec2f,r:f32,as_:f32)->vec4f{let d=length(q);let k=smoothstep(r,r*.80,d);if(k<=0.){return vec4f(0.);}let n=q/r;let up=n.y;return vec4f(-q*vec2f(1./as_,1.)*(2.4+3.*dot(n,n))*k,k*(-.30*smoothstep(.55,1.,d/r)+.30*smoothstep(.15,.85,up)*smoothstep(1.,.6,d/r)-.10*up),k*.10);}
+fn lens(uv:vec2f,as_:f32,t:f32,a:f32)->vec4f{if(a<=.004){return vec4f(0.);}let p=uv*vec2f(as_,1.);var o=vec4f(0.);
+ for(var l=0;l<3;l++){let n=array<f32,3>(5.5,11.,21.)[l];let g=p*n+f32(l)*7.7;let c=floor(g);let h=hv(c+f32(l)*31.);let T=t*(.10+.12*h.z)+h.x*9.;let h2=hv(c+floor(T)*1.37+f32(l)*11.);let u=fract(T);if(h2.x>a*array<f32,3>(.20,.40,.55)[l]){continue;}
+  let r=(.09+.17*h2.y*h2.y)*smoothstep(0.,.035,u)*sqrt(max(1.-smoothstep(.45,1.,u),0.));var q=(g-c-.5-(h2.yz-.5)*.42);q=q*vec2f(1.+.18*sin(q.y*9.+h.x*9.),.90)/n;let b=bead(q,r/n,as_);if(b.w>o.w){o=b;}}
+ // runs
+ for(var l=0;l<2;l++){let nx=array<f32,2>(7.,12.)[l];let c=floor(p.x*nx);let h=hv(vec2f(c,f32(l)*5.+2.));if(h.x>a*.55){continue;}let sp=.10+.26*h.y;let y=fract(p.y*.55-t*sp*(.6+.4*sin(t*1.3+h.z*9.)*.3)-h.z*3.);let wob=sin(p.y*17.+h.x*30.)*.10+sin(p.y*41.+h.y*9.)*.04;let x=(fract(p.x*nx)-.5-(h.z-.5)*.35-wob)/nx;let hd=vec2f(x,(y-.12)/.55);let r=(.10+.08*h.z)/nx;let b=bead(vec2f(hd.x,hd.y*.75),r,as_);if(b.w>o.w){o=b;}else if(y<.12&&y>.0){let k=smoothstep(r*.55,r*.2,abs(x))*smoothstep(0.,.11,y)*smoothstep(.12,.10,y);if(k*.06>o.w){o=vec4f(-x*2.2*k,0.,-.04*k,k*.06);}}}
+ return o;}`}
+  if(name==='dust'&&s.includes('fn lz('))s+=MIRROR;
+  return s}

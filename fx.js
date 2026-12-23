@@ -1,6 +1,6 @@
 // What the slide leaves behind: urethane dust off the wheels, scrapings off the hand puck, and the lines the wheels draw on the road.
 const {sin,cos,min,max,hypot,exp,random}=Math,rnd=(a,b)=>a+(b-a)*random();
-export const NP=1300,NMOTE=640,NRAIN=640,NM=4*220,PS=12,MS=8;
+export const NP=4400,NMOTE=2200,NRAIN=1350,NM=4*220,PS=12,MS=8;
 export class Fx{
   constructor(){this.P=[];this.data=new Float32Array(NP*PS);this.marks=new Float32Array(NM*MS);this.n=this.n0=0;this.mi=0;this.mn=0;this.dirty=false;this.last=[];this.due=new Float32Array(8)}
   clear(){this.P.length=0;this.lim=1.4;this.room=14;this.ring=3;this.n=this.n0=0;this.mi=this.mn=0;this.last=[];this.sc=[];this.due.fill(0)}
@@ -26,9 +26,9 @@ export class Fx{
   pack(cv,sh,cam,fw,t,eye,T=.5){const D=this.data,lim=this.lim??=1.4;let o=0,all=0;for(const p of this.P){const f=p.t/p.l;let a=p.a*min(1,p.t/.03)*(p.k||p.m>1?1:(1-f)*(1-f));
     if(eye&&!p.k&&p.s>.05){const x=p.x-eye[0],y=p.y-eye[1],z=p.z-eye[2],d=max(.05,x*fw[0]+y*fw[1]+z*fw[2]),h=p.s/d/T,off=hypot(x-fw[0]*d,y-fw[1]*d,z-fw[2]*d)/d/T;const k=(lim-h)/(lim*.45);if(k<=0)continue;if(k<1)a*=k*k*(3-2*k);if(off-h<2.04)all+=min(1,h)*min(1,h/1.78)*(off>1.2?.5:1)}D[o]=p.x;D[o+1]=p.y;D[o+2]=p.z;D[o+3]=p.s;D[o+4]=(p.vx-cv[0])*sh;D[o+5]=(p.vy-cv[1])*sh;D[o+6]=(p.vz-cv[2])*sh;D[o+7]=a;D[o+8]=p.k;D[o+9]=p.e;D[o+10]=f;D[o+11]=p.m;o+=PS}this.lim=all>4.5?max(.12,lim*.92):min(1.4,lim*1.03);this.n0=o/PS;if(cam)o=this.rain>0?this.fall(o,cv,sh,cam,fw,t):this.motes(o,cv,sh,cam,fw,t);this.n=o/PS;return D.subarray(0,o)}
   // rain: a box of drops that travels with the camera. they fall fast, and at speed they come straight at it
-  fall(o,cv,sh,cam,fw,t){const D=this.data,B=[15,15,6],n=Math.round(NRAIN*this.rain),C=[cam[0]+fw[0]*6.2,cam[1]+fw[1]*6.2,cam[2]+.9];if(!this.R)this.R=Array.from({length:NRAIN},()=>[random()*15,random()*15,random()*6,random()]);
-    for(let i=0;i<n;i++){const m=this.R[i],q=[m[0]+1.8*t,m[1]+3.4*t,m[2]-9.2*t];for(let j=0;j<3;j++){const d=q[j]-C[j];q[j]=C[j]+d-B[j]*Math.round(d/B[j])}
-      D[o]=q[0];D[o+1]=q[1];D[o+2]=q[2];D[o+3]=.0019+.0021*m[3];D[o+4]=(1.8-cv[0])*sh;D[o+5]=(3.4-cv[1])*sh;D[o+6]=(-9.2-cv[2])*sh;D[o+7]=.50+.45*m[3];D[o+8]=3;D[o+9]=m[3];D[o+10]=0;D[o+11]=0;o+=PS}return o}
+  fall(o,cv,sh,cam,fw,t){const D=this.data,B=[15,15,6],wd=this.blows||[1.8,3.4],n=Math.min(NRAIN*1.6|0,Math.round(NRAIN*this.rain*(this.much||1))),C=[cam[0]+fw[0]*6.2,cam[1]+fw[1]*6.2,cam[2]+.9];if(!this.R)this.R=Array.from({length:NRAIN*1.6|0},()=>[random()*15,random()*15,random()*6,random()]);
+    for(let i=0;i<n;i++){const m=this.R[i],q=[m[0]+wd[0]*t,m[1]+wd[1]*t,m[2]-9.2*t];for(let j=0;j<3;j++){const d=q[j]-C[j];q[j]=C[j]+d-B[j]*Math.round(d/B[j])}
+      D[o]=q[0];D[o+1]=q[1];D[o+2]=q[2];D[o+3]=.0022+.0026*m[3];D[o+4]=(wd[0]-cv[0])*sh;D[o+5]=(wd[1]-cv[1])*sh;D[o+6]=(-9.2-cv[2])*sh;D[o+7]=1.1+1.1*m[3];D[o+8]=3;D[o+9]=m[3];D[o+10]=0;D[o+11]=0;o+=PS}return o}
   // seeds and gnats that hang in the evening air. they stay where they are in the world and only catch the light against the sun; a box of them travels with the camera, and those that leave it come back in on the far side
   motes(o,cv,sh,cam,fw,t){const D=this.data,B=[20,20,4.4],M=this.M||(this.M=Array.from({length:180},(_,i)=>{const h=k=>{const x=sin(i*127.1+k*311.7)*43758.5453;return x-Math.floor(x)};return{b:[h(1)*20,h(2)*20,h(3)*4.4],r:.0022+.0042*h(4)**2,a:.22+1.5*h(5)**3,w:.6+2.6*h(6),p:h(7)*6.28,g:h(8)<.35?1:0,e:h(9)}}));
     const C=[cam[0]+fw[0]*7,cam[1]+fw[1]*7,cam[2]+.75];for(const m of M){const q=[0,0,0];for(let j=0;j<3;j++){const d=m.b[j]-C[j];q[j]=C[j]+d-B[j]*Math.round(d/B[j])}

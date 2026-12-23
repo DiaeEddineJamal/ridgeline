@@ -1,3 +1,4 @@
+import {air} from './air.js';
 // A road that follows a real one (line-<name>.js, made by build/line.mjs): its bends and its fall every few metres, and how the land lies across it. Gives what make() of a run gives (run-coast.js tells what that is)
 export const real=(L,{cut=1,bank=1.25,calm=()=>0}={})=>function({RHW,clamp,mix,sst,noise,fbm}){
 const COURSE=L.k.map((k,i)=>[i?L.step:.5,k*1e-5,L.g[i]*1e-4]),LEN=(L.k.length-1)*L.step,FINISH=L.finish,TOP=L.at[2],JOINT={at:0,x:L.at[0],y:L.at[1],z:L.at[2],h:L.at[3]},PARK=[FINISH+21,-(RHW+1.72)];
@@ -15,7 +16,7 @@ this.shape={side,calm};   // for the builders
 return{COURSE,TOP,FINISH,PARK,JOINT,hillAt:s=>Math.max(side(s,1),side(s,-1)),ledgeAt:()=>0,profile,LEN}};
 // ---------- the pictures of a real place: the shaders of the coast with its own colours, and the houses.
 // earth, grass: two colours each of the ground far off. dry: how the ground beside the road is tinted. trim: colours of doors and shutters. walls: six colours of plaster
-export const pictures=({earth=['.420,.285,.165','.300,.195,.110'],grass=['.350,.255,.155','.240,.172,.100'],bush=['.052,.058,.028','.092,.088,.042','.112,.104,.062','.125,.092,.050'],rockA='.360,.285,.205',rockB='.215,.160,.115',tint='1.10,.98,.82',veg='1.,1.,1.',walls=['.76,.745,.71','.74,.71,.65','.66,.40,.29','.68,.47,.34','.64,.53,.39','.78,.77,.745'],trim=['.045,.13,.30','.06,.20,.36','.05,.17,.27','.17,.095,.050'],track=true,leaf='1.32,1.27,.92',straw=null,bank=null}={})=>(name,s)=>{if(name!=='world')return s;const v=c=>`vec3f(${c})`,swap=(a,b)=>{if(!s.includes(a))throw new Error('real: not in the shaders: '+a);s=s.replace(a,()=>b)};
+export const pictures=({earth=['.420,.285,.165','.300,.195,.110'],grass=['.350,.255,.155','.240,.172,.100'],bush=['.052,.058,.028','.092,.088,.042','.112,.104,.062','.125,.092,.050'],rockA='.360,.285,.205',rockB='.215,.160,.115',tint='1.10,.98,.82',veg='1.,1.,1.',walls=['.76,.745,.71','.74,.71,.65','.66,.40,.29','.68,.47,.34','.64,.53,.39','.78,.77,.745'],trim=['.045,.13,.30','.06,.20,.36','.05,.17,.27','.17,.095,.050'],track=true,leaf='1.32,1.27,.92',straw=null,bank=null,mist=''}={})=>(name,s)=>{s=air(name,s,{mist});if(name!=='world')return s;const v=c=>`vec3f(${c})`,swap=(a,b)=>{if(!s.includes(a))throw new Error('real: not in the shaders: '+a);s=s.replace(a,()=>b)};
   // which side of the road rises is told by the last value of a point, 0 to 1
   swap('let ru=vec2f(o.a.x,o.a.z);let P1=o.w;','let rise=sat(o.a.w);let ru=vec2f(o.a.x,o.a.z);let P1=o.w;');swap('(nz-.45)*1.3)*step(0.,o.a.y)','(nz-.45)*1.3)*rise');swap('*(1.-gv)*step(0.,o.a.y)','*(1.-gv)*rise');swap('max(stp*1.25-.12,rk))*step(0.,o.a.y)','max(stp*1.25-.12,rk))*rise');swap('(n2-.5)*2.2)*step(o.a.y,0.)','(n2-.5)*2.2)*(1.-rise)');
   // the earth beside the road has the colour of the land
@@ -64,7 +65,10 @@ fn wallOf(k:f32,q:vec2f,x:vec2f,y:vec2f,paint:vec3f,old:f32)->Wl{var o:Wl;o.r=.8
  // the paint has come off where the scan shows bare render, on some houses more than on others
  let off=smoothstep(.52,.30,lw)*old;let g=lum3(t)/.40;o.a=paint*mix(1.,g,.55);o.a=mix(o.a,mix(vec3f(.36,.32,.27),paint*.55,.25)*(.5+lw*1.3),off);
  o.n=vec3f(mix(n.xy*1.1,wn_.xy*1.5,old),1.)*vec3f(1.,-1.,1.);return o;}
-@fragment fn fsTown(o:VO)->FO{let V=normalize(F.cam.xyz-o.w);let L=F.sun.xyz;let E=F.sunE.rgb;let G=normalize(o.n);near_(F.brd.x,.5);let d=distance(F.cam.xyz,o.w);let id=floor(o.a.w/16.);let up=o.a.w-id*16.;let c0=o.a.z;let c=floor(c0+.01);let uv=o.a.xy;
+@fragment fn fsTown(o:VO)->FO{return town(o);}
+// the small parts of a house come and go as softly as the plants
+@fragment fn fsSmall(o:VO)->FO{if(smoothstep(66.,92.,distance(F.cam.xyz,o.w))>noiseT(o.p.xy+37.)){discard;}return town(o);}
+fn town(o:VO)->FO{let V=normalize(F.cam.xyz-o.w);let L=F.sun.xyz;let E=F.sunE.rgb;let G=normalize(o.n);near_(F.brd.x,.5);let d=distance(F.cam.xyz,o.w);let id=floor(o.a.w/16.);let up=o.a.w-id*16.;let c0=o.a.z;let c=floor(c0+.01);let uv=o.a.xy;
  let r0=h21(vec2f(id*.37+1.,3.7));let r1=h21(vec2f(id*.71+4.,9.1));let r2=h21(vec2f(id*.13+7.,5.3));let r3=h21(vec2f(id*.29+2.,7.9));let paint=PLASTER[i32(r0*5.99)]*(.92+.12*r3);let trim=PAINT_[i32(r1*3.99)];let old=smoothstep(.45,1.,r2)*.8*smoothstep(.40,.66,fb2(vec2f(dot(o.w.xy,vec2f(.8,.6))*.33+id,o.w.z*.41)));
  // a frame that needs no picture: a wall stands upright, so along it runs what is level
  let T=select(vec3f(1.,0.,0.),normalize(vec3f(-G.y,G.x,0.)+vec3f(1e-6,0.,0.)),abs(G.z)<.98);let B=cross(G,T);let m=vec2f(dot(o.w,T),select(dot(o.w,B),o.w.z,abs(G.z)<.05));let gx=dpdx(m)*F.cF.w;let gy=dpdy(m)*F.cF.w;let ux=dpdx(uv)*F.cF.w;let uy=dpdy(uv)*F.cF.w;
@@ -85,7 +89,7 @@ fn wallOf(k:f32,q:vec2f,x:vec2f,y:vec2f,paint:vec3f,old:f32)->Wl{var o:Wl;o.r=.8
  // rain runs down from every edge, earth is splashed up from the street, and the foot of many a wall is painted
  if(abs(G.z)<.3&&(c<15.5||(c>19.5&&c<23.5))){let foot=(1.-smoothstep(.86,.90,up))*step(.55,r3)*step(c,20.5)*step(15.5,c);W.a=mix(W.a,W.a/max(lum3(paint),.1)*lum3(trim)*mix(trim/max(lum3(trim),.01),vec3f(1.),.2)*1.5,foot);
   let run=vn2(vec2f(m.x*3.1+id,m.y*.16))*.6+vn2(vec2f(m.x*9.,m.y*.35))*.4;W.a*=1.-.30*smoothstep(.50,.86,run)*(.4+.6*r2);W.a=mix(W.a,vec3f(.30,.215,.135)*(.7+.5*vn2(m*5.)),.62*smoothstep(1.0,-.1,up+.8*fb2(m*vec2f(1.7,.7))));W.a*=.86+.26*fb2(m*.42+id);}
- let N=normalize(T*W.n.x+B*W.n.y+G*max(W.n.z,.35)*1.25);let alb=W.a;
+ let N=normalize(T*W.n.x+B*W.n.y+G*max(W.n.z,.35)*1.25);let alb=W.a*mix(1.,.66,F.wx[0].w);W.r=mix(W.r,min(W.r,.45),F.wx[0].w);
  let sh=shadowW(o.w,G,noiseT(o.p.xy),6,o.l.w)*shadowR(o.w,G,o.p.xy).x*step(-.03,dot(G,L));let nv=max(dot(N,V),.03);let li=lift(o.l.rgb,o.w);let dir=clamp(lum3(env(N,0))/max(lum3(env(G,0)),1e-5),.5,1.7);
  let am=alb*mix(vec3f(lum3(li))*vec3f(1.07,1.,.91),li,.45)*dir;let f0=vec3f(spec);
  var c_=(alb/PI*sat(dot(N,L))+sunSpec(N,V,L,W.r,f0))*E*sh+am+thin/PI*E*sat(-dot(G,L))*.7;let R=reflect(-V,mix(N,G,gl));let oc=sat(lum3(o.l.rgb)/up0());

@@ -84,6 +84,9 @@ export class Sound{
     this.hisP=a.createStereoPanner();this.hisP.connect(this.sum);this.hisR=loop('roll_a',this.hisP,F('highpass',160,.6));this.hisS=loop('slide_b',this.hisP,F('highpass',220,.7));
     // a crash: everything that strikes and drags runs through one gate, which shuts when the next ride begins
     this.falls=G(1);this.falls.connect(this.sum);this.dragF=F('lowpass',3000,.5);this.dragP=a.createStereoPanner();line(this.dragF,this.dragP,this.falls);this.dragA=loop('drag_a',this.dragF);this.dragB=loop('drag_b',this.dragF);this.runP=a.createStereoPanner();this.runP.connect(this.falls);this.runs=loop('roll_b',this.runP,F('highpass',260,.7));this.skidP=a.createStereoPanner();this.skidP.connect(this.sum);this.skid=loop('brake',this.skidP);this.ear=new Ear();this.vox=[];this.turn={};this.blown=0;
+    // rain: a hiss with drops in it, the hiss of wet wheels, and thunder. made from noise, no recording needed
+    {const n=a.sampleRate*3,b=a.createBuffer(2,n,a.sampleRate),c=a.createBuffer(2,n,a.sampleRate);for(let ch=0;ch<2;ch++){const d=b.getChannelData(ch),e=c.getChannelData(ch);let p=0;for(let i=0;i<n;i++){const w=Math.random()*2-1;p=.985*p+.1*w;d[i]=w*.32+p*.5}for(let k=0;k<1500;k++){const at=Math.random()*(n-700)|0,f=.05+.16*Math.random(),v=.12+.55*Math.random()**3,l=90+Math.random()*420;for(let i=0;i<l;i++)e[at+i]+=Math.sin(i*f*(1+i/l*.4))*v*Math.exp(-i/l*6)}}
+      const play=(buf,to,...via)=>{const s=a.createBufferSource(),g=G(0);s.buffer=buf;s.loop=true;s.start(0,Math.random()*2);line(s,...via,g,to);return{g:g.gain,r:s.playbackRate}};this.rainA=play(b,this.bed,F('highpass',700,.5),F('lowpass',7500,.4));this.rainB=play(c,this.bed,F('highpass',900,.5));this.wetR=play(b,this.bed,F('bandpass',3400,.6));this.roar=b;this.howlF=F('bandpass',420,3.2);this.howl=play(b,this.bed,this.howlF)}
     this.passes=new Map();this.nextPass=0;this.gullIn=2;this.w0=0;this.horns=0;this.on=true}
   // the same sound as a stream, for filming
   stream(){if(!this.a)return null;const d=this.a.createMediaStreamDestination();this.master.connect(d);return d.stream}
@@ -116,6 +119,8 @@ export class Sound{
     const n=this.next(h.road?'road':'earth');if(n)this.shot(n,this.sum,v*(h.road?1.1:1.3),clamp(1.25-h.r*.9,.55,1.15)*(.92+.16*Math.random()),clamp((h.u-g.u)/(3+Math.abs(h.s-g.s)*.4),-.8,.8));else this.spare().thud(v)}
   // gulls startled off the road
   birds(){if(!this.a||!this.on)return;const l=['gull_a','gull_b'].filter(q=>this.rec[q]);l.forEach((k,i)=>setTimeout(()=>this.a&&this.shot(k,this.sum,.34-.1*i,1.04+.1*i,-.45+.25*i),i*260))}
+  // far off: it comes some seconds after the light, rolls and dies away
+  thunder(wait=2){const a=this.a;if(!a||!this.on||!this.roar)return;const t=a.currentTime+wait,s=a.createBufferSource(),f=this.F('lowpass',190,.6),g=this.G(0);s.buffer=this.roar;s.loop=true;s.playbackRate.value=.5;g.gain.setValueAtTime(0,t);let u=t;for(let i=0;i<7;i++){u+=.12+.45*Math.random();g.gain.linearRampToValueAtTime((2.4-.28*i)*(.35+.65*Math.random()),u)}g.gain.exponentialRampToValueAtTime(.001,u+2.6);f.frequency.setValueAtTime(420,t);f.frequency.exponentialRampToValueAtTime(90,u+2);this.line(s,f,g,this.sum);s.start(t);s.stop(u+2.8)}
   // a plastic cone struck by a board
   cone(){const a=this.a;if(!a)return;if(!this.on)return this.syn?.thud(.4);const n=this.next('cone');n?this.shot(n,this.sum,.9,.94+.12*Math.random(),.1):this.spare().thud(.4)}
   // the made horn or thud, for when only that recording is missing
@@ -126,6 +131,8 @@ export class Sound{
     // gusts: slow swells that never line up, and the two winds swell at different times
     const g1=1+.45*wave(.61,1.13,2.7),g2=1+.45*wave(.47,1.71,3.3),air=k*k;
     S(this.windA.g,.88*air*g1,.12);S(this.windB.g,.62*air*k*g2+(on?0:.085*g2*sst(.5,3,g.crash)*(1-clamp(k*3,0,1))),.12);S(this.windF.frequency,900+3200*k,.2);S(this.windA.r,low*(.92+.14*k),.3);S(this.windB.r,low*(.9+.2*k),.3);S(this.cloth?.g,.55*air*k*clamp(g1*g2-.35,0,1.6),.05);S(this.cloth?.r,low*(.8+.35*k),.2);
+    // weather
+    {const w=g.wx,r=w?.rain||0,q=w?.wet||0,u=w?Math.max(0,w.gust):0;S(this.rainA?.g,.34*r,.4);S(this.rainB?.g,.55*r,.4);S(this.wetR?.g,on*.55*q*Math.pow(k,1.4)*(1+.7*d),.08);S(this.howl?.g,.62*u*u,.25);S(this.howlF?.frequency,300+330*u+60*wave(1.3,2.1),.2)}
     // wheels: pitch and level follow the speed; lifted off a little while they slide
     S(this.rollA.g,on*.80*Math.pow(k,1.5)*(1-.45*d),on?.06:.025);S(this.rollB.g,on*.62*Math.pow(k,2)*(1-.45*d),on?.06:.025);S(this.rollA.r,low*(.62+.5*k),.1);S(this.rollB.r,low*(.55+.55*k),.1);S(this.rollF.frequency,1200+5200*k,.1);
     // joints and repairs in the road, each at its place: first the front wheels, then the back ones, together when the board stands across

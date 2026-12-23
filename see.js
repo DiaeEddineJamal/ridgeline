@@ -1,7 +1,7 @@
 // Leaves out of a picture, or of a shadow map, what lies wholly outside it. Nothing that could show is ever left out: every thing counts as a ball around its largest shape, wind and lean included.
 const CAP=48000,{hypot,max,min,abs,floor}=Math;
 export class See{
-  constructor(D,BU){this.D=D;this.vb=D.createBuffer({size:CAP*28,usage:BU.VERTEX|BU.COPY_DST});this.out=new Uint32Array(CAP*7);this.n=0;this.P=new Float32Array(20)}
+  constructor(D,BU,cap=CAP){this.D=D;this.cap=cap;this.vb=D.createBuffer({size:cap*28,usage:BU.VERTEX|BU.COPY_DST});this.out=new Uint32Array(cap*7);this.n=0;this.P=new Float32Array(20)}
   // ---------- what is looked at: five planes, a point is inside where x*a + y*b + z*c + d is above zero
   camera({c,R,U,F},fx,fy,h){const P=this.P,far=1.5/h; // far: how much a pixel is worth at a metre's distance, as spare room for the half pixel by which each picture is shifted
     const pl=(i,a,k)=>{const l=1/hypot(1,k),v=[0,1,2].map(j=>(a[j]+F[j]*(k+far))*l);P.set([...v,-(v[0]*c[0]+v[1]*c[1]+v[2]*c[2])],i*4)};
@@ -13,7 +13,7 @@ export class See{
   static balls(f,shapes,grass){const n=f.length/7,b=new Uint8Array(f.buffer,f.byteOffset,f.byteLength),o=new Float32Array(n*4);let r=0,lo=0,hi=0;for(const v of shapes)for(let i=0;i<v.length;i+=10){r=max(r,hypot(v[i],v[i+1],0));lo=min(lo,v[i+2]);hi=max(hi,v[i+2])}
     for(let i=0;i<n;i++){const s=f[i*7+3],w=grass?1.36:1,t=hi*s*w,l=lo*s*w,k=max(t,0),lean=abs(b[i*28+19]/255-.50196)*k*(.6+.05*k)*.95,R=r*s*(grass?1.32:1)+lean+k*.02+(grass?k*(.8+.2*k)+.05:.02)+(grass===0?s*.2:0);o[i*4]=f[i*7];o[i*4+1]=f[i*7+1];o[i*4+2]=f[i*7+2]+(t+l)/2;o[i*4+3]=hypot(R,(t-l)/2)}return o}
   // copies those between the places i and j in the list that can be seen, in the same order. they lie from .at on, and as many as it answers
-  pick(raw,B,i,j){const P=this.P,o=this.out;this.at=this.n;if(this.n+j-i>CAP)return -1;
+  pick(raw,B,i,j){const P=this.P,o=this.out;this.at=this.n;if(this.n+j-i>this.cap)return -1;
     const a0=P[0],a1=P[1],a2=P[2],a3=P[3],b0=P[4],b1=P[5],b2=P[6],b3=P[7],c0=P[8],c1=P[9],c2=P[10],c3=P[11],d0=P[12],d1=P[13],d2=P[14],d3=P[15],e0=P[16],e1=P[17],e2=P[18],e3=P[19];let n=this.n*7;
     for(let k=i;k<j;k++){const q=k*4,x=B[q],y=B[q+1],z=B[q+2],r=-B[q+3];if(a0*x+a1*y+a2*z+a3<r||b0*x+b1*y+b2*z+b3<r||c0*x+c1*y+c2*z+c3<r||d0*x+d1*y+d2*z+d3<r||e0*x+e1*y+e2*z+e3<r)continue;
       const s=k*7;o[n]=raw[s];o[n+1]=raw[s+1];o[n+2]=raw[s+2];o[n+3]=raw[s+3];o[n+4]=raw[s+4];o[n+5]=raw[s+5];o[n+6]=raw[s+6];n+=7}
@@ -27,11 +27,15 @@ export class See{
 // ---------- ground laid out in rows and columns: the same triangles, sorted into blocks of ROW rows and COL columns, each with a ball around it
 const ROW=8,COL=14;
 export class Sheet{
-  constructor({rows,cols,flip},V){this.rows=rows-1;const nc=cols-1,nb=Math.ceil(this.rows/ROW),wide=max(1,Math.round(nc/COL)),ed=Array.from({length:wide+1},(_,i)=>Math.round(nc*i/wide)),I=this.index=new Uint32Array(this.rows*nc*6);this.wide=wide;this.w=ed.slice(1).map((x,i)=>(x-ed[i])*6);this.off=ed.slice(0,-1).map(x=>x*6);this.step=nc*6;this.B=new Float32Array(nb*wide*4);let k=0;
+  // coarse: every block a second time with a tenth of its triangles, for when it lies far off (away)
+  constructor({rows,cols,flip},V,coarse){this.rows=rows-1;const nc=cols-1,nb=Math.ceil(this.rows/ROW),wide=max(1,Math.round(nc/COL)),ed=Array.from({length:wide+1},(_,i)=>Math.round(nc*i/wide)),I=this.index=new Uint32Array(this.rows*nc*6);this.wide=wide;this.w=ed.slice(1).map((x,i)=>(x-ed[i])*6);this.off=ed.slice(0,-1).map(x=>x*6);this.step=nc*6;this.B=new Float32Array(nb*wide*4);let k=0;
     for(let b=0;b<nb;b++){const r0=b*ROW,r1=min(this.rows,r0+ROW);for(let c=0;c<wide;c++){const lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9];
       for(let j=r0;j<=r1;j++)for(let i=ed[c];i<=ed[c+1];i++)for(let a=0;a<3;a++){const v=V[(j*cols+i)*12+a];if(v<lo[a])lo[a]=v;if(v>hi[a])hi[a]=v}
       for(let j=r0;j<r1;j++)for(let i=ed[c];i<ed[c+1];i++,k+=6){const a=j*cols+i,b=a+1,e=a+cols,d=e+1;if(flip){I[k]=a;I[k+1]=d;I[k+2]=b;I[k+3]=a;I[k+4]=e;I[k+5]=d}else{I[k]=a;I[k+1]=b;I[k+2]=d;I[k+3]=a;I[k+4]=d;I[k+5]=e}}
-      this.B.set([(lo[0]+hi[0])/2,(lo[1]+hi[1])/2,(lo[2]+hi[2])/2,hypot(hi[0]-lo[0],hi[1]-lo[1],hi[2]-lo[2])/2+.05],(b*wide+c)*4)}}}
+      this.B.set([(lo[0]+hi[0])/2,(lo[1]+hi[1])/2,(lo[2]+hi[2])/2,hypot(hi[0]-lo[0],hi[1]-lo[1],hi[2]-lo[2])/2+.05],(b*wide+c)*4)}}
+    if(coarse){const X=[];this.C=new Uint32Array(nb*wide*2);const step=(a,b,n)=>{const o=[];for(let i=a;i<b;i+=n)o.push(i);o.push(b);return o};for(let b=0;b<nb;b++){const R=step(b*ROW,min(this.rows,b*ROW+ROW),4);for(let c=0;c<wide;c++){const Q=step(ed[c],ed[c+1],nc<12?2:3),at=X.length;for(let j=1;j<R.length;j++)for(let i=1;i<Q.length;i++){const a=R[j-1]*cols+Q[i-1],b_=R[j-1]*cols+Q[i],e=R[j]*cols+Q[i-1],d=R[j]*cols+Q[i];flip?X.push(a,d,b_,a,e,d):X.push(a,b_,d,a,d,e)}this.C.set([k+at,X.length-at],(b*wide+c)*2)}}const I2=new Uint32Array(k+X.length);I2.set(I);I2.set(X,k);this.index=I2;this.nb=nb}}
+  // everything of it that can be in view, by how far it is from c: fine up to near metres, coarse up to far
+  away(k,see,c,near,far){const B=this.B;let a=0,b=0,n=0;const put=(x,l)=>{if(x===b){b+=l;return}if(b>a){k.drawIndexed(b-a,1,a);n+=b-a}a=x;b=x+l};for(let q=0;q<this.nb;q++)for(let w=0;w<this.wide;w++){const i=q*this.wide+w,o=i*4,d=hypot(B[o]-c[0],B[o+1]-c[1],B[o+2]-c[2])-B[o+3];if(d>far||!see.ball(B[o],B[o+1],B[o+2],B[o+3]))continue;if(d>near)put(this.C[i*2],this.C[i*2+1]);else{const h=min(this.rows,q*ROW+ROW)-q*ROW;put(q*ROW*this.step+this.off[w]*h,this.w[w]*h)}}if(b>a){k.drawIndexed(b-a,1,a);n+=b-a}return n/3}
   // the rows from r0 up to r1, as runs of the index list
   draw(k,see,r0,r1){r0=max(0,r0);r1=min(this.rows,r1);let a=0,b=0,n=0;const B=this.B;for(let q=floor(r0/ROW);q*ROW<r1;q++){const s=q*ROW,h=min(this.rows,s+ROW)-s,f=max(0,r0-s),t=min(h,r1-s);
       for(let c=0;c<this.wide;c++){const o=(q*this.wide+c)*4;if(!see.ball(B[o],B[o+1],B[o+2],B[o+3]))continue;const at=s*this.step+this.off[c]*h,x=at+f*this.w[c],y=at+t*this.w[c];if(x===b){b=y;continue}if(b>a){k.drawIndexed(b-a,1,a);n+=b-a}a=x;b=y}}
