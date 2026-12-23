@@ -2,14 +2,15 @@
 //   F.wx[0]: which way the wind blows and how hard (x, y), then how strong the sun still comes through a gap, then how wet everything is.   F.wx[1]: clouds before the sun, water on the lens, haze a metre, rain that falls.   F.wx[2]: metres the clouds have gone (x, y), how far the wood is real trees, lightning
 const swapper=(where,s)=>[(a,b)=>{if(!s.includes(a))throw new Error(`air: not in the shaders (${where}): `+a);s=s.replace(a,()=>b)},()=>s];
 const SKY=`
-fn sky(d:vec3f)->vec3f{let c=sky0(d);let k=F.wx[1].x;if(k<=.001){return c;}return mix(c,vec3f(.330,.300,.268)*(.86+.55*sat(d.z*1.15+.05))*(1.+3.*F.wx[2].w),k*.97);}
-fn env(d:vec3f,l:i32)->vec3f{let c=env0(d,l);let k=F.wx[1].x;if(k<=.001){return c;}let lu=dot(c,vec3f(.2126,.7152,.0722));return mix(c,.40*lu/(lu+.24)*vec3f(.985,1.,1.02)*(1.+2.6*F.wx[2].w),k*.94);}
+fn sky(d:vec3f)->vec3f{let c=sky0(d);let k=F.wx[1].x;if(k<=.001){return c;}return mix(c,mix(vec3f(.215,.222,.232)*(.80+.70*sat(d.z*1.15+.05)),c*.42,.07)*(1.+3.*F.wx[2].w),k*.95);}
+fn env(d:vec3f,l:i32)->vec3f{let c=env0(d,l);let k=F.wx[1].x;if(k<=.001){return c;}let lu=dot(c,vec3f(.2126,.7152,.0722));return mix(c,mix(vec3f(lu)*vec3f(1.01,1.,.985),c,.30)*.40/(lu+.24)*(1.+2.6*F.wx[2].w),k*.94);}
 // where water stands: shallow hollows of the road, a few metres wide, and a film everywhere else
-fn pool(p:vec2f)->f32{return smoothstep(.50,.66,vn2(p*.23+4.)*.62+vn2(p*.71+9.)*.38)*smoothstep(.45,1.,F.wx[0].w);}
+fn pool(p:vec2f)->f32{let dp=.075*(F.wx[3].x-1.);return smoothstep(.50-dp,.66-dp,vn2(p*.23+4.)*.62+vn2(p*.71+9.)*.38)*smoothstep(.45,1.,F.wx[0].w);}
 // rings where drops strike: each cell has one that spreads and dies. xy: how the water leans
 fn rings(p:vec2f,t:f32)->vec2f{var o=vec2f(0.);for(var l=0;l<3;l++){let q=p*(3.4+1.3*f32(l))+f32(l)*17.3;let c=floor(q);let h=h21(c+f32(l)*3.1);let u=fract(t*(1.15+.5*h)+h*7.);let k=floor(t*(1.15+.5*h)+h*7.);let e=q-c-.5-(vec2f(h21(c+k*1.7+1.),h21(c+k*2.3+5.))-.5)*.5;let r=length(e);let w=r-u*.52;o+=e/max(r,.01)*sin(w*42.)*exp(-w*w*260.)*(1.-u)*(1.-u);}return o;}
 `;
 const WIND=`
+fn soaked(a:vec3f,k:f32)->vec3f{let w=k*F.wx[0].w;let l=dot(a,vec3f(.2126,.7152,.0722));return max(mix(vec3f(l),a,1.+.42*w),vec3f(0.))*(1.-.40*w);}
 fn wdir()->vec2f{let w=F.wx[0].xy;let l=length(w);return select(vec2f(.80,.60),w/max(l,1e-4),l>.01);}
 // what the wind does to a point p of a plant that stands at b: the stem leans with every gust, boughs swing each in its own time, leaves flutter
 fn blow(b:vec3f,p:vec3f,t:f32,kind:f32)->vec3f{let st=length(F.wx[0].xy);let dr=wdir();let h=max(p.z-b.z,0.);let g=vn2((b.xy-dr*t*8.)*.035)*.68+vn2((b.xy-dr*t*11.)*.11+7.)*.32;let gs=st*(.30+1.35*smoothstep(.28,.76,g));let ph=dot(b.xy,vec2f(.37,.71));
@@ -35,7 +36,7 @@ export function air(name,s,{mist=''}={}){
     swap('let k=1.-exp(-e);','let k=1.-exp(-e*(1.+1.5*F.wx[1].x)-d*F.wx[1].z*(.55+.45*smoothstep(0.,60.,d))'+(mist?`-(${mist})`:'')+');');s=out()+SKY}
   if(name==='world'){const[swap,out]=swapper('world',s);
     // the light stored in every point has the sun's share of the slopes round about in it: under clouds it is evened out
-    swap('var o:VO;o.l=l;','var o:VO;let kc=F.wx[1].x;let lc=dot(l.rgb,vec3f(.2126,.7152,.0722));o.l=vec4f(mix(l.rgb,.40*lc/(lc+.24)*vec3f(.985,1.,1.02)*(1.+2.6*F.wx[2].w),kc*.94),l.w);');
+    swap('var o:VO;o.l=l;','var o:VO;let kc=F.wx[1].x;let lc=dot(l.rgb,vec3f(.2126,.7152,.0722));o.l=vec4f(mix(l.rgb,mix(vec3f(lc),l.rgb,.55)*.40/(lc+.24)*(1.+2.6*F.wx[2].w),kc*.94),l.w);');
     // ---------- wind
     swap('+vec3f((i.i1.w-.50196)*.75*k*(.6+.05*k),(fract(i.i1.y*9.7)-.5)*abs(i.i1.w-.50196)*.5*k,0.)','+vec3f(0.,0.,0.)*k');
     swap('fn gust(P:vec2f)->f32{return smoothstep(.46,.80,vn2((P-vec2f(.80,.60)*F.t.x*7.5)*vec2f(.085,.13))*.72+vn2((P-vec2f(.80,.60)*F.t.x*9.)*.31+5.)*.28);}','fn gust(P:vec2f)->f32{let w=wdir();return smoothstep(.46-.16*length(F.wx[0].xy),.80,vn2((P-w*F.t.x*7.5)*vec2f(.085,.13))*.72+vn2((P-w*F.t.x*9.)*.31+5.)*.28);}');
@@ -50,20 +51,20 @@ export function air(name,s,{mist=''}={}){
     // ---------- clouds
     swap('-.5)*3.);let a=acos(clamp(cs,-1.,1.));','-.5)*3.*(1.-.85*F.wx[1].x));if(F.wx[1].x>.01){let q=d.xy/(max(d.z,0.)+.20)*1.15-F.wx[2].xy;let n=fb2(q)*.62+fb2(q*2.6+n0_(q))*.38;c*=mix(1.,.34+1.16*smoothstep(.24,.74,n),F.wx[1].x*smoothstep(.0,.16,d.z));}let a=acos(clamp(cs,-1.,1.));');
     // ---------- wet ground and leaves: darker, and they shine
-    swap(' var bs=0.;var bn=vec3f(0.);',' alb*=mix(1.,.56,F.wx[0].w);\n var bs=0.;var bn=vec3f(0.);');
-    swap('var alb=tx*(.86+.30*o.sd.x);','var alb=tx*(.86+.30*o.sd.x)*mix(1.,.62,F.wx[0].w);');
+    swap(' var bs=0.;var bn=vec3f(0.);',' alb=soaked(alb,1.);\n var bs=0.;var bn=vec3f(0.);');
+    swap('var alb=tx*(.86+.30*o.sd.x);','var alb=soaked(tx*(.86+.30*o.sd.x),.85);');
     swap('let ev=envR(reflect(-V,N),.88)*envB(vec3f(.035),.88,nv)*sat(lum3(o.l.rgb)/up0())*oc*.8;','let rg_=mix(.88,.52,F.wx[0].w);let ev=envR(reflect(-V,N),rg_)*envB(vec3f(.035),rg_,nv)*sat(lum3(o.l.rgb)/up0())*oc*.8;');
     // ---------- the road under water: the film closes over the stones, so it darkens, mirrors, and shines the more the flatter one looks along it. pools lie still but for the rings of the drops
-    swap('let m=roadAt(su,e,ms,gx,gy,det,h,j);','var m=roadAt(su,e,ms,gx,gy,det,h,j);let wt=F.wx[0].w;let pl_=pool(o.w.xy);let ds_=distance(F.cam.xyz,o.w);var Nw=N0;var rw=.62;if(wt>.01){let nv0=max(dot(N0,V),.02);m.a*=mix(1.,mix(.50,.40,pl_),wt);rw=mix(.62,mix(.30,.045,pl_),wt);let rg=rings(o.w.xy,F.t.x)*F.wx[1].w*smoothstep(16.,4.,ds_)*(1.-smoothstep(.02,.20,ml));Nw=normalize(N0+vec3f((rg*.55*(.35+.65*pl_)+(vec2f(vn2(o.w.xy*2.1+F.t.x*.9),vn2(o.w.xy*2.1+31.-F.t.x*.8))-.5)*.030*pl_+rel*.10*(1.-pl_)),0.));}');
+    swap('let m=roadAt(su,e,ms,gx,gy,det,h,j);','var m=roadAt(su,e,ms,gx,gy,det,h,j);let wt=F.wx[0].w;let pl_=pool(o.w.xy);let ds_=distance(F.cam.xyz,o.w);var Nw=N0;var rw=.62;if(wt>.01){let nv0=max(dot(N0,V),.02);m.a=mix(m.a,soaked(m.a,1.)*mix(.70,.50,pl_),wt);rw=mix(.62,mix(.30,.045,pl_),wt);let rg=rings(o.w.xy,F.t.x)*F.wx[1].w*smoothstep(16.,4.,ds_)*(1.-smoothstep(.02,.20,ml));Nw=normalize(N0+vec3f((rg*.55*(.35+.65*pl_)+(vec2f(vn2(o.w.xy*2.1+F.t.x*.9),vn2(o.w.xy*2.1+31.-F.t.x*.8))-.5)*.030*pl_+rel*.10*(1.-pl_)),0.));}');
     swap('let ev=envR(normalize(reflect(-V,N0)+vec3f(0.,0.,.10)),.62)*envB(vec3f(.04),.62,max(dot(N0,V),.02))*ao*.45*m.k;c+=ev;','var ev=envR(normalize(reflect(-V,N0)+vec3f(0.,0.,.10)),.62)*envB(vec3f(.04),.62,max(dot(N0,V),.02))*ao*.45*m.k;if(wt>.01){let R=reflect(-V,Nw);let F0=.02+.98*pow(1.-max(dot(Nw,V),.0),5.);ev=mix(ev,envR(normalize(vec3f(R.xy,abs(R.z)+.01+rw*.12)),rw)*F0*mix(.62,1.,pl_)*mix(ao,1.,.3),wt);c+=sunSpec(Nw,V,L,max(rw,.14),vec3f(.02))*E*sh*wt*.7;}c+=ev;');
     // the hills behind the rain
-    swap('N=normalize(N-cd.yzw*(2.3*veg','alb*=mix(1.,.66,F.wx[0].w);N=normalize(N-cd.yzw*(2.3*veg');
+    swap('N=normalize(N-cd.yzw*(2.3*veg','alb=soaked(alb,.8);N=normalize(N-cd.yzw*(2.3*veg');
     swap('mix(vec3f(lum3(a))*mix(vec3f(1.),vec3f(.93,1.02,.84),lf)','mix(vec3f(lum3(a))*mix(1.,.74,F.wx[0].w)*mix(vec3f(1.),vec3f(.93,1.02,.84),lf)');
     s=out()+WIND+'fn n0_(q:vec2f)->vec2f{return vec2f(vn2(q*1.3+3.),vn2(q*1.3+19.))*.8;}'}
   if(name==='post'){const[swap,out]=swapper('post',s);
     // ---------- water on the lens: beads that sit and shrink, and runs that find their way down. each shows the picture behind it upside down, as a drop does
     swap('var uv=.5+(d*k)/vec2f(as_,1.);','var uv=.5+(d*k)/vec2f(as_,1.);let wet_=lens(o.uv,as_,F.t.x,F.wx[1].y);uv=clamp(uv+wet_.xy,vec2f(.002),vec2f(.998));');
-    swap('let bl=textureSampleLevel(b,s,uv,0.).rgb;c=mix(c,bl,F.ex.y);','let bl=textureSampleLevel(b,s,uv,0.).rgb;c=mix(c,bl,max(F.ex.y,wet_.w));c*=1.+wet_.z;\n {let k=F.wx[1].x;if(k>0.){let l=lum(c);c=mix(c,mix(vec3f(l),c,.60)*vec3f(1.035,1.,.955),k);}\n  let rn=F.wx[1].w;if(rn>.02){c+=sheet(o.uv,as_,F.t.x)*rn*(.13*lum(textureSampleLevel(lo,s,vec2f(.5,.25),0.).rgb)+.02);}}');
+    swap('let bl=textureSampleLevel(b,s,uv,0.).rgb;c=mix(c,bl,F.ex.y);','let bl=textureSampleLevel(b,s,uv,0.).rgb;c=mix(c,bl,max(F.ex.y,wet_.w));c*=1.+wet_.z;\n {let k=F.wx[1].x;if(k>0.){let l=lum(c);c=max(mix(vec3f(l),c,1.+.16*k),vec3f(0.));c=mix(c,c*c*(3.-2.*c)*.5+c*.5,.35*k*step(l,1.));}\n  let rn=F.wx[1].w;if(rn>.02){c+=sheet(o.uv,as_,F.t.x)*rn*(.13*lum(textureSampleLevel(lo,s,vec2f(.5,.25),0.).rgb)+.02);}}');
     s=out()+`
 // rain farther off than the single drops reach: three curtains of fine streaks, each finer and slower than the one before it
 fn sheet(uv:vec2f,as_:f32,t:f32)->f32{var o=0.;let w=F.wx[0].xy;let sl=clamp(dot(w,normalize(F.cR.xy+vec2f(1e-5))),-1.,1.)*.30+.05;for(var l=0;l<3;l++){let f=f32(l);let n=44.+38.*f;let p=vec2f((uv.x-.5)*as_*(1.+.12*uv.y)+uv.y*sl,uv.y);let x=p.x*n;let c=floor(x);let h=hv(vec2f(c,f*7.+1.));let y=p.y*(1.15+.55*f)-t*(3.4-.55*f)*(.85+.3*h.x)+h.y*9.;let k=floor(y);let g=hv(vec2f(c+k*3.1,k+f*13.));let u=fract(y);let e=max(fwidth(x)*.7,.03);let ln=1.-smoothstep(.03,.03+e*1.6,abs(fract(x)-.5-(g.x-.5)*.6));o+=ln*step(g.y,.42)*smoothstep(0.,.25,u)*smoothstep(.36,.14,u)*(.60-.13*f)*min(1.,.10/e);}return o;}
