@@ -121,6 +121,8 @@ export class Sound{
   birds(){if(!this.a||!this.on)return;const l=['gull_a','gull_b'].filter(q=>this.rec[q]);l.forEach((k,i)=>setTimeout(()=>this.a&&this.shot(k,this.sum,.34-.1*i,1.04+.1*i,-.45+.25*i),i*260))}
   // far off: it comes some seconds after the light, rolls and dies away
   thunder(wait=2){const a=this.a;if(!a||!this.on||!this.roar)return;const t=a.currentTime+wait,s=a.createBufferSource(),f=this.F('lowpass',190,.6),g=this.G(0);s.buffer=this.roar;s.loop=true;s.playbackRate.value=.5;g.gain.setValueAtTime(0,t);let u=t;for(let i=0;i<7;i++){u+=.12+.45*Math.random();g.gain.linearRampToValueAtTime((2.4-.28*i)*(.35+.65*Math.random()),u)}g.gain.exponentialRampToValueAtTime(.001,u+2.6);f.frequency.setValueAtTime(420,t);f.frequency.exponentialRampToValueAtTime(90,u+2);this.line(s,f,g,this.sum);s.start(t);s.stop(u+2.8)}
+  // he folds up and shoots off: a rush of air
+  gust(){const a=this.a;if(!a||!this.on||!this.roar)return;const t=a.currentTime,s=a.createBufferSource(),f=this.F('bandpass',500,.8),g=this.G(0);s.buffer=this.roar;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.9,t+.16);g.gain.exponentialRampToValueAtTime(.001,t+1.1);f.frequency.setValueAtTime(380,t);f.frequency.exponentialRampToValueAtTime(2400,t+.35);f.frequency.exponentialRampToValueAtTime(700,t+1.1);this.line(s,f,g,this.sum);s.start(t);s.stop(t+1.2)}
   // a plastic cone struck by a board
   cone(){const a=this.a;if(!a)return;if(!this.on)return this.syn?.thud(.4);const n=this.next('cone');n?this.shot(n,this.sum,.9,.94+.12*Math.random(),.1):this.spare().thud(.4)}
   // the made horn or thud, for when only that recording is missing
