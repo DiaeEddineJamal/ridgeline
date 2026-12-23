@@ -46,7 +46,7 @@ export class Fine{
   // so many pictures open at once and no more: at 4096 each takes 64 MB
   async slot(f){if(this.free>0)this.free--;else await new Promise(r=>this.queue.push(r));try{return await f()}finally{const r=this.queue.shift();r?r():this.free++}}
   async tex(names,srgb,pre){const{D,res,n}=this,TU=GPUTextureUsage,t=D.createTexture({size:[res,res,names.length],mipLevelCount:n,format:srgb?'bc7-rgba-unorm-srgb':'bc7-rgba-unorm',usage:TU.TEXTURE_BINDING|TU.COPY_DST});
-    await Promise.all(names.map(async(name,z)=>{const file=await this.fetched(from(name,res));await this.slot(async()=>{const b=await this.open(file,pre);this.layer(b,t,z,srgb,pre,!/^(shore|print|t[an]_)/.test(name));b.close();await D.queue.onSubmittedWorkDone()})}));return t}
+    await Promise.all(names.map(async(name,z)=>{const file=await this.fetched(from(name,res));await this.slot(async()=>{const b=await this.open(file,pre);this.layer(b,t,z,srgb,pre,!/^(shore|plan|print|t[an]_)/.test(name));b.close();await D.queue.onSubmittedWorkDone()})}));return t}
   layer(b,t,z,srgb,pre,wrap){const{D,res,work,n}=this,TU=GPUTextureUsage;let src=null;
     if(b.width===res)D.queue.copyExternalImageToTexture({source:b},{texture:work,premultipliedAlpha:pre},[res,res]);
     else{src=D.createTexture({size:[b.width,b.height],format:'rgba8unorm',usage:TU.TEXTURE_BINDING|TU.COPY_DST|TU.RENDER_ATTACHMENT});D.queue.copyExternalImageToTexture({source:b},{texture:src,premultipliedAlpha:pre},[b.width,b.height]);

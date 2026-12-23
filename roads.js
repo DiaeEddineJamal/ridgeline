@@ -1,8 +1,8 @@
-// The roads, in the order they open. Every new player begins on the first, and beating Nico on one opens the next. name: its run file (run-<name>.js). word: how the page calls it. free: open to everybody from the first day. ends: it has a beginning and an end and no way back to the top, so there are no endless rides on it and no races of several rounds
+// The roads, in the order they open. Every new player begins on the first, and beating Nico on one opens the next. name: its run file (run-<name>.js). word: how the page calls it. free: open to everybody from the first day.
 export const ROADS=[{name:'coast',word:'the coast'},{name:'canyon',word:'the canyon'},
-  {name:'taghazout',word:'Taghazout',free:true,ends:true,about:'The real road from the argan hills down to the surf village, Morocco.'},
-  {name:'agadir',word:'Agadir',free:true,ends:true,about:'The real road from the old Kasbah round its hill, down to the bay of Agadir.'},
-  {name:'khenifra',word:'Khenifra',free:true,ends:true,about:'The real road through the cedars of the Middle Atlas, down to the springs of the Oum er-Rbia.'}];
+  {name:'taghazout',word:'Taghazout',free:true,about:'The real road from the argan hills down to the surf village, Morocco.'},
+  {name:'agadir',word:'Agadir',free:true,about:'The real road from the old Kasbah round its hill, down to the bay of Agadir.'},
+  {name:'khenifra',word:'Khenifra',free:true,about:'The real road through the cedars of the Middle Atlas, down to the springs of the Oum er-Rbia.'}];
 // what the browser keeps of a road (told in play.js): every road its own
 // the number belongs to the shape of the road and the rules of riding: a time from before can't be compared
 const kept=(n,k)=>`low-sun-best-${k}${n==='coast'?'':'-'+n}`;export const keyOf=n=>kept(n,3);

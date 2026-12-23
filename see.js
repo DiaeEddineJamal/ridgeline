@@ -25,7 +25,7 @@ export class See{
   send(){if(this.n)this.D.queue.writeBuffer(this.vb,0,this.out,0,this.n*7);this.n=0}
 }
 // ---------- ground laid out in rows and columns: the same triangles, sorted into blocks of ROW rows and COL columns, each with a ball around it
-const ROW=8,COL=14;
+export const ROW=8;const COL=14;
 export class Sheet{
   // coarse: every block a second time with a tenth of its triangles, for when it lies far off (away)
   constructor({rows,cols,flip},V,coarse){this.rows=rows-1;const nc=cols-1,nb=Math.ceil(this.rows/ROW),wide=max(1,Math.round(nc/COL)),ed=Array.from({length:wide+1},(_,i)=>Math.round(nc*i/wide)),I=this.index=new Uint32Array(this.rows*nc*6);this.wide=wide;this.w=ed.slice(1).map((x,i)=>(x-ed[i])*6);this.off=ed.slice(0,-1).map(x=>x*6);this.step=nc*6;this.B=new Float32Array(nb*wide*4);let k=0;
@@ -35,7 +35,7 @@ export class Sheet{
       this.B.set([(lo[0]+hi[0])/2,(lo[1]+hi[1])/2,(lo[2]+hi[2])/2,hypot(hi[0]-lo[0],hi[1]-lo[1],hi[2]-lo[2])/2+.05],(b*wide+c)*4)}}
     if(coarse){const X=[];this.C=new Uint32Array(nb*wide*2);const step=(a,b,n)=>{const o=[];for(let i=a;i<b;i+=n)o.push(i);o.push(b);return o};for(let b=0;b<nb;b++){const R=step(b*ROW,min(this.rows,b*ROW+ROW),4);for(let c=0;c<wide;c++){const Q=step(ed[c],ed[c+1],nc<12?2:3),at=X.length;for(let j=1;j<R.length;j++)for(let i=1;i<Q.length;i++){const a=R[j-1]*cols+Q[i-1],b_=R[j-1]*cols+Q[i],e=R[j]*cols+Q[i-1],d=R[j]*cols+Q[i];flip?X.push(a,d,b_,a,e,d):X.push(a,b_,d,a,d,e)}this.C.set([k+at,X.length-at],(b*wide+c)*2)}}const I2=new Uint32Array(k+X.length);I2.set(I);I2.set(X,k);this.index=I2;this.nb=nb}}
   // everything of it that can be in view, by how far it is from c: fine up to near metres, coarse up to far
-  away(k,see,c,near,far){const B=this.B;let a=0,b=0,n=0;const put=(x,l)=>{if(x===b){b+=l;return}if(b>a){k.drawIndexed(b-a,1,a);n+=b-a}a=x;b=x+l};for(let q=0;q<this.nb;q++)for(let w=0;w<this.wide;w++){const i=q*this.wide+w,o=i*4,d=hypot(B[o]-c[0],B[o+1]-c[1],B[o+2]-c[2])-B[o+3];if(d>far||!see.ball(B[o],B[o+1],B[o+2],B[o+3]))continue;if(d>near)put(this.C[i*2],this.C[i*2+1]);else{const h=min(this.rows,q*ROW+ROW)-q*ROW;put(q*ROW*this.step+this.off[w]*h,this.w[w]*h)}}if(b>a){k.drawIndexed(b-a,1,a);n+=b-a}return n/3}
+  away(k,see,c,near,far,last=1e9){const B=this.B;let a=0,b=0,n=0;const put=(x,l)=>{if(x===b){b+=l;return}if(b>a){k.drawIndexed(b-a,1,a);n+=b-a}a=x;b=x+l};for(let q=0;q<Math.min(this.nb,last);q++)for(let w=0;w<this.wide;w++){const i=q*this.wide+w,o=i*4,d=hypot(B[o]-c[0],B[o+1]-c[1],B[o+2]-c[2])-B[o+3];if(d>far||!see.ball(B[o],B[o+1],B[o+2],B[o+3]))continue;if(d>near)put(this.C[i*2],this.C[i*2+1]);else{const h=min(this.rows,q*ROW+ROW)-q*ROW;put(q*ROW*this.step+this.off[w]*h,this.w[w]*h)}}if(b>a){k.drawIndexed(b-a,1,a);n+=b-a}return n/3}
   // the rows from r0 up to r1, as runs of the index list
   draw(k,see,r0,r1){r0=max(0,r0);r1=min(this.rows,r1);let a=0,b=0,n=0;const B=this.B;for(let q=floor(r0/ROW);q*ROW<r1;q++){const s=q*ROW,h=min(this.rows,s+ROW)-s,f=max(0,r0-s),t=min(h,r1-s);
       for(let c=0;c<this.wide;c++){const o=(q*this.wide+c)*4;if(!see.ball(B[o],B[o+1],B[o+2],B[o+3]))continue;const at=s*this.step+this.off[c]*h,x=at+f*this.w[c],y=at+t*this.w[c];if(x===b){b=y;continue}if(b>a){k.drawIndexed(b-a,1,a);n+=b-a}a=x;b=y}}

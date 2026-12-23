@@ -23,14 +23,15 @@ export class Path{
   // tail: the pieces from metre 'from' to 'out'. lead: the pieces from there to metre 0, x marks the bend whose curvature is found here, so that both ends head the same way. mouth: where the road comes out into the open
   close({in:into,from,tail,lead,x,mouth=.5}){const e=this.step,run=(segs,k0,g0,p)=>{const l=[];let{x,y,z,h}=p;for(const[len,k1,g1]of segs){const n=Math.round(len/e);for(let i=0;i<n;i++){const w=sst(0,1,(i+.5)/n),k=mix(k0,k1,w),g=mix(g0,g1,w);l.push([x,y,z,h,k,g]);h+=k*e;x+=Math.sin(h)*e;y+=Math.cos(h)*e;z-=g*e}k0=k1;g0=g1}l.end={x,y,z,h,k:k0,g:g0};return l};
     const p=this.at(from),T=run(tail,p.k,p.g,p),B=T.end,N=lead.reduce((a,q)=>a+q[0],0),turned=c=>run(lead.map((q,i)=>x.includes(i)?[q[0],c,q[2]]:q),B.k,B.g,{x:0,y:0,z:0,h:B.h});
-    let a=-.03,b=.03;for(let i=0;i<60;i++){const c=(a+b)/2;turned(c).end.h<this.H[0]?a=c:b=c}const A=turned((a+b)/2),o=[this.X[0]-A.end.x,this.Y[0]-A.end.y,this.Z[0]-A.end.z];for(const q of A)for(let j=0;j<3;j++)q[j]+=o[j];
+    // a full turn more or less is the same way: the shorter bend is taken, and headings count on by as much where the ring closes
+    const spin=Math.round((this.H[0]-B.h)/(2*Math.PI))*2*Math.PI,goal=this.H[0]-spin;let a=-.03,b=.03;for(let i=0;i<60;i++){const c=(a+b)/2;turned(c).end.h<goal?a=c:b=c}const A=turned((a+b)/2),o=[this.X[0]-A.end.x,this.Y[0]-A.end.y,this.Z[0]-A.end.z];for(const q of A){for(let j=0;j<3;j++)q[j]+=o[j];q[3]+=spin}
     const n=Math.round(from/e),all=[...A,...Array.from({length:n},(_,i)=>[this.X[i],this.Y[i],this.Z[i],this.H[i],this.K[i],this.G[i]]),...T],out=from+T.length*e,first=-N,L=out-first,D=[B.x-A[0][0],B.y-A[0][1],B.z-A[0][2]];all.push([B.x,B.y,B.z,B.h,B.k,B.g]);
-    this.ends={into,mouth,out,first,L,D,row:all}}
+    this.ends={into,mouth,out,first,L,D,spin,row:all}}
   // whether the road is closed: only on an endless ride. every other ride has the road as it always was
   round(on){this.ring=on&&this.ends||null;ring=this.ring?this:null}
   // how many metres it is from the place s, under the ground, to the nearest mouth. 0: in the open
   under(s){const q=this.ring;return !q?0:s>q.into?Math.min(s-q.into,q.out+q.mouth-q.first-s):s<q.mouth?q.mouth-s:0}
-  at(s){const q=this.ring;if(q){let k=0;if(s>q.out){s-=q.L;k=1}else if(s<q.first){s+=q.L;k=-1}const f=clamp((s-q.first)/this.step,0,q.row.length-1.001),i=Math.floor(f),t=f-i,a=q.row[i],b=q.row[i+1],L=j=>a[j]+(b[j]-a[j])*t;return{x:L(0)+k*q.D[0],y:L(1)+k*q.D[1],z:L(2)+k*q.D[2],h:L(3),k:L(4),g:L(5)}}
+  at(s){const q=this.ring;if(q){let k=0;if(s>q.out){s-=q.L;k=1}else if(s<q.first){s+=q.L;k=-1}const f=clamp((s-q.first)/this.step,0,q.row.length-1.001),i=Math.floor(f),t=f-i,a=q.row[i],b=q.row[i+1],L=j=>a[j]+(b[j]-a[j])*t;return{x:L(0)+k*q.D[0],y:L(1)+k*q.D[1],z:L(2)+k*q.D[2],h:L(3)-k*q.spin,k:L(4),g:L(5)}}
     const f=clamp(s/this.step,0,this.n-1.001),i=Math.floor(f),t=f-i,L=a=>mix(a[i],a[i+1],t);return{x:L(this.X),y:L(this.Y),z:L(this.Z),h:L(this.H),k:L(this.K),g:L(this.G)}}
 }
 export const crown=u=>.035*(1-(u/RHW)**2)-(Math.abs(u)>RHW?.03:0);
