@@ -18,7 +18,8 @@ export class RoadMap{
     for(const b of this.bends){b.e=document.createElementNS('http://www.w3.org/2000/svg','polyline');this.svg.append(b.e)}
     this.x0=Math.min(...P.map(p=>p[0]))-20;this.y1=Math.max(...P.map(p=>p[1]))+20;this.w=Math.max(...P.map(p=>p[0]))+20-this.x0;this.h=this.y1-Math.min(...P.map(p=>p[1]))+20}
   // draw the road for the panel's present size
-  fit(){const H=this.box.clientHeight||260,W=this.box.clientWidth||200,k=this.k=H/(AHEAD+BEHIND),q=Math.min(2,devicePixelRatio||1),c=this.road,P=this.P;this.cx=W/2;this.cy=H*AHEAD/(AHEAD+BEHIND);this.me.style.transform=`translate(${this.cx}px,${this.cy}px)`;
+  fit(){const H=this.box.clientHeight||260,W=this.box.clientWidth||200,k=this.k=H/(AHEAD+BEHIND),q=Math.min(2,devicePixelRatio||1,Math.sqrt(4e6/(this.w*this.h))/k),   // a long road makes a large picture: never more than 16 MB of it
+    c=this.road,P=this.P;this.cx=W/2;this.cy=H*AHEAD/(AHEAD+BEHIND);this.me.style.transform=`translate(${this.cx}px,${this.cy}px)`;
     c.width=Math.ceil(this.w*k*q);c.height=Math.ceil(this.h*k*q);c.style.width=c.width/q+'px';c.style.height=c.height/q+'px';const g=c.getContext('2d'),X=p=>(p[0]-this.x0)*k*q,Y=p=>(this.y1-p[1])*k*q,line=(a,b,w,col)=>{g.lineWidth=w*q;g.strokeStyle=col;g.beginPath();g.moveTo(X(a),Y(a));g.lineTo(X(b),Y(b));g.stroke()};
     g.lineCap=g.lineJoin='round';const wide=H*.028;for(let i=1;i<P.length;i++)line(P[i-1],P[i],wide+H*.02,'#0b0f15b0');
     for(let i=1;i<P.length;i++)line(P[i-1],P[i],wide,'#fff7e8');
