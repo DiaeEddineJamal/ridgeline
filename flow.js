@@ -12,7 +12,7 @@ export class Flow{
     // a slide that was worth it, and out of it straight down the road
     if(d>.6){this.held+=dt;this.deep=max(this.deep,v*v*abs(g.path.at(g.s).k))}else if(d<.12&&this.held){if(this.held>.45&&abs(g.slip)<.085&&this.deep>4){this.add(g,.10+.10*min(1,this.held/1.4),'Clean exit');g.v+=.5}this.held=this.deep=0}
     // the still air behind somebody who rides or drives the same way
-    let q=0;const near=(s,u,w)=>{const a=s-g.s;if(a>DRAFT[0]&&a<DRAFT[1])q=max(q,w*(1-sst(.6,1.5,abs(u-g.u)))*(1-sst(8,DRAFT[1],a))*sst(9,17,v))};if(g.mate&&!g.mate.gone)near(g.mate.r.s,g.mate.r.u,1);for(const f of g.party?.friends||[])if(f.r)near(f.r.s,f.r.u,1);for(const c of g.traffic.list)if(!c.parked&&c.dir>0&&c.v>6)near(c.s-2.2,c.u,1.25);
+    let q=0;const near=(s,u,w)=>{const a=s-g.s;if(a>DRAFT[0]&&a<DRAFT[1])q=max(q,w*(1-sst(.6,1.5,abs(u-g.u)))*(1-sst(8,DRAFT[1],a))*sst(9,17,v))};if(g.mate&&!g.mate.gone)near(g.mate.r.s,g.mate.r.u,1);if(g.foe&&!g.foe.crash)near(g.foe.s,g.foe.u,1);for(const f of g.party?.friends||[])if(f.r)near(f.r.s,f.r.u,1);for(const c of g.traffic.list)if(!c.parked&&c.dir>0&&c.v>6)near(c.s-2.2,c.u,1.25);
     this.draft+=(q-this.draft)*min(1,dt*4);if(this.draft>.35){this.x=min(1,this.x+.055*dt*this.draft);if(q>.6&&t-(this.drafted??-9)>14){this.drafted=t;this.add(g,.02,'Slipstream')}}
     // the white line costs some of it
     if(abs(g.u)>3.72)this.x=max(0,this.x-.35*dt);this.x=max(0,this.x-(this.on>.05?0:.006)*dt);
