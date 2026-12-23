@@ -7,3 +7,4 @@ src-tauri/gen/
 dist-web/
 build/tracer/target/
 build/cache/
+shots/

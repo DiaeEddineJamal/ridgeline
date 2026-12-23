@@ -38,7 +38,7 @@ const halton=(i,b)=>{let f=1,r=0;while(i>0){f/=b;r+=f*(i%b);i=Math.floor(i/b)}re
 // everything the page needs, with a percentage on screen. a file that stops arriving is asked for again, and only the third failure is an error
 // WEB: written into the page by tools/web.mjs. at: the folder all files lie in there, half: the textures that are there at half their width as well, less: how many bytes that saves
 const WEB=window.WEB||{at:'',half:{}};
-const PACKED=true;let TOTAL={"coast":88197917,"canyon":81870155,"taghazout":82687100}[RUN.name]||0;let stage='',come=0;const progress=n=>{come+=n;if(stage)say(TOTAL?`${stage}, ${Math.min(99,Math.floor(come/TOTAL*100))}%`:stage)},mark=t=>LOAD.push([t,performance.now()/1e3]),phase=t=>{stage=t;progress(0);mark(t)},LOAD=window.LOAD=[];
+const PACKED=true;let TOTAL={"coast":88197917,"canyon":81870155,"taghazout":82687100,"agadir":76900000,"khenifra":80600000}[RUN.name]||0;let stage='',come=0;const progress=n=>{come+=n;if(stage)say(TOTAL?`${stage}, ${Math.min(99,Math.floor(come/TOTAL*100))}%`:stage)},mark=t=>LOAD.push([t,performance.now()/1e3]),phase=t=>{stage=t;progress(0);mark(t)},LOAD=window.LOAD=[];
 // what belongs to one place lies in a folder of its own
 const dirOf=n=>RUN.own?.test(n)?RUN.dir:'assets/';
 const bytes=async n=>{for(let t=1;;t++){const ac=new AbortController();let clock,got=0;const wait=()=>{clearTimeout(clock);clock=setTimeout(()=>ac.abort(),2e4)};
@@ -123,7 +123,7 @@ async function boot(){
   
   // ---------- the still world
   // what a falling body can run into beside the road: trunks, poles, boulders as upright cylinders [x, y, radius, top]
-  const thingsOf=(I_,W_)=>{const o=[];for(const[k,[r,h,w]]of Object.entries({tree1:[.34,6],tree2:[.34,5],tree3:[.4,2],tree4:[.22,7],tree5:[.4,9],tree6:[.34,5],tree7:[.34,6],fir1:[.24,14],fir2:[.27,17],pole:[.15,8],signL:[.07,2.6,.55],signR:[.07,2.6,.55],chevL:[.07,1.5,.42],chevR:[.07,1.5,.42],boulA:[.72,.8],boulB:[.95,1.35],blockA:[.62,.75],blockB:[.8,1.1],blockC:[.62,.75],blockD:[.8,1.1]})){const q=I_[k];if(!q)continue;const f=new Float32Array(W_,q.off,q.n*7);for(let i=0;i<q.n;i++){const[x,y,z,c]=f.subarray(i*7,i*7+4);if(r*c>.12||r===.07)o.push([x,y,r*c,z+h*c,(w||r)*c,k])}}return o};WJ.things=thingsOf(WJ.inst,WB);
+  const thingsOf=(I_,W_)=>{const o=[];for(const[k,[r,h,w]]of Object.entries({tree1:[.34,6],tree2:[.34,5],tree3:[.4,2],tree4:[.22,7],tree5:[.4,9],tree6:[.34,5],tree7:[.34,6],tree8:[.34,14],tree9:[.5,16],fir1:[.24,14],fir2:[.27,17],pole:[.15,8],signL:[.07,2.6,.55],signR:[.07,2.6,.55],chevL:[.07,1.5,.42],chevR:[.07,1.5,.42],boulA:[.72,.8],boulB:[.95,1.35],blockA:[.62,.75],blockB:[.8,1.1],blockC:[.62,.75],blockD:[.8,1.1]})){const q=I_[k];if(!q)continue;const f=new Float32Array(W_,q.off,q.n*7);for(let i=0;i<q.n;i++){const[x,y,z,c]=f.subarray(i*7,i*7+4);if(r*c>.12||r===.07)o.push([x,y,r*c,z+h*c,(w||r)*c,k])}}return o};WJ.things=thingsOf(WJ.inst,WB);
   stage='';say('Setting the road');mark('Setting the road');const sun=WJ.sun,path=new Path(),world=[],see=new See(D,BU);
   // where the road winds back and forth, the leg above is passed long ago and still in sight. behind: for every 10 m how far back the road comes near once more
   if(RUN.WINDS)for(let i=0;i<behind.length;i++){const a=path.at(Math.min(path.len-2,i*10));for(let j=Math.max(0,i-45);j<i-6;j++){const b=path.at(j*10);if(Math.hypot(a.x-b.x,a.y-b.y)<Math.min(150,(i-j)*6.5)){behind[i]=(i-j)*10+20;break}}}

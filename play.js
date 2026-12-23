@@ -103,7 +103,9 @@ export async function play({level,frame,stats,D,cv,say,Q,setSize,cut,move,ts,lig
     ['Two miles without a fall','endless','coast',t=>t.e>=3218,t=>t.e?`Your farthest is ${far(t.e)}.`:'Endless ride on the coast.'],
     ['Five miles without a fall','endless','coast',t=>t.e>=8046,t=>t.e?`Your farthest is ${far(t.e)}.`:'Endless ride on the coast.'],
     ['Win the race in the canyon','race','canyon',t=>t.r>1,t=>t.t?`Your best time is ${t.t.toFixed(1)} s.`:'First one to the bottom.'],
-    ['Win the race to Taghazout','race','taghazout',t=>t.r>1,t=>t.t?`Your best time is ${t.t.toFixed(1)} s.`:'First one to the sea.']];
+    ['Win the race to Taghazout','race','taghazout',t=>t.r>1,t=>t.t?`Your best time is ${t.t.toFixed(1)} s.`:'First one to the sea.'],
+    ['Win the race to Agadir','race','agadir',t=>t.r>1,t=>t.t?`Your best time is ${t.t.toFixed(1)} s.`:'First one to the marina.'],
+    ['Win the race in Khenifra','race','khenifra',t=>t.r>1,t=>t.t?`Your best time is ${t.t.toFixed(1)} s.`:'First one to the springs.']];
   const onOff=(t,on,flip,note)=>({t,v:on?'On':'Off',turn:flip,note});
   // who rides: the name over the player's head and whom they race. both show on the two riders behind the menu at once
   const naming=go=>({t:'Your name',field:{value:riders.typed,max:LONGEST,hint:riders.plain,set:s=>{riders.name=s}},note:'It stands over your head on the road.',go}),
