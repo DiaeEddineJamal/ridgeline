@@ -1,6 +1,8 @@
 // The desktop app: one window with the game in it, and updates that come by themselves.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
-use std::{fs, path::PathBuf, process::Command, sync::Mutex};
+mod files;
+use files::{Files, List};
+use std::{fs, path::PathBuf, process::Command, sync::{Arc, Mutex}};
 use tauri::{webview::Color, AppHandle, Manager, RunEvent, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 use tauri_plugin_updater::UpdaterExt;
 
@@ -45,10 +47,36 @@ fn restart(app: AppHandle, ready: State<Ready>) {
 }
 
 // asks GitHub for a newer version and downloads it while the game goes on. the plugin refuses whatever isn't signed with our key
-async fn look(app: AppHandle) -> Result<(), Box<dyn std::error::Error>> {
+// small: only the program, and beforehand the pictures that are new (files.rs). if that fails, the whole of it, which is what versions up to 1.0.6 and new players get
+async fn look(app: AppHandle, here: Arc<List>) -> Result<(), Fail> {
+    if let Err(e) = get(&app, Some(&here)).await {
+        eprintln!("not in parts: {e}");
+        get(&app, None).await?;
+    }
+    Ok(())
+}
+
+type Fail = Box<dyn std::error::Error + Send + Sync>;
+
+async fn get(app: &AppHandle, small: Option<&List>) -> Result<(), Fail> {
     let dir = app.path().app_local_data_dir()?.join("update");
     let _ = fs::remove_dir_all(&dir);
-    if let Some(new) = app.updater()?.check().await? {
+    let mut ask = app.updater_builder();
+    if small.is_some() {
+        ask = ask.target("windows-x86_64-small");
+    }
+    let new = ask.build()?.check().await?;
+    if let Some(here) = small {
+        match &new {
+            Some(new) => {
+                let next: List = serde_json::from_value(new.raw_json["pack"].clone())?;
+                files::tidy(&[here, &next]);
+                files::bring(&next).await?;
+            }
+            None => files::tidy(&[here]),
+        }
+    }
+    if let Some(new) = new {
         let bytes = new.download(|_, _| {}, || {}).await?;
         fs::create_dir_all(&dir)?;
         let file = dir.join(format!("Ridgeline-{}-setup.exe", new.version));
@@ -59,6 +87,11 @@ async fn look(app: AppHandle) -> Result<(), Box<dyn std::error::Error>> {
 }
 
 fn main() {
+    let mut context = tauri::generate_context!();
+    // the page comes out of the program, the pictures from beside it. set_assets hands over what was there before, so something has to stand in for a moment
+    let inside = context.set_assets(Box::new(files::Nothing));
+    let (all, list) = Files::new(inside);
+    context.set_assets(Box::new(all));
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
             if let Some(w) = app.get_webview_window("main") {
@@ -69,7 +102,7 @@ fn main() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(Ready::default())
         .invoke_handler(tauri::generate_handler![full, is_full, quit, update, restart])
-        .setup(|app| {
+        .setup(move |app| {
             let h = app.handle().clone();
             let full = screen_file(&h).and_then(|f| fs::read_to_string(f).ok()).map_or(true, |s| s != "window");
             let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
@@ -87,13 +120,13 @@ fn main() {
                 window.center().fullscreen(full).build()?;
             }
             tauri::async_runtime::spawn(async move {
-                if let Err(e) = look(h).await {
+                if let Err(e) = look(h, list).await {
                     eprintln!("no update: {e}");
                 }
             });
             Ok(())
         })
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("the game could not start")
         .run(|app, event| {
             // whoever closes the game gets the new version then, without a question. /R starts it again

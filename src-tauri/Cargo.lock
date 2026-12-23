@@ -2647,7 +2647,12 @@ dependencies = [
 name = "ridgeline"
 version = "1.0.0"
 dependencies = [
+ "futures-util",
+ "reqwest",
+ "rustls",
+ "serde",
  "serde_json",
+ "sha2",
  "tauri",
  "tauri-build",
  "tauri-plugin-single-instance",

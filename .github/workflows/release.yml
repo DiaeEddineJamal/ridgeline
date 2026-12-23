@@ -32,18 +32,21 @@ jobs:
             src-tauri/target/release/.fingerprint
           key: rust-${{ hashFiles('src-tauri/Cargo.lock') }}
       - run: npm ci
+      # twice the same program: once with all pictures beside it, once without, for copies that have them already (tools/dist.mjs)
       - name: Build and sign
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ''
-        run: npx tauri build --config "{\"version\":\"$VERSION\"}"
+        run: |
+          mkdir out
+          made="src-tauri/target/release/bundle/nsis/Ridgeline_${VERSION}_x64-setup.exe"
+          npx tauri build --config "{\"version\":\"$VERSION\"}"
+          mv "$made" out/Ridgeline-setup.exe && mv "$made.sig" out/Ridgeline-setup.exe.sig
+          npx tauri bundle --bundles nsis --config "{\"version\":\"$VERSION\",\"bundle\":{\"resources\":null}}"
+          mv "$made" out/Ridgeline-update.exe && mv "$made.sig" out/Ridgeline-update.exe.sig
+          node tools/latest.mjs "$VERSION" "https://github.com/$GITHUB_REPOSITORY/releases/download/v$VERSION" out
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          mkdir out
-          cp "src-tauri/target/release/bundle/nsis/Ridgeline_${VERSION}_x64-setup.exe" out/Ridgeline-setup.exe
-          SIGNATURE="$(cat "src-tauri/target/release/bundle/nsis/Ridgeline_${VERSION}_x64-setup.exe.sig")" node -e '
-            const {VERSION:v,SIGNATURE:signature,GITHUB_REPOSITORY:repo}=process.env;
-            require("fs").writeFileSync("out/latest.json",JSON.stringify({version:v,pub_date:new Date().toISOString(),platforms:{"windows-x86_64":{signature,url:`https://github.com/${repo}/releases/download/v${v}/Ridgeline-setup.exe`}}},null,2))'
-          gh release create "v$VERSION" out/Ridgeline-setup.exe out/latest.json --target "$GITHUB_SHA" --latest --title "Ridgeline $VERSION" --notes "Download **Ridgeline-setup.exe** and open it. Windows 10 or 11. The game updates itself after that."
+          gh release create "v$VERSION" out/Ridgeline-setup.exe out/Ridgeline-update.exe out/latest.json --target "$GITHUB_SHA" --latest --title "Ridgeline $VERSION" --notes "Download **Ridgeline-setup.exe** and open it. Windows 10 or 11. The game updates itself after that (Ridgeline-update.exe is for that and not for you)."
