@@ -41,16 +41,19 @@ Ride as Nico, as Aicha or as your own rider, and choose the colours of the shirt
 | Steer | ← → | Left stick |
 | Tuck, to go faster | ↑ | Left trigger |
 | Slide | Space | A |
-| In the air: grab, flip | ↑ ↓ | Y, A |
-| In the air: turn the board, spin | ← → | X, B |
-| The second trick of each | hold Space | hold RB |
+| In the air: Indy grab, or Method grab | ↑, or Space + ↑ | Y, or RB + Y |
+| In the air: 360 shove-it, or kickflip | ←, or Space + ← | X, or RB + X |
+| In the air: 360 spin, or cork 360 | →, or Space + → | B, or RB + B |
+| In the air: backflip, or front flip | ↓, or Space + ↓ | A, or RB + A |
 | Start over | R | |
 | Pause | Esc | Start |
 | Film a clip | C | |
 
 Tap the slide to tighten your line, hold it to slow down.
 
-Ramps and bumps stand on the straights. Off a ramp there is time for one trick or two: Indy and Method grabs, a 360 shove-it, a kickflip, a 360, a cork, a backflip and a front flip. A second press adds another turn. Come down in the middle of one and you fall. On a phone, four buttons come up while you are in the air.
+There are six kinds of jump, from a bump across the road that lasts under a second to a mega ramp that gives nearly two and a half. An orange ramp stands behind a car that has broken down: take it and you fly over the car. The keys of the tricks are shown at the bottom of the picture before every ramp and in the air (Settings, Controls turns that off), and all eight are listed under Tricks in the pause menu.
+
+Hold a grab to earn more. A second press of a spin or a flip adds another turn. Come down in the middle of one and you fall. On a phone, four buttons with the names of the tricks come up while you are in the air; push the steering ring to a side for the second trick of each.
 
 ## How it is made
 

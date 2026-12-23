@@ -19,7 +19,7 @@ export class Thumbs{
     const near=e=>{let b=null,d=1.35;for(const k of this.fly?TR:keys){const r=k[2].getBoundingClientRect(),q=Math.hypot(e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2)/(r.width/2);if(q<d){d=q;b=k}}return b};
     const show=()=>{const had={slide:this.slide,tuck:this.tuck};this.slide=this.tuck=false;this.x=0;let on=false;
       this.trick=null;for(const h of this.hold.values())if(h.key&&h.key[0]==='trick')this.trick=h.key[1];else if(h.key)this[h.key[0]]=true;else if(h.steer){on=true;const q=clamp(h.dx/REACH,-1,1);this.x=Math.abs(q)<.06?0:Math.sign(q)*Math.pow(Math.abs(q),1.25)}
-      for(const[,w,e]of TR)e.classList.toggle('on',this.trick===w);
+      for(const[,w,e]of TR)e.classList.toggle('on',this.trick===w);this.name();
       for(const[n,k,e]of keys){e.classList.toggle('on',this[n]);if(this[n]&&!had[n])press(k)}stick.classList.toggle('on',on);knob.style.transform=`translateX(${(this.x*34).toFixed(1)}px)`};
     box.addEventListener('pointerdown',e=>{e.preventDefault();const key=near(e);if(key){this.hold.set(e.pointerId,{key,right:true});if(key[0]==='trick'){press('');trick(key[1],Math.abs(this.x)>.45)}}else if(e.clientX<innerWidth*.5){this.hold.set(e.pointerId,{steer:true,at:e.clientX,dx:0});
         // a thumb that comes down on one side of the ring steers there at once, anywhere else it is the middle
@@ -29,6 +29,8 @@ export class Thumbs{
     box.addEventListener('pointermove',e=>{const h=this.hold.get(e.pointerId);if(!h)return;if(h.steer){h.dx=e.clientX-h.at;if(Math.abs(h.dx)>REACH){h.at=e.clientX-Math.sign(h.dx)*REACH;h.dx=Math.sign(h.dx)*REACH}}
       // a thumb that was on Slide or Tuck when he took off stays that until it is lifted, and so does one that has begun a trick
       else if(!this.fly&&h.key[0]!=='trick')h.key=near(e)||h.key;show()});
+    // what each of the four does now, large, and below it what it does with the ring pushed to a side, or the other way round. names: from play.js, two for each
+    this.names=null;let as=null;this.name=()=>{const alt=Math.abs(this.x)>.45;if(!this.names||as===alt)return;as=alt;for(const[,w,e]of TR){const n=this.names[w],s=document.createElement('small');s.textContent=n[alt?0:1];e.replaceChildren(n[alt?1:0],s)}};
     // he takes off or lands: the buttons change places
     this.air=on=>{if(on===this.fly)return;this.fly=on;box.classList.toggle('fly',on)};
     const off=e=>{if(this.hold.delete(e.pointerId))show()};for(const n of['pointerup','pointercancel','lostpointercapture'])box.addEventListener(n,off);this.clear=()=>{this.hold.clear();show()};
