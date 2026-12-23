@@ -10,6 +10,7 @@ import {Figure,rotv,xf,qm,arc,about} from './motion.js';
 import {NOISE} from './noise.js';
 import {See,Sheet,Heap} from './see.js';
 import {Loose,cone,shape,FLOATS} from './loose.js';
+import {shape as rampShape} from './ramps.js';
 import {KINDS} from './rocks.js';
 import {Cage,Shirt} from './cloth.js';
 import {Soft,SOFT} from './light.js';
@@ -142,6 +143,9 @@ async function boot(){
      const make=(l,on)=>{const u=new Uint32Array(l),cut=w.cut&&on===undefined?new Heap(u,V,12,RUN.MIDDLE):null,ib=cut?cut.index:u;return{...w,cut,ib:buf(ib,BU.INDEX),n:ib.length,open:on}};world.splice(world.indexOf(w),1,make(a),make(b,true))};
     {const p=path.at(RUN.LOOP.in),x=Math.sin(p.h),y=Math.cos(p.h);const m=WJ.mesh.tunnel,cut=m&&holes(path,new Float32Array(WB,m.off,m.n*12),0,new Uint32Array(WB,m.ioff,m.ni));parts('tunnel',(V,I,t)=>[0,1,2].some(i=>V[I[t+i]*12+9]>.5)&&!(cut.has(t/3)&&[0,1,2].some(i=>V[I[t+i]*12+9]>1.5))&&![0,1,2].some(i=>{const o=I[t+i]*12;return V[o+9]<1.5&&(V[o]-p.x)*x+(V[o+1]-p.y)*y>5}))}parts('lamps',()=>false);{const m=WJ.mesh.far,w=world.find(w=>w.name==='far');if(w){const cut=holes(path,new Float32Array(WB,m.off,m.n*12),0,w.cut.index);parts('far',(V,I,t)=>!cut.has(t/3))}}
     const closed=tunnels(path,sun,RUN.LOOP);cape=closed.cape;for(const q of closed)world.push({name:q.name,cut:null,span:q.span,vb:buf(q.v,BU.VERTEX),ib:buf(q.I,BU.INDEX),n:q.I.length,fs:q.fs,shadow:true,near:false,far:q.name==='loop_cape'?1300:900,back:70})}
+  // ramps and bumps: others on every ride, so there is room for them here, and it is filled when they are known (built)
+  const RAMPV=6000,ramps={name:'ramps',cut:null,vb:D.createBuffer({size:RAMPV*48,usage:BU.VERTEX|BU.COPY_DST}),ib:D.createBuffer({size:RAMPV*6,usage:BU.INDEX|BU.COPY_DST}),n:0,fs:'fsRamp',shadow:true,near:true,far:430,back:26};world.push(ramps);
+  let stood=null;const built=l=>{if(l===stood)return;stood=l;const q=rampShape(path,l||[]);ramps.n=Math.min(q.I.length,RAMPV*1.5);if(!ramps.n)return;D.queue.writeBuffer(ramps.vb,0,q.v,0,Math.min(q.v.length,RAMPV*12));D.queue.writeBuffer(ramps.ib,0,q.I,0,ramps.n)};
   // small stones and tufts of grass lie over the rim as well: copies of those on the verge, moved in to where the asphalt breaks off. they keep their light, and their place in the list, which runs along the road
   const spill={};for(const[k,keep,lo,hi,z0,z1,dirt]of[['stoneA',.8,3.70,4.20,.30,.80],['stoneB',.8,3.66,4.20,.30,.75],['stoneC',.8,3.68,4.20,.30,.75],['gC',.45,.05,.34,.35,.62,1],['gE',.45,.07,.34,.35,.60,1]]){const q=WJ.inst[k];if(!q)continue;const F=new Float32Array(WB,q.off,q.n*7),I=new Int32Array(WB,q.off,q.n*7),out=[],from=[],h=x=>{const v=Math.sin(x*91.7)*43758.5453;return v-Math.floor(v)};let b=0;
     for(let i=0;i<q.n;i++){while(b<q.bins.length-1&&q.bins[b+1]<=i)b++;out.push(i*7,0);from.push(i);const x=F[i*7],y=F[i*7+1];let s=b*4+2,u=0;for(let j=0;j<2;j++){const p=path.at(s),dx=x-p.x,dy=y-p.y;s=clamp(s+dx*Math.sin(p.h)+dy*Math.cos(p.h),0,path.len-2);u=dx*Math.cos(p.h)-dy*Math.sin(p.h)}
@@ -333,7 +337,7 @@ async function boot(){
     for(const s of shirts)if(s)for(const k of['P','Q','T0','T1','B0','B1','Z'])all(s[k]);for(const Z of seats)if(Z?.hair){const h=Z.hair.h;all(h.P);all(h.old);for(const a of h.A||[])v3(a);for(const q of h.B||[])for(const a of q)v3(a)}
     for(const p of dust.P){p.x-=d[0];p.y-=d[1];p.z-=d[2]}for(let i=0;i<dust.marks.length;i+=4)for(let j=0;j<3;j++)dust.marks[i+j]-=d[j];dust.dirty=true;for(const a of[dust.last,dust.sc])for(const q of a||[])if(q)v3(q.p||q);if(dust.cam)v3(dust.cam);
     for(const m of NS?[wide,fine]:[wide]){m.s-=l;eye(m.M);const n=m.next;if(n){n.s-=l;if(n.M!==m.M)eye(n.M)}}}
-  function frame(cur,dt,clock){const t0=now();if(!!cur.ring!==!!path.ring)path.round(!!cur.ring);meet(0,cur.who||'me');const mates=on('MATE')?cur.mates||[]:[];for(const m of mates)meet(m.at,m.who||'nico');
+  function frame(cur,dt,clock){const t0=now();if(!!cur.ring!==!!path.ring)path.round(!!cur.ring);built(cur.ramps);meet(0,cur.who||'me');const mates=on('MATE')?cur.mates||[]:[];for(const m of mates)meet(m.at,m.who||'nico');
     const p=prev||cur,n=fr,jn=n%(S.up_?32:16)+1,jx=halton(jn,2)-.5,jy=halton(jn,3)-.5,c=cur.c,q=p.c,fx=1/Math.tan(c.fov*Math.PI/360),fy=fx*RW/RH,gx=1/Math.tan(q.fov*Math.PI/360),gy=gx*RW/RH,s=cur.r.s,put=(o,a)=>fA.set(a,o);
     put(0,camMat(c,fx,fy,2*jx/RW,-2*jy/RH));put(16,camMat(c,fx,fy));put(32,camMat(q,gx,gy));
     const half=1.5,hv=.96;put(48,ortho(cur.fall?.P?add(cur.fall.P,[0,0,.25]):add(cur.r.P,mul(cur.r.up,.85)),sun,half,2.5,14,hv));

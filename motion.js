@@ -27,6 +27,8 @@ export class Feel{
   step(dt,g){const k=this.k,m=g.moves,d=g.slideW,q=sst(6,24,g.v),stand=m.up*(1-m.show),fold=(1-m.up)*(1-m.show),still=g.done?.45:1,t=this.t+=dt,S=this;
     // the wheels are about to let go: the board shakes from side to side under him, five to six times a second, and his shoulders work against it
     this.shake=(this.shake||0)+(g.strain-(this.shake||0))*min(1,dt*(g.strain>(this.shake||0)?14:6));
+    // off a ramp his legs push him up, and where he comes down they give way
+    if(!!g.air!==!!S.flew){S.flew=!!g.air;if(g.air?.big)S.z.kick+=.7}if(S.thump){S.z.kick-=.44*S.thump;S.nod.kick-=.30*S.thump;S.up.kick+=.05*S.thump;S.thump=0}
     // which way the bend pushes, a moment before the board and the body have followed
     const push=clamp(atan2(g.acc,G),-.55,.55)*(1-sst(0,.85,d)),load=abs(push)/.55,sg=this.sg=m.state==='tuck'?this.sg:m.clip?-1:1,mt=m.t,into=m.state==='in',out=m.state==='out';
     if(m.state!==this.was){
@@ -74,16 +76,18 @@ export class Feel{
   // the body at this moment, for Figure. metres (right, ahead, up) and radians (nod back, lean to the right, turn to the left)
   life(g){const S=this,k=this.k,m=g.moves,t=this.t,d=g.slideW,q=sst(6,24,g.v),w=1-d,stand=m.up*(1-m.show),fold=(1-m.up)*(1-m.show),sg=S.side.x,n=(f,i)=>drift(t*f,i),L=S.bank.x,lead=(S.hip.x-L)*(1-.8*d),lag=(S.top.x-L)*(1-.6*d),dip=S.dip.x*(1-.85*clamp(sg*L/.45,0,1)),lift=S.lift.x,gaze=g.gaze,l=k.loose,bend=sst(.04,.30,abs(gaze));
     const gust=q*q*(.55+.45*n(.42,20))*stand,air=sin(t*2.7+k.seed+2.4*n(.35,58))*(.55+.45*n(.3,59)),z=clamp(S.z.x-stand*(.060+.030*q)*(g.done?.45:1)-.055*dip-.15*S.stay.x+w*l*mix(1,.45,fold)*(.024*n(.9,21)+q*(.016*n(2.1,22)+.0060*n(3.6,23)))+.003*air*w,-mix(.12,.26,max(m.up,S.stay.x)),.16);
+    // in the air: knees up under him, arms out. small for a flip, and down to the board for a grab
+    const f0=m.air||0,F=f0*f0*(3-2*f0),A=g.air,gw=A?.grab?sst(0,1,A.grab.w):0,ga=A?.grab?.q.arm??1,go=ga?1:-1,fo=A?A.fold:0,near=A?sst(0,.30,A.left??1):1,bw=A?.board?.w||0,dn=(F*.11+.16*bw)*near+.05*gw+.03*fo;   // near: his legs reach for the ground just before it comes
     const buzz=d*k.slide,sk=(this.shake||0)*w,wag=sk*(.8*sin(t*35.2)+.35*n(7.5,61)),hip=[.35*S.nod.x+w*.03*n(.8,24),-mix(.14,.03,stand)*L+.40*lead+(.5*d-.45*w)*S.roll.x+sg*.10*dip-.12*lift+w*.03*n(.6,25),clamp(-mix(.16,.26,m.up)*S.hip.x*k.turn+(.25*d-.15*w)*S.yaw.x+.35*S.board.x,-.35,.35)];
-    const body=[clamp(S.nod.x+w*l*mix(1,.4,fold)*(.055*n(.7,26)+q*.028*n(2.2,27))+mix(.014,.008,fold)*air+.075*gust+fold*.022*S.chin.x,-.36,.30)+.34*lift+.042*S.start.x,clamp(-mix(.25,-.22,stand)*L*k.lean+.45*lag+S.roll.x+sg*(.30*dip+.16*S.high.x)+w*l*.065*n(.6,28)-.055*wag,-.50,.50)+mix(.17,.10,m.show)*S.quick.x*k.lean-lift*(.40-(z-.075)/.50),clamp(S.yaw.x-.07*wag-.18*gaze*w+w*l*.08*n(.5,29),-.45,.45)];
+    const body=[clamp(S.nod.x+w*l*mix(1,.4,fold)*(.055*n(.7,26)+q*.028*n(2.2,27))+mix(.014,.008,fold)*air+.075*gust+fold*.022*S.chin.x,-.36,.30)+.34*lift+.042*S.start.x-.12*F*near-.14*gw-.10*fo,clamp(-mix(.25,-.22,stand)*L*k.lean+.45*lag+S.roll.x+sg*(.30*dip+.16*S.high.x)+w*l*.065*n(.6,28)-.055*wag,-.50,.50)+mix(.17,.10,m.show)*S.quick.x*k.lean-lift*(.40-(z-.075)/.50)+go*.24*gw,-go*.22*gw+clamp(S.yaw.x-.07*wag-.18*gaze*w+w*l*.08*n(.5,29),-.45,.45)];
     // the head stays quieter than what carries it, and looks where the road goes
     const head=[.30*body[0]+k.head+.12*lift+w*(.04*n(.55,30)+q*.016*n(2.4,31)+fold*(.20*S.chin.x+.12*bend))+.07*S.start.x,.30*body[1]-.22*L,clamp(.22*body[2]-1.05*gaze*mix(1,.6,d)+(.14*w+.07*d)*S.eye.x+S.turn.x-.30*S.quick.x,-.75,.75)];
     // the arms balance: the one outside the bend goes up and back, the one inside reaches down and forward. a hand in the slide is on the road, the other one is free
-    const x=S.top.x-.05*S.top.v,a=stand*k.arms,arm=(o,i)=>{const s=o*x,free=clamp(.5+.5*o*sg,0,1);return[a*((s>0?1.15:.62)*s+.13*n(.55,34+i)+.05*q*n(1.9,36+i)+.10*gust)+free*.80*Math.tanh(S.up.x/.80),a*(.42*x+o*(.16*gust+.12*n(.5,38+i)))+free*o*S.back.x,a*(.24*abs(s)+.14*n(.6,40+i)+.07*gust*n(2.7,42+i)-.05)+free*S.bend.x,a*(.10*n(.9,44+i)+.09*gust*n(3.1,46+i)-.05*o*S.top.v)-free*.07*S.up.v]};
+    const x=S.top.x-.05*S.top.v,a=stand*k.arms,arm=(o,i)=>{const s=o*x,free=clamp(.5+.5*o*sg,0,1),fr=F*(1-(o===go?gw:0))*(1-.7*fo);return[fr*(.22+.10*sin(t*3.1+o)+.16*bw+.95*gw)+a*((s>0?1.15:.62)*s+.13*n(.55,34+i)+.05*q*n(1.9,36+i)+.10*gust)+free*.80*Math.tanh(S.up.x/.80),a*(.42*x+o*(.16*gust+.12*n(.5,38+i)))+free*o*S.back.x,a*(.24*abs(s)+.14*n(.6,40+i)+.07*gust*n(2.7,42+i)-.05)+free*S.bend.x,a*(.10*n(.9,44+i)+.09*gust*n(3.1,46+i)-.05*o*S.top.v)-free*.07*S.up.v]};
     // rolling, board, shins and thighs lean as one piece, the knees stay where they are between hips and feet, and the body on top of them does the work
-    return{d:[lead*mix(mix(.20,.45,m.up),mix(.55,.80,m.up),m.show)+L*(.05+.025*stand-.04*fold)*k.lean+S.x.x+mix(.04,.17,m.show)*S.quick.x*k.lean,S.y.x-.02*gust+buzz*.004*n(3.1,51),z+.007*sk*n(6.5,62)+.015*S.start.x+.12*max(0,S.late.x-m.up)*w+buzz*.006*n(3.7,50)],hip,body,head,deck:clamp(S.board.x+.014*n(3.8,52),-.28,.28)*d+.15*wag,one:(1-sst(0,.5,m.show))*(1-sst(0,.5,d)),knee:[[.9,48,1],[.8,49,-1]].map(([f,i,o])=>.03*w*n(f,i)+.30*S.hip.x*m.show+.35*S.board.x+o*d*sg*(.08+1.1*(S.z.x-.05))),low:.104,touch:clamp(S.touch.x,0,1),side:this.sg,hand:[-.08*lift,.08*lift],arm:[arm(1,0),arm(-1,1)],flare:[S.elbow.x+q*.05*n(2.3,53),q*.05*n(2.1,54)-S.elbow.x],
+    return{d:[lead*mix(mix(.20,.45,m.up),mix(.55,.80,m.up),m.show)+L*(.05+.025*stand-.04*fold)*k.lean+S.x.x+mix(.04,.17,m.show)*S.quick.x*k.lean,S.y.x-.02*gust+buzz*.004*n(3.1,51),z-dn+.007*sk*n(6.5,62)+.015*S.start.x+.12*max(0,S.late.x-m.up)*w+buzz*.006*n(3.7,50)],hip,body,head,deck:clamp(S.board.x+.014*n(3.8,52),-.28,.28)*d+.15*wag,one:(1-sst(0,.5,m.show))*(1-sst(0,.5,d)),knee:[[.9,48,1],[.8,49,-1]].map(([f,i,o])=>.03*w*n(f,i)+.30*S.hip.x*m.show+.35*S.board.x+o*d*sg*(.08+1.1*(S.z.x-.05))),low:.104,touch:clamp(S.touch.x,0,1)*(1-F),sky:F,board:A?.board,grab:gw>0?[ga,gw]:null,side:this.sg,hand:[-.08*lift,.08*lift],arm:[arm(1,0),arm(-1,1)],flare:[S.elbow.x+q*.05*n(2.3,53),q*.05*n(2.1,54)-S.elbow.x],
       // how firmly the hands lie on his back. on the way down they get there first, then the hips follow
-      hang:clamp(S.hang.x,0,1),sway:[S.top.x-.12*S.top.v,.16*n(.7,55),.16*n(.8,56),.10*n(1.1,57)],rest:(1-sst(.15,1,m.up))*(1-sst(0,.35,m.show))*(1-clamp(S.hang.x,0,1))}}
+      hang:clamp(S.hang.x,0,1)*(1-F),sway:[S.top.x-.12*S.top.v,.16*n(.7,55),.16*n(.8,56),.10*n(1.1,57)],rest:(1-sst(.15,1,m.up))*(1-sst(0,.35,m.show))*(1-clamp(S.hang.x,0,1))*(1-F)}}
 }
 // ---------- turning bones. a bone is seven numbers: turn (w x y z) and place
 export const rotv=(q,a)=>{const w=q[0],x=q[1],y=q[2],z=q[3],u0=2*(y*a[2]-z*a[1]),u1=2*(z*a[0]-x*a[2]),u2=2*(x*a[1]-y*a[0]);return[a[0]+w*u0+y*u2-z*u1,a[1]+w*u1+z*u0-x*u2,a[2]+w*u2+x*u1-y*u0]};
@@ -100,6 +104,7 @@ const hinged=(a,g,b,h)=>{a=nrm(a);b=nrm(b);const q=arc(a,b),c=part(rotv(q,g),b),
 const aloft=(r,path,p)=>{const m=r.m,P=[0,1,2].map(i=>m[i]*p[0]+m[4+i]*p[1]+m[8+i]*p[2]+m[12+i]);let s=r.s,u=r.u;for(let i=0;i<3;i++){const H=path.at(s).h,q=place(path,s,u,0),x=P[0]-q[0],y=P[1]-q[1];s+=x*sin(H)+y*cos(H);u+=x*cos(H)-y*sin(H)}return P[2]-place(path,s,u,crown(u))[2]};
 const NEAR=.526; // the shoulder is this far above the road at most while the hand is on it, else the hand comes off
 const TURN=[.663,.122,.6]; // the back turns freely this far, then ever less, and never by the second number more. what is left over: this share of it the hips turn along, the rest the shoulder blades
+const DROP=.17,EDGE_=.135;   // how far the board is under his feet while it turns, and how far from its middle a hand takes hold of it
 const PV=.118;   // the lean of a carve turns about the travel axis at this height, that of the deck
 export class Figure{
   // names, joints: from the rider's file. spots: the four wheels and the two pucks, each with its bone and its middle at rest
@@ -108,7 +113,7 @@ export class Figure{
     this.leanOf=names.map(n=>/^wheel/.test(n)?0:n==='deck'?.42:/foot|ball/.test(n)?.46:/calf/.test(n)?.68:/thigh/.test(n)?.9:1);
     this.arms=['l','r'].map((k,i)=>{const a=n=>b(n+'_'+k);return{cl:a('clavicle'),C:this.skel.J[a('clavicle')],up:a('upperarm'),ut:a('upperarm_twist'),lo:a('lowerarm'),lt:[[a('lowerarm_twist1'),.46],[a('lowerarm_twist2'),.94]],hand:a('hand'),fingers:names.map((n,j)=>[n,j]).filter(([n])=>/^(index|middle|pinky|ring|thumb)/.test(n)&&n.endsWith('_'+k)).map(q=>q[1]),S:J['upperarm_'+k],E:J['lowerarm_'+k],W:J['hand_'+k],puck:spots[4+i].c,side:i?-1:1,...((x,p,W)=>({along:nrm(sub(mul(add(x,p),.5),W)),palm:mul(nrm(cross(sub(x,W),sub(p,W))),i?1:-1)}))(this.skel.J[a('index_01')],this.skel.J[a('pinky_01')],J['hand_'+k]),A:len(sub(J['lowerarm_'+k],J['upperarm_'+k])),B:len(sub(J['hand_'+k],J['lowerarm_'+k])),down:0,flat:new Float64Array(7),at:null,wrist:null}});
     this.legs=['l','r'].map(k=>({th:b('thigh_'+k),ca:b('calf_'+k),ft:b('foot_'+k),S:J['thigh_'+k],E:J['calf_'+k],W:J['foot_'+k],A:len(sub(J['calf_'+k],J['thigh_'+k])),B:len(sub(J['foot_'+k],J['calf_'+k]))}));
-    this.back=['pelvis','spine_01','spine_02','spine_03'].map(n=>[b(n),J[n]]);this.upper=names.map((n,i)=>[n,i]).filter(([n])=>/^(clavicle|upperarm|lowerarm|hand|index|middle|ring|pinky|thumb)/.test(n)).map(q=>q[1]);this.board=names.map((n,i)=>[n,i]).filter(([n])=>/^(deck|wheel|foot|ball)/.test(n)).map(q=>q[1]);this.sideOf=names.map(n=>n.endsWith('_r')?1:0);this.neck=b('neck_01');this.head=b('head');this.root=b('Root');this.deck=b('deck')}
+    this.back=['pelvis','spine_01','spine_02','spine_03'].map(n=>[b(n),J[n]]);this.upper=names.map((n,i)=>[n,i]).filter(([n])=>/^(clavicle|upperarm|lowerarm|hand|index|middle|ring|pinky|thumb)/.test(n)).map(q=>q[1]);this.board=names.map((n,i)=>[n,i]).filter(([n])=>/^(deck|wheel|foot|ball)/.test(n)).map(q=>q[1]);this.plank=this.board.filter(i=>/^(deck|wheel)/.test(names[i]));this.sideOf=names.map(n=>n.endsWith('_r')?1:0);this.neck=b('neck_01');this.head=b('head');this.root=b('Root');this.deck=b('deck')}
   mix(list,bq,bt){this.skel.mix(list,bq,bt,this.acc)}
   // one bone of the mixed clips, with the lean of the ride
   leaned(lean,b,r){const A=this.acc,o=b*7;let w=A[o],x=A[o+1],y=A[o+2],z=A[o+3];const l=1/sqrt(w*w+x*x+y*y+z*z);w*=l;x*=l;y*=l;z*=l;let t0=A[o+4],t2=A[o+6];const an=lean*this.leanOf[b];
@@ -116,10 +121,11 @@ export class Figure{
     r[0]=w;r[1]=x;r[2]=y;r[3]=z;r[4]=t0;r[5]=A[o+5];r[6]=t2;return r}
   // all bones of the rider as he is in this view: v.lean, v.life, v.r (where he is on the road) and v.fall. path: the road under his hand
   pose(v,path){const Q=this.Q;for(let b=0;b<this.n;b++)this.leaned(v.lean,b,Q[b]);
-    for(const a of this.arms){const z=v.r&&!v.fall?xf(this.leaned(0,a.hand,a.flat),a.puck)[2]:1;a.near=1-sst(.02,.14,z);a.touch=v.r&&!v.fall&&v.life?.side===-a.side?v.life.touch:0;a.down=max(a.near,a.touch);if(a.down>0){a.at=xf(Q[a.hand],a.puck);a.wrist=xf(Q[a.hand],a.W);if(a.touch>0)for(let i=0;i<2;i++){a.at[i]+=v.life.hand[i];a.wrist[i]+=v.life.hand[i]}const road=a.at[2]-aloft(v.r,path,a.at);a.wrist[2]+=road;a.foot=.05+road}}
+    const sky=v.life?.sky||0;for(const a of this.arms){const z=v.r&&!v.fall?xf(this.leaned(0,a.hand,a.flat),a.puck)[2]:1;a.near=(1-sst(.02,.14,z))*(1-sky);a.touch=v.r&&!v.fall&&v.life?.side===-a.side?v.life.touch:0;a.down=max(a.near,a.touch);if(a.down>0){a.at=xf(Q[a.hand],a.puck);a.wrist=xf(Q[a.hand],a.W);if(a.touch>0)for(let i=0;i<2;i++){a.at[i]+=v.life.hand[i];a.wrist[i]+=v.life.hand[i]}const road=a.at[2]-aloft(v.r,path,a.at);a.wrist[2]+=road;a.foot=.05+road}}
     if(v.life)this.live(Q,v.life);
+    if(v.life?.board)this.under(Q,v.life.board);if(v.life?.grab)this.seize(Q,...v.life.grab);
     // a hand that the lean brings down to the road anyway stops there
-    for(const a of this.arms)if(a.down>0||v.r&&!v.fall&&xf(Q[a.hand],a.puck)[2]<.2)this.plant(a,v,Q,path);return Q}
+    if(sky<.5)for(const a of this.arms)if(a.down>0||v.r&&!v.fall&&xf(Q[a.hand],a.puck)[2]<.2)this.plant(a,v,Q,path);return Q}
   live(Q,{d,hip,body,head,deck,knee,one,low,arm,flare,rest,hang,sway}){
     if(deck){const D=Q[this.deck],c=[D[4],D[5],D[6]],R=spin(UPW,deck);for(const b of this.board)about(Q[b],R,c,c)}
     // hips and chest, and the back bent evenly between them. he can't go down any farther than his heels: the lower he sits already, the less room there is
@@ -146,6 +152,10 @@ export class Figure{
     const lay=rest>.001?this.arms.map(a=>({W:go(1,xf(Q[a.hand],a.W)),q:qm(R[1],Q[a.hand])})):null;
     about(Q[this.root],R[0],at[0],to[0]);this.back.forEach(([b],i)=>about(Q[b],R[i],at[i],to[i]));const cs=this.arms.map(a=>{const C=xf(Q[a.cl],a.C);return[C,go(3,C)]});for(const b of this.upper){const[C,C1]=cs[this.sideOf[b]];about(Q[b],blades,C,C1)}about(Q[this.neck],Rn,N,N1);about(Q[this.head],turnBy(head[0],head[1],head[2]),H,H1);
     this.arms.forEach((a,i)=>{if(rest<1)this.swing(Q,a,arm[i],1-rest);if(lay){const h=Q[a.hand],W=xf(h,a.W),p=lay[i];this.reach(Q,a,[0,1,2].map(j=>mix(W[j],p.W[j],rest)),between(h,p.q,rest),flare[i]*rest)}if(hang>.001)this.hang(Q,a,hang,sway,sway[1+i])})}
+  // the board turns by itself under his feet, a hand's breadth below them
+  under(Q,{yaw,roll,w}){const D=Q[this.deck],c=[D[4],D[5],D[6]],R=qm(spin(UPW,yaw),spin([0,1,0],roll)),to=[c[0],c[1],c[2]-DROP*w];for(const b of this.plank)about(Q[b],R,c,to)}
+  // a hand goes down to the edge of the board, between the feet, the fingers round under it
+  seize(Q,arm,w){const a=this.arms[arm],h=Q[a.hand],o=arm?1:-1,D=Q[this.deck],r=qm(hinged(rotv(h,a.along),rotv(h,a.palm),nrm([-.35*o,.10,-1]),[-o,0,.25]),h),W=xf(h,a.W),T=sub([D[4]+EDGE_*o,D[5]+.02,D[6]+.01],rotv(r,sub(a.puck,a.W)));this.reach(Q,a,[0,1,2].map(i=>mix(W[i],T[i],w)),between(h,r,w),0)}
   // an arm that is free: up, round (to the left, seen from above), bent at the elbow, and the hand after it. the shoulder blade comes along a little
   swing(Q,a,[up,round,bend,hand],w){const C=xf(Q[a.cl],a.C),S=xf(Q[a.up],a.S),E=xf(Q[a.up],a.E),W=xf(Q[a.hand],a.W),u=sub(E,S),f=sub(W,E),x=cross(u,UPW),ax=mul(x,1/max(len(x),.4*a.A)),k=len(ax),R=qm(spin(UPW,round*w),spin(mul(ax,1/(k||1)),up*w*k)),Rc=qm(spin(UPW,round*w*.18),spin(mul(ax,1/(k||1)),up*w*k*(up>0?.32:.08))),S1=add(C,rotv(Rc,sub(S,C))),E1=add(S1,rotv(R,u));
     const h=cross(u,f),l=len(h),now=atan2(l,dot(u,f)),g=clamp(now+bend*w,.16,2.3)-now,hx=rotv(R,mul(h,1/(l||1))),F=qm(spin(hx,g),R),W1=add(E1,rotv(F,f)),P=qm(spin(hx,clamp(hand*w,-.35,.35)),F);

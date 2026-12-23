@@ -38,7 +38,7 @@ export class Rocks{
       if(abs(q.u)>17||q.t>12){q.off=1;gone=true}}
     if(gone)this.list=this.list.filter(q=>!q.off)}
   // the first one the rider's board or body would touch
-  touch(g){for(const q of this.list){if(q.wait>0||q.met||q.ghost)continue;if(abs(q.s-g.s)<.42+q.r*.8&&abs(q.u-g.u)<.17+q.r*.85&&q.x[2]-q.r<this.high(g.s,g.u)+1.1)return q}return null}
+  touch(g){for(const q of this.list){if(q.wait>0||q.met||q.ghost)continue;if(abs(q.s-g.s)<.42+q.r*.8&&abs(q.u-g.u)<.17+q.r*.85&&q.x[2]-q.r<this.high(g.s,g.u)+(g.y||0)+1.1&&q.x[2]+q.r*.8>this.high(g.s,g.u)+(g.y||0))return q}return null}
   // between which places across the road one gets past the fall ahead. null: nothing there
   way(s,v){let b=null;for(const d of[...this.due,...this.done,...this.spots])if(d.at-s<v*4.2&&d.at-s>-9&&d.free&&(!b||d.at<b.at))b=d;return b&&b.free}
   view(g){const e=this.left;return this.list.filter(q=>!(q.wait>0)&&!q.ghost&&(!q.spot||q.s-g.s>-25&&q.s-g.s<230)).map(q=>({P:q.lie?q.x.slice():q.x.map((x,i)=>x+q.v[i]*e),q:q.q,r:q.r,k:q.k,o:q,c:q.e,...(q.rest>.05||q.lie?{lie:this.high(q.s,q.u)}:{})}))}
@@ -51,7 +51,7 @@ export class Cones{
     for(let i=0;i<5;i++)put(at+i*3.4,3.45+(u-3.45)*i/4);for(let s=at+13.6+5.6;s<=at+len;s+=5.6)put(s,u+.06*sin(s*3.1))}
   way(s,v){const d=this.site;return d&&d.at-s<v*3.4&&d.at+d.len-s>-3?[-3.6,d.u-.17]:null}
   step(dt,g){if(!this.site||abs(g.s-this.site.at)>140)return;for(const q of this.list){
-      if(q.up){if(!g.crash&&abs(q.s-g.s)<.48&&abs(q.u-g.u)<.30){q.up=0;const p=this.G.path.at(q.s),h=p.h+(g.slip||0),o=sign(q.u-g.u)||1,v=g.v*.62;q.v=[sin(h)*v+cos(p.h)*o*2.6,cos(h)*v-sin(p.h)*o*2.6,2.3];q.w=[cos(h)*-9+3*o,sin(h)*9,7*o];g.v=max(3,g.v-2.2);g.hit=max(g.hit||0,.55);g.coned=(g.coned||0)+1;g.events.push(['cone'])}continue}
+      if(q.up){if(!g.crash&&!(g.y>.65)&&abs(q.s-g.s)<.48&&abs(q.u-g.u)<.30){q.up=0;const p=this.G.path.at(q.s),h=p.h+(g.slip||0),o=sign(q.u-g.u)||1,v=g.v*.62;q.v=[sin(h)*v+cos(p.h)*o*2.6,cos(h)*v-sin(p.h)*o*2.6,2.3];q.w=[cos(h)*-9+3*o,sin(h)*9,7*o];g.v=max(3,g.v-2.2);g.hit=max(g.hit||0,.55);g.coned=(g.coned||0)+1;g.events.push(['cone'])}continue}
       if(q.lie)continue;q.v[2]-=9.81*dt;for(let j=0;j<3;j++)q.x[j]+=q.v[j]*dt;this.G.find(q);const z=this.G.high(q.s,q.u),r=.13;
       if(q.x[2]-r<z){q.x[2]=z+r;const hard=-q.v[2];if(hard>0)q.v[2]=hard>.8?hard*.38:0;const l=hypot(q.v[0],q.v[1]),k=l>1e-3?max(0,1-(hard>.8?.12:0)-5.2*dt/l):0;q.v[0]*=k;q.v[1]*=k;
         // on the ground it rolls about its length and comes to lie on its side

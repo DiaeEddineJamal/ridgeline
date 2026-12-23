@@ -537,6 +537,26 @@ fn rq(q:vec4f,v:vec3f)->vec3f{let t=2.*cross(q.yzw,v);return v+q.x*t+cross(q.yzw
  if(!foot){c+=alb*alb*E/PI*.16*sat(-nl)*sh;} // thin plastic: the lit side glows through a little
  c+=band*vec3f(.80,.78,.72)*E/PI*pow(sat(dot(V,L)),24.)*sh*.8;
  var fo:FO;fo.v=vel(o,1.,shr(am,c));fo.c=vec4f(fog(c,o.w),1.);return fo;}
+// a wooden ramp and a bump of asphalt (ramps.js). a: across, along, height in metres, and which face it is
+@fragment fn fsRamp(o:VO)->FO{let V=normalize(F.cam.xyz-o.w);let L=F.sun.xyz;let E=F.sunE.rgb;var N=normalize(o.n);near_(F.brd.x,.5);let u=o.a.x;let d=o.a.y;let z=o.a.z;let f=o.a.w;let px=max(length(fwidth(o.a.xy)),1e-4);var alb:vec3f;var rg=.62;var op=1.;
+ if(f>2.5){ // tar and stones, with a row of white teeth painted on the side one comes from
+  let n=vn2(o.a.xy*vec2f(70.,70.));let g=fb2(o.a.xy*vec2f(1.7,1.1)+3.);alb=vec3f(.052,.050,.049)*(.70+.6*g)*mix(1.,.6+.8*n,smoothstep(.03,.004,px));let q=abs(fract(u/.94)-.5)*2.;let t=(1.62-d)/1.35;let e=max(px*1.4,.012);let on=smoothstep(-e,e,(1.-t-q)*.45)*step(.0,t)*smoothstep(0.,e,t*1.35);let worn=smoothstep(.62,.40,fb2(o.a.xy*vec2f(6.,3.))+.25*n*smoothstep(.03,.004,px));
+  alb=mix(alb,vec3f(.60,.58,.53),on*mix(.55,.96,worn));let edge=smoothstep(3.3,3.62,abs(u));alb=mix(alb,vec3f(.13,.115,.09),edge*.5);rg=.78;N=normalize(N+vec3f(n-.5,vn2(o.a.xy*71.+9.)-.5,0.)*.22*smoothstep(.02,.003,px));}
+ else{ // sheets of plywood, screwed down, that wheels have been over for a while
+  let top=f<.5;let p=select(select(vec2f(u,z),vec2f(d,z),f<1.5),vec2f(d,u),top);let sheet=select(vec2f(2.44,1.),vec2f(1.35,1.35),top);let c=p/sheet+vec2f(.5*step(.5,f),0.);let id=floor(c);let w=fract(c);let r=h21(id+vec2f(f*3.1,7.));
+  let g=fb2(vec2f(p.x*1.3+r*17.,p.y*17.+2.2*fb2(p*vec2f(.9,2.6)+r*9.)));let fine=vn2(vec2f(p.x*9.,p.y*190.))*smoothstep(.012,.002,px);
+  alb=mix(vec3f(.33,.205,.105),vec3f(.56,.385,.215),sat(.25+.75*g+.25*(r-.5)))*(1.-.16*fine);
+  if(top){ // two broad arrows up the ramp, and a red band before the lip
+   let a=abs(u);let e=clamp(px*.6,.006,.09);var red=0.;for(var i=0;i<3;i++){let y=d-(1.15+1.12*f32(i))+a*.72;red=max(red,smoothstep(-e,e,.19-abs(y))*smoothstep(e,-e,a-1.02));}
+   let wear=smoothstep(.70,.36,fb2(p*vec2f(2.2,7.)+4.)+.10*fine);alb=mix(alb,vec3f(.62,.060,.030)*(.8+.3*g),red*mix(.72,.97,wear));
+   let m=fb2(vec2f(d*.35,u*7.+1.7));alb*=1.-.42*smoothstep(.55,.85,m)*smoothstep(1.3,.2,a);}   // where most wheels have gone
+  else{let e=max(px,.006);alb*=.92;let post=smoothstep(.045+e,.045-e,abs(w.x-.5)*sheet.x);alb*=1.-.10*post;
+   if(f>1.5){let y=fract((u+z)/.36);let s=smoothstep(.5-e*3.,.5+e*3.,y)*smoothstep(1.,1.-e*3.,y);alb=mix(vec3f(.62,.060,.030),vec3f(.66,.63,.57),s)*(.80+.3*g);}}
+  let seam=min(min(w.x,1.-w.x)*sheet.x,min(w.y,1.-w.y)*sheet.y);if(top){alb*=mix(.35,1.,smoothstep(.002,.006+px,seam));}let sc=abs(fract(p/vec2f(.61,.40))-.5)*vec2f(.61,.40);alb=mix(alb,vec3f(.12,.115,.11),smoothstep(.0085+px,.0055,length(sc))*.8);
+  alb=mix(alb,vec3f(.25,.20,.145),.45*smoothstep(.22,.0,z)*(.4+.8*fb2(p*vec2f(4.,9.))));rg=.55;op=mix(select(.45,.8,top),1.,smoothstep(0.,.35,z));}
+ let nl=dot(N,L);let sh=shadowW(o.w,N,noiseT(o.p.xy),6,1.)*shadowR(o.w,N,o.p.xy).x*carS(o.w);let nv=max(dot(N,V),.03);let f0=vec3f(.04);
+ let bounce=select(vec3f(0.),E*.012*vec3f(1.,.86,.66),f>.5&&f<2.5);let am=alb*(env(N,0)*op+bounce);let c=(alb/PI*sat(nl)+sunSpec(N,V,L,rg,f0))*E*sh+am+envR(reflect(-V,N),rg)*envB(f0,rg,nv)*op;
+ var fo:FO;fo.v=vel(o,1.,shr(am,c));fo.c=vec4f(fog(c,o.w),1.);return fo;}
 // leaves let light through their gaps: the shadow maps draw them with the holes
 struct LS{@builtin(position) p:vec4f,@location(0) uv:vec3f};
 @vertex fn vsLS(v:VI,i:IN)->LS{var o:LS;o.p=wideP(inst(v,i));o.uv=v.a.xyz;return o;}
