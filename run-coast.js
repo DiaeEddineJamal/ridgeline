@@ -27,7 +27,8 @@
 //   LOOP                           how the road closes to a ring for an endless ride: through which tunnel, see close() in world.js. cape: a headland is raised over its first mouth. far: from here on the ground beside the road is left out then
 //   shaders(name, source)          may change parts of a shader and gives it back. a mark that is no longer there has to stop with an error
 import {LINING} from './lining.js';
-import {horizon} from './air.js';
+import {air} from './air.js';
+import {weather} from './weather.js';
 import {lay} from './course.js';
 import {PACE} from './pace-coast.js';
 // ---------- the upper road, added before the first metre of the road the game began with. told in pieces (course.js). from metre N on everything is as it was, only counted from the new start: old(s) turns a metre of that road into one of the whole
@@ -42,7 +43,7 @@ export const N=2880,ROAD=[
 if(Math.abs(UP.end-N)>.5)throw new Error('the upper road is '+UP.end+' m long');
 const RIGHT=[1.95,1.08,2.6],LOW=[1.75,.66,2.45],BEHIND=[-.70,1.08,2.95],SEA=[1.95,1.34,2.5],COAST=[1.95,1.14,2.5];
 const shore=(x,y,fbm)=>y<-150?-430+(130+(-150-y)*.05)*fbm(y*.0021+5,2.3,4)+(y+150)*.38:y<430?-440+(y+150)*.80:24+(y-430)*.95;
-export default{name:'coast',title:'Ridgeline',dir:'assets/',own:null,BENDS:[{at:384,end:590,v:19},{at:722,end:820,v:15},{at:870,end:972,v:15},{at:1624,end:1696,v:18},{at:1806,end:1896,v:15},{at:1950,end:2058,v:17},...olds([{at:322,end:470,v:20},{at:480,end:625,v:18.5}])],TIPS:[88,372],MILD:[380,470],CROWNS:[[0,old(405)],[595,690].map(old)],
+export default{...weather,WEATHER:{from:300,odds:{clear:4,wind:3,rain:2,storm:1},first:'clear',gale:.9},name:'coast',title:'Ridgeline',dir:'assets/',own:null,BENDS:[{at:384,end:590,v:19},{at:722,end:820,v:15},{at:870,end:972,v:15},{at:1624,end:1696,v:18},{at:1806,end:1896,v:15},{at:1950,end:2058,v:17},...olds([{at:322,end:470,v:20},{at:480,end:625,v:18.5}])],TIPS:[88,372],MILD:[380,470],CROWNS:[[0,old(405)],[595,690].map(old)],
 // a ride begins folded up on the straight at the top, with the sea far below
 START:[40,20,-.3],ENTRY:'tuck',OPENING:{up:1.04,back:3.0,level:.6,room:.45},
 CARS:[
@@ -75,7 +76,7 @@ MIDDLE:[190,-580],HIDDEN:'lee.js',PLACES:[60,150,230,300,370,430],TWICE:[300],SU
 PAR:205,PACE,NICO:{FIRST:184,FASTEST:157,SLOWEST:204,NEAR:[158,173],TIGHT:[157,169],DEMO:180,OWN:[1650,2475],RISE:[60,420],TIRE:[2160,3620],MOST:260},
 // where the road goes on an endless ride (see close() in world.js): under the headland at its end, round a long bend to the left and out again above
 LOOP:{in:old(1196),from:old(1209),tail:[[13,0,.22],[24,-1/220,.12]],lead:[[132,-1/220,.10],[24,.005,.09],[14,.005,.09],[20,0,.10],[12,0,.12]],x:[1,2],cape:true},
-shaders:(name,s0,s=horizon(name,s0,{low:20,ridges:[4,6.5,9],land:[25,190]}))=>name==='world'?s+LINING:s,
+shaders:(name,s0,s=air(name,s0,{old:true,low:20,ridges:[4,6.5,9],land:[25,190]}))=>name==='world'?s+LINING:s,
 make({RHW,clamp,mix,sst,noise,fbm}){
 // ---------- the course: [length, curvature at the end (1/m, + = right), grade at the end]
 const COURSE=[...UP.course,[34,0,.12],[28,0,.17],[16,1/44,.17],[50,1/44,.145],[22,0,.16],[46,0,.215],[24,-1/72,.20],[40,-1/72,.16],[22,0,.145],[34,0,.15],[78,0,.225],[18,-1/36,.18],[38,-1/36,.13],[20,0,.15],[34,0,.21],[20,1/38,.17],[80,1/38,.125],[24,0,.15],[40,0,.22],[20,-1/58,.19],[44,-1/58,.155],[22,0,.17],[30,0,.18],[18,-1/64,.165],[14,-1/64,.165],[20,0,.18],[30,0,.165],[62,0,.215],[22,1/70,.19],[4,1/70,.185],[24,0,.18],[60,0,.205],[72,0,.155],[30,0,.23],[70,0,.25]];

@@ -2,7 +2,8 @@
 // What a run may hold is told in run-coast.js. Everything here follows from ROAD: change a radius there and cars, events, camera and walls move along. Only Nico's times have to be found again (test/nico.mjs)
 import ROCKS from './run-canyon-rocks.js';
 import {LINING} from './lining.js';
-import {horizon} from './air.js';
+import {air} from './air.js';
+import {weather} from './weather.js';
 import {lay} from './course.js';
 import {PACE} from './pace-canyon.js';
 const D=Math.PI/180;
@@ -35,7 +36,7 @@ COURSE.push([20,0,.12],[40,0,.12],[34,0,.12],[28,0,.17],[16,1/44,.17],[12,1/44,.
 const on=(i,t=.5)=>Math.round(AT[i].from+AT[i].len*t),part=x=>Math.round(START+x*(FINISH-START)),START=40,up=(i,t=.5)=>Math.round(UP.at[i].from+UP.at[i].len*t);   // a place on piece i of the road below, on piece i of the upper one (up), 0 at its beginning, 1 at its end. a place at this share of the whole ride
 const tight=AT.filter(p=>p.bend&&p.R<50);
 const RIGHT=[1.95,1.08,2.6],LEFT=[-1.95,1.08,2.6],BEHIND=[-.70,1.08,2.95],HIGH=[1.2,1.45,2.9];
-export default{name:'canyon',N,WINDS:true,title:'Ridgeline',dir:'assets-canyon/',own:/^(world|probes|p\d\d[._])/,ROAD:AT,
+export default{...weather,WEATHER:{from:255,odds:{clear:4,wind:4,rain:1.5,storm:1},first:'clear',gale:1.05,sand:true},name:'canyon',N,WINDS:true,title:'Ridgeline',dir:'assets-canyon/',own:/^(world|probes|p\d\d[._])/,ROAD:AT,
 START:[START,20,-.3],ENTRY:'tuck',GUIDED:up(1,.5),OPENING:{up:1.04,back:3.0,level:.6,room:.45},
 // only the first sharp bend is announced in words. after that the signs and the shake are enough
 BENDS:[UP.at[6]].map(p=>({at:Math.round(p.from-20),end:Math.round(p.to-10),v:.92*Math.sqrt(15*p.R)})),TIPS:[START+20,up(2,.45)],
@@ -65,7 +66,7 @@ RANGE(x,y,T,h,fbm,d,turn){const S=(a,b,t)=>{t=Math.min(1,Math.max(0,(t-a)/(b-a))
 LOOP:{in:FINISH+70,from:FINISH+93,tail:[[8,0,.12],[24,-1/130,.10]],lead:[[248,-1/130,.10],[26,0,.10],[14,0,.14]],x:[0],far:FINISH+123},
 // the shaders of the coast, with what is different up here, and the lining of the tunnel (fsTun).
 // steep ground is papered along the road, which draws the picture out where a face runs across it, as inside these bends: there it goes by the distance from the road
-shaders(name,s){s=horizon(name,s,{low:120,ridges:[4.5,7,10],land:[15,255]});if(name!=='world')return s;const swap=(a,b)=>{if(!s.includes(a))throw new Error('canyon: not in the shaders: '+a);s=s.replace(a,()=>b)};
+shaders(name,s){s=air(name,s,{old:true,low:120,ridges:[4.5,7,10],land:[15,255]});if(name!=='world')return s;const swap=(a,b)=>{if(!s.includes(a))throw new Error('canyon: not in the shaders: '+a);s=s.replace(a,()=>b)};
   // slopes across a bend are seen from close by: the ground scan laid on them is bent out of line, or its tiles show. only gently, over tens of metres: a bend steeper than the scan's own scale (1/14 a metre) draws it out into rings
   swap('let q=P/9.;let ga=dpdx(q)*F.cF.w;','let q=P/14.+vec3f(.7*(n1-.5)+.15*(n2-.5),1.6*(big-.5)-.15*(n2-.5),.7*(.5-n1))+.5*P.yzx/14.;let ga=dpdx(q)*F.cF.w;');
   // up here the land is dry earth. the coast's yellow grass begins farther off

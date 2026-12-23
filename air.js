@@ -43,7 +43,8 @@ export function horizon(name,s,{low=0,ridges=null,land=null}={}){
     if(ridges)swap('let a=acos(clamp(cs,-1.,1.));',`{let e_=el*57.2958;if(e_<${(ridges[2]*1.9+1).toFixed(2)}){let z_=atan2(d.x,d.y);let hz=c;let land_=${land?`smoothstep(${((land[1]-land[0])/2/57.2958).toFixed(4)},${((land[1]-land[0])/2/57.2958*.72).toFixed(4)},abs(fract((z_-(${((land[0]+land[1])/2/57.2958).toFixed(4)}))/6.2831853+.5)-.5)*6.2831853)`:'1.'};for(var i=0;i<3;i++){let h0=vec3f(${ridges.map(v=>v.toFixed(2)).join()})[2-i];let f=f32(i);let x=z_*(2.6+2.1*f)+f*7.3;let r1=1.-abs(2.*vn2(vec2f(x,f+.5))-1.);let r2=1.-abs(2.*vn2(vec2f(x*2.7+3.,f+4.5))-1.);let r3=vn2(vec2f(x*9.,f+8.5));let r4=vn2(vec2f(x*31.,f+2.5));let top=h0*land_*(.42+.80*r1*r1+.30*r2+.10*r3+.035*r4);let w_=max(length(F.cU.xyz)*F.res.w*80.,.004);let in_=step(.001,land_)*(1.-smoothstep(top-w_,top+w_,e_));let sd=.90+.20*vn2(vec2f(x*22.+e_*3.,e_*2.2+f*3.));let l_=lum3(hz);let k_=.44+.17*f;c=mix(c,mix(hz*vec3f(.93,.96,1.),l_*vec3f(.50,.575,.72)*sd,k_*(.55+.45*smoothstep(0.,top,e_))),in_);}}}let a=acos(clamp(cs,-1.,1.));`);
     s=out()}
   return s}
-export function air(name,s,{mist='',...far}={}){
+// old: the coast and the canyon, whose things say in their last byte how far they lean
+export function air(name,s,{mist='',old=false,...far}={}){
   if(s.includes('fn sky(d:vec3f)')){const[swap,out]=swapper('common',s);swap('fn sky(d:vec3f)','fn sky0(d:vec3f)');swap('fn env(d:vec3f,l:i32)','fn env0(d:vec3f,l:i32)');
     // rain and low cloud stand between things: a hundred metres off colours go, at five hundred only shapes are left
     swap('let k=1.-exp(-e);','let k=1.-exp(-e*(1.+1.5*F.wx[1].x)-d*F.wx[1].z*(.55+.45*smoothstep(0.,60.,d))'+(mist?`-(${mist})`:'')+');');
@@ -52,11 +53,11 @@ export function air(name,s,{mist='',...far}={}){
     // the light stored in every point has the sun's share of the slopes round about in it: under clouds it is evened out
     swap('var o:VO;o.l=l;','var o:VO;let kc=F.wx[1].x;let lc=dot(l.rgb,vec3f(.2126,.7152,.0722));o.l=vec4f(mix(l.rgb,mix(vec3f(lc),l.rgb,.55)*.40/(lc+.24)*(1.+2.6*F.wx[2].w),kc*.94),l.w);');
     // ---------- wind
-    swap('+vec3f((i.i1.w-.50196)*.75*k*(.6+.05*k),(fract(i.i1.y*9.7)-.5)*abs(i.i1.w-.50196)*.5*k,0.)','+vec3f(0.,0.,0.)*k');
+    if(!old)swap('+vec3f((i.i1.w-.50196)*.75*k*(.6+.05*k),(fract(i.i1.y*9.7)-.5)*abs(i.i1.w-.50196)*.5*k,0.)','+vec3f(0.,0.,0.)*k');
     swap('fn gust(P:vec2f)->f32{return smoothstep(.46,.80,vn2((P-vec2f(.80,.60)*F.t.x*7.5)*vec2f(.085,.13))*.72+vn2((P-vec2f(.80,.60)*F.t.x*9.)*.31+5.)*.28);}','fn gust(P:vec2f)->f32{let w=wdir();return smoothstep(.46-.16*length(F.wx[0].xy),.80,vn2((P-w*F.t.x*7.5)*vec2f(.085,.13))*.72+vn2((P-w*F.t.x*9.)*.31+5.)*.28);}');
     swap('var o=vec2f(.80,.60)*g*(.30+.07*sin(F.t.x*9.+P.x*1.3+P.y*.9));','let st_=length(F.wx[0].xy);var o=wdir()*(g*(.30+.07*sin(F.t.x*9.+P.x*1.3+P.y*.9))*(.6+1.5*st_)+.20*st_);');
     swap(' if(v.a.z>9.9&&v.a.z<20.){let k=max(P.z-i.i0.z,0.);P+=vec3f(sin(F.t.x*1.3+i.i0.x*.7)+.4*sin(F.t.x*4.1+P.x*1.7+P.z*2.1),cos(F.t.x*1.1+i.i0.y*.6)+.4*cos(F.t.x*3.7+P.y*1.9),0.)*.0035*k;}',
-      ' var was=vec3f(0.);let palm_=abs(v.a.z-8.8)<.05;if((v.a.z>9.9&&v.a.z<39.)||palm_){let k=select(1.,smoothstep(2.6,5.,P.z-i.i0.z),palm_);if(k>0.){let t=F.t.x;let a1=blow(i.i0.xyz,P,t,select(v.a.z,30.,palm_))*k;let b1=blow(i.i0.xyz,P,t-max(F.cU.w,0.),select(v.a.z,30.,palm_))*k;P+=a1;was=b1-a1;}}\n var code=i.i1.w;');
+      ' var was=vec3f(0.);let palm_=abs(v.a.z-8.8)<.05;if((v.a.z>9.9&&v.a.z<39.)||palm_){let k=select(1.,smoothstep(2.6,5.,P.z-i.i0.z),palm_);if(k>0.){let t=F.t.x;let a1=blow(i.i0.xyz,P,t,select(v.a.z,30.,palm_))*k;let b1=blow(i.i0.xyz,P,t-max(F.cU.w,0.),select(v.a.z,30.,palm_))*k;P+=a1;was=b1-a1;}}\n var code='+(old?'.50196':'i.i1.w')+';');
     swap('N=normalize(R*v.n.x*.95+vec3f(0.,0.,v.n.y*1.25-.25)+e*.55);}','N=normalize(R*v.n.x*.95+vec3f(0.,0.,v.n.y*1.25-.25)+e*.55);let t=F.t.x;let a1=blow(i.i0.xyz,P,t,30.);was=blow(i.i0.xyz,P,t-max(F.cU.w,0.),30.)-a1;P+=a1;\n  // near by the real tree stands in its place\n  let wd=F.wx[2].z;if(wd>1.){let d=distance(F.cam.xyz,i.i0.xyz);if(d<wd*.84){P=i.i0.xyz;code=.5;}else if(d<wd){code=(1.+floor(119.*(d-wd*.84)/(wd*.16)))/255.;}}}');
     swap(' return fin(P,N,a,vec3f(i.i1.y,i.i1.z,z),i.l);}',' var o_=fin(P,N,a,vec3f(i.i1.y,i.i1.z,z),vec4f(i.l.xyz,code));o_.q=F.vpP*vec4f(P+was,1.);return o_;}');
     // ---------- nothing pops

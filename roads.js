@@ -14,4 +14,4 @@ export const opened=()=>ROADS.filter((_,i)=>i===0||ROADS[i].free||saved(ROADS[i-
 // the road to load when the address names none: the one picked last, if it is open
 export const chosen=()=>{const n=read(PICK);return opened().some(r=>r.name===n)?n:ROADS[0].name};
 // to another road: it is kept, written into the address (that lasts where the browser keeps nothing) and loaded
-export const go=n=>{try{localStorage.setItem(PICK,JSON.stringify(n))}catch(e){}const h=new URLSearchParams(location.hash.slice(1));h.set('run',n);location.hash=h.toString();location.reload()};
+export const go=n=>{try{localStorage.setItem(PICK,JSON.stringify(n))}catch(e){}const h=new URLSearchParams(location.hash.slice(1));h.set('run',n);h.delete('time');location.hash=h.toString();location.reload()};
