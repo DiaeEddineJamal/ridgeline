@@ -41,6 +41,7 @@ Ride as Nico, as Aicha or as your own rider, and choose the colours of the shirt
 | Steer | ← → | Left stick |
 | Tuck, to go faster | ↑ | Left trigger |
 | Slide | Space | A |
+| Spend Flow | Shift | Shoulder button |
 | Start over | R | |
 | Pause | Esc | Start |
 | Film a clip | C | |

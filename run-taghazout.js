@@ -6,7 +6,7 @@ import {PACE} from './pace-taghazout.js';
 import {real,pictures,rival,par} from './real.js';
 const F=LINE.finish;
 import {weather} from './weather.js';
-export default{...weather,PLAN:true,LAMPS:true,WOODS:true,WEATHER:{from:305,odds:{clear:3,wind:5,rain:1},first:'wind',gale:1,sand:true},LUSH:[[['gA','gB','gD'],9,4.5,14,.55,1.15,55],[['gE'],1.2,5,16,.5,.95,65],[['dome'],.20,6,40,.45,1.2,120],[['shrub4','shrub5','shrub6'],.22,6,40,.5,1.1,110]],REAL:{tree1:'tree7',tree2:'tree6'},
+export default{...weather,PLAN:true,LAMPS:true,WOODS:true,WEATHER:{from:305,odds:{clear:3,wind:5,rain:1},first:'wind',gale:1,sand:true},LUSH:[[['gA','gB','gD'],13,4.5,16,.55,1.2,58],[['gE'],1.8,5,16,.5,.95,65],[['dome'],.30,6,42,.45,1.2,120],[['shrub4','shrub5','shrub6'],.42,6,42,.5,1.2,120]],REAL:{tree1:'tree7',tree2:'tree6'},
 name:'taghazout',title:'Ridgeline',dir:'assets-taghazout/',own:/^(world|probes|p\d\d[._]|sky\.jpg|shore\.png|lamps\.json|plan\.png)/,LINE,
 START:[40,18,-.3],ENTRY:'tuck',OPENING:{up:1.04,back:3.0,level:.6,room:.45},PULL:1.6,
 ...STAGE,PACE,

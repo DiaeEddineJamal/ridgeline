@@ -6,7 +6,7 @@ import {PACE} from './pace-khenifra.js';
 import {real,pictures,rival,par} from './real.js';
 const F=LINE.finish;
 import {weather} from './weather.js';
-export default{...weather,PLAN:true,WOODS:true,WEATHER:{from:285,odds:{clear:2,rain:4,wind:2,storm:1},first:'rain',gale:.85},LUSH:[[['gA','gB','gD'],26,4.45,15,.7,1.5,58],[['gE'],2.2,5,17,.6,1.15,70],[['shrub4','shrub5','shrub6'],.55,6,34,.6,1.35,110],[['shrub1','shrub2','shrub3'],.22,8,44,.6,1.5,150]],
+export default{...weather,PLAN:true,WOODS:true,WEATHER:{from:285,odds:{clear:2,rain:4,wind:2,storm:1},first:'rain',gale:.85},LUSH:[[['gA','gB','gD'],32,4.45,17,.7,1.5,58],[['gE'],2.2,5,17,.6,1.15,70],[['shrub4','shrub5','shrub6'],.75,6,38,.6,1.35,110],[['shrub1','shrub2','shrub3'],.22,8,44,.6,1.5,150]],
 name:'khenifra',title:'Ridgeline',dir:'assets-khenifra/',own:/^(world|probes|p\d\d[._]|sky\.jpg|shore\.png|plan\.png|t[an]_6\.)/,sheets:7,LINE,
 START:[40,18,-.3],ENTRY:'tuck',OPENING:{up:1.04,back:3.0,level:.6,room:.45},PULL:1.9,
 ...STAGE,PACE,

@@ -6,7 +6,7 @@ import {PACE} from './pace-agadir.js';
 import {real,pictures,rival,par} from './real.js';
 const F=LINE.finish;
 import {weather} from './weather.js';
-export default{...weather,PLAN:true,LAMPS:true,WOODS:true,WEATHER:{from:315,odds:{clear:3,wind:4,rain:2},first:'wind',gale:1.1,sand:true},LUSH:[[['gA','gB','gD'],10,4.5,14,.55,1.15,55],[['gE'],1.2,5,16,.5,.95,65],[['dome'],.55,6,44,.5,1.35,130],[['shrub4','shrub5','shrub6'],.45,6,44,.6,1.3,120],[['shrub1','shrub2','shrub3'],.16,7,44,.6,1.3,140]],REAL:{tree1:'tree7',tree2:'tree6'},
+export default{...weather,PLAN:true,LAMPS:true,WOODS:true,WEATHER:{from:315,odds:{clear:3,wind:4,rain:2},first:'wind',gale:1.1,sand:true},LUSH:[[['gA','gB','gD'],14,4.5,16,.55,1.2,58],[['gE'],1.8,5,16,.5,.95,65],[['dome'],.55,6,44,.5,1.35,130],[['shrub4','shrub5','shrub6'],.62,6,44,.6,1.3,120],[['shrub1','shrub2','shrub3'],.16,7,44,.6,1.3,140]],REAL:{tree1:'tree7',tree2:'tree6'},
 name:'agadir',title:'Ridgeline',dir:'assets-agadir/',own:/^(world|probes|p\d\d[._]|sky\.jpg|shore\.png|lamps\.json|plan\.png)/,LINE,
 START:[40,18,-.3],ENTRY:'tuck',OPENING:{up:1.04,back:3.0,level:.6,room:.45},PULL:1.75,
 ...STAGE,PACE,
