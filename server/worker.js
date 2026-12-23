@@ -7,6 +7,9 @@ const OURS = /^(https:\/\/ridgeline\.ridgeline-game\.workers\.dev|https?:\/\/tau
 const say = (o, status = 200, origin = '*') => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json', 'access-control-allow-origin': origin, vary: 'origin' } });
 const dice = n => crypto.getRandomValues(new Uint32Array(1))[0] % n;
 
+// which roads a version of the game has (MAP in net.js). versions from before there were longer roads don't say, and count as 1. two that have different roads can't race each other: the newer one is told why, the older one, which only knows 'none', that there is no such race
+const mapOf = url => { const m = +url.searchParams.get('m'); return Number.isInteger(m) && m > 1 && m < 1000 ? m : 1; }, other = m => m > 1 ? 'old' : 'none';
+
 export default {
   async fetch(req, env) {
     // an invitation: /ABCDE opens the game in the browser and goes into that room
@@ -15,16 +18,16 @@ export default {
     if (!OURS.test(origin)) return new Response('Ridgeline', { status: 403 });
     const [, what, code] = new URL(req.url).pathname.split('/'), room = c => env.ROOMS.get(env.ROOMS.idFromName(c));
     if (what === 'new' && req.method === 'POST') {
-      const road = new URL(req.url).searchParams.get('road');
+      const road = url.searchParams.get('road');
       if (!ROADS.includes(road)) return say({ error: 'road' }, 400, origin);
       for (let i = 0; i < 5; i++) {
         const c = Array.from({ length: 5 }, () => LETTERS[dice(LETTERS.length)]).join('');
-        if (await room(c).open(road)) return say({ code: c, road }, 200, origin);
+        if (await room(c).open(road, mapOf(url))) return say({ code: c, road }, 200, origin);
       }
       return say({ error: 'busy' }, 503, origin);
     }
     if (!/^[A-Z]{5}$/.test(code || '')) return say({ error: 'none' }, 404, origin);
-    if (what === 'room') { const r = await room(code).about(); return say(r || { error: 'none' }, r ? 200 : 404, origin); }
+    if (what === 'room') { const r = await room(code).about(), m = mapOf(url); if (r && r.m !== m) return say({ error: other(m) }, 404, origin); return say(r || { error: 'none' }, r ? 200 : 404, origin); }
     if (what === 'join' && req.headers.get('upgrade') === 'websocket') return room(code).fetch(req);
     return say({ error: 'none' }, 404, origin);
   }
@@ -33,23 +36,24 @@ export default {
 export class Room extends DurableObject {
   // sockets sleep together with the room. what must outlast that is kept with each of them (serializeAttachment) or in the storage
   get all() { return this.ctx.getWebSockets().filter(w => w.readyState === 1).map(w => [w, w.deserializeAttachment()]).filter(([, a]) => a).sort((a, b) => a[1].since - b[1].since); }
-  async open(road) {
+  async open(road, m = 1) {
     if (await this.ctx.storage.get('room')) return false;
-    await this.ctx.storage.put('room', { road, race: null, round: 0 });
+    await this.ctx.storage.put('room', { road, m, race: null, round: 0 });
     await this.ctx.storage.setAlarm(Date.now() + 10 * 60e3);
     return true;
   }
-  async about() { const r = await this.ctx.storage.get('room'); return r && { road: r.road, riders: this.all.length, most: MOST, racing: this.racing(r) }; }
+  async about() { const r = await this.ctx.storage.get('room'); return r && { road: r.road, m: r.m || 1, riders: this.all.length, most: MOST, racing: this.racing(r) }; }
   // how many times round the next race goes. the first in the room chooses it. versions of the game from before there were rounds can't do more than one, so with one of those in the room it stays at that
   rounds(r, l) { return l.every(([, a]) => a.v >= 2) ? r?.rounds || 1 : 1; }
-  // nobody waits for the last one longer than this: the more rounds, the farther apart they are
-  late(r) { return LATE + LATER * ((r.race.rounds || 1) - 1); }
+  // nobody waits for the last one longer than this: the longer the road (since map 2 three times as long) and the more rounds, the farther apart they are
+  late(r) { return (r.m > 1 ? 3 : 1) * (LATE + LATER * ((r.race.rounds || 1) - 1)); }
   // a race is on until everybody who started has come down or left, or it got too late
   racing(r) { const l = this.all.filter(([, a]) => a.in); return !!r?.race && l.some(([, a]) => !a.time) && !(r.race.first && Date.now() > r.race.first + this.late(r)); }
-  async fetch() {
+  async fetch(req) {
     const r = await this.ctx.storage.get('room'), [mine, theirs] = Object.values(new WebSocketPair());
     const no = why => { theirs.accept(); theirs.send(JSON.stringify({ k: 'no', why })); theirs.close(4000, why); return new Response(null, { status: 101, webSocket: mine }); };
     if (!r) return no('none');
+    const m = mapOf(new URL(req.url)); if ((r.m || 1) !== m) return no(other(m));
     const used = this.all.map(([, a]) => a.id), id = [1, 2, 3, 4].find(i => !used.includes(i));
     if (used.length >= MOST || !id) return no('full');
     this.ctx.acceptWebSocket(theirs);

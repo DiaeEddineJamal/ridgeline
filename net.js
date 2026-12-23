@@ -4,15 +4,17 @@ const HOST='ridgeline.ridgeline-game.workers.dev',LOCAL=new URLSearchParams(loca
 export const BASE=LOCAL?'http://127.0.0.1:8787':HOST&&`https://${HOST}`,online=!!BASE,MOST=4,CODE=5,ROUNDS=10;
 // what a friend is sent: it opens the game in the browser, on a phone or a computer, and goes straight into the room
 export const invite=code=>(LOCAL?BASE:`https://${HOST}`)+'/'+code;
-const WHY={none:'There is no race with this code.',full:'This race is full. Four can ride together.',lost:'The connection was lost.',off:'The race server can\'t be reached. Check your connection and try again.'};
+const WHY={none:'There is no race with this code.',old:'This race was made with another version of the game. Restart the game on both sides to update it, then make a new race.',full:'This race is full. Four can ride together.',lost:'The connection was lost.',off:'The race server can\'t be reached. Check your connection and try again.'};
+// MAP: the number of the roads as this version has them. it goes up when a road changes its shape, so that nobody races on another road than the rest. versions from before there was one count as 1
+const MAP=2;
 export const why=k=>WHY[k]||WHY.off,tidy=s=>String(s||'').toUpperCase().replace(/[^A-Z]/g,'').slice(0,CODE);
-const ask=async(path,o)=>{const stop=new AbortController(),t=setTimeout(()=>stop.abort(),9000);try{const r=await fetch(BASE+path,{...o,signal:stop.signal}),d=await r.json();if(!r.ok)throw new Error(d.error==='none'?'none':'off');return d}catch(e){throw new Error(e.message==='none'?'none':'off')}finally{clearTimeout(t)}};
-export const open=async road=>(await ask('/new?road='+road,{method:'POST'})).code,about=code=>ask('/room/'+code);
+const ask=async(path,o)=>{const stop=new AbortController(),t=setTimeout(()=>stop.abort(),9000);try{const r=await fetch(BASE+path,{...o,signal:stop.signal}),d=await r.json();if(!r.ok)throw new Error(d.error);return d}catch(e){throw new Error(WHY[e.message]?e.message:'off')}finally{clearTimeout(t)}};
+export const open=async road=>(await ask(`/new?road=${road}&m=${MAP}`,{method:'POST'})).code,about=code=>ask(`/room/${code}?m=${MAP}`);
 const QUIET=13e3;   // ms without an answer from the server after which the line counts as down
 export class Net{
   // on: what to do with news. room(state), go(start), place(id, where), end(why)
   constructor(code,on){this.code=code;this.on=on;this.state=null;this.pings=[];this.shift=0;this.ended=false}
-  join(me){return new Promise((yes,no)=>{let in_=false;const w=this.w=new WebSocket(BASE.replace('http','ws')+'/join/'+this.code),fail=k=>{if(this.ended)return;this.close();if(in_)this.on.end(k);else no(new Error(k))},late=setTimeout(()=>fail('off'),9000);w.binaryType='arraybuffer';
+  join(me){return new Promise((yes,no)=>{let in_=false;const w=this.w=new WebSocket(BASE.replace('http','ws')+`/join/${this.code}?m=${MAP}`),fail=k=>{if(this.ended)return;this.close();if(in_)this.on.end(k);else no(new Error(k))},late=setTimeout(()=>fail('off'),9000);w.binaryType='arraybuffer';
     w.onopen=()=>{this.heard=performance.now();this.tell(me);this.ping();this.beat=setInterval(()=>this.ping(),400);setTimeout(()=>{if(!this.ended){clearInterval(this.beat);this.beat=setInterval(()=>this.ping(),4000)}},4000)};
     w.onmessage=e=>{if(typeof e.data!=='string'){const q=read(e.data);if(q)this.on.place(q.id,q);return}const d=JSON.parse(e.data);if(d.k==='pong')this.pong(d);else if(d.k==='no')fail(d.why);else if(d.k==='go')this.on.go(d);else if(d.k==='room'){this.state=d;if(!in_){in_=true;clearTimeout(late);yes(this)}this.on.room(d)}};
     w.onclose=()=>fail(in_?'lost':'off')})}
