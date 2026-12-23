@@ -2,6 +2,7 @@
 // What a run may hold is told in run-coast.js. Everything here follows from ROAD: change a radius there and cars, events, camera and walls move along. Only Nico's times have to be found again (test/nico.mjs)
 import ROCKS from './run-canyon-rocks.js';
 import {LINING} from './lining.js';
+import {horizon} from './air.js';
 import {lay} from './course.js';
 import {PACE} from './pace-canyon.js';
 const D=Math.PI/180;
@@ -64,7 +65,7 @@ RANGE(x,y,T,h,fbm,d,turn){const S=(a,b,t)=>{t=Math.min(1,Math.max(0,(t-a)/(b-a))
 LOOP:{in:FINISH+70,from:FINISH+93,tail:[[8,0,.12],[24,-1/130,.10]],lead:[[248,-1/130,.10],[26,0,.10],[14,0,.14]],x:[0],far:FINISH+123},
 // the shaders of the coast, with what is different up here, and the lining of the tunnel (fsTun).
 // steep ground is papered along the road, which draws the picture out where a face runs across it, as inside these bends: there it goes by the distance from the road
-shaders(name,s){if(name!=='world')return s;const swap=(a,b)=>{if(!s.includes(a))throw new Error('canyon: not in the shaders: '+a);s=s.replace(a,()=>b)};
+shaders(name,s){s=horizon(name,s,{low:120,ridges:[4.5,7,10],land:[15,255]});if(name!=='world')return s;const swap=(a,b)=>{if(!s.includes(a))throw new Error('canyon: not in the shaders: '+a);s=s.replace(a,()=>b)};
   // slopes across a bend are seen from close by: the ground scan laid on them is bent out of line, or its tiles show. only gently, over tens of metres: a bend steeper than the scan's own scale (1/14 a metre) draws it out into rings
   swap('let q=P/9.;let ga=dpdx(q)*F.cF.w;','let q=P/14.+vec3f(.7*(n1-.5)+.15*(n2-.5),1.6*(big-.5)-.15*(n2-.5),.7*(.5-n1))+.5*P.yzx/14.;let ga=dpdx(q)*F.cF.w;');
   // up here the land is dry earth. the coast's yellow grass begins farther off

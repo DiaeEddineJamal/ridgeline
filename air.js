@@ -30,14 +30,23 @@ fn seenAt(p:vec2i)->vec3f{let q=(vec2f(p)+.5)*F.res.zw*2.-1.;return F.cam.xyz+(F
 // smoothed as far as the film of water is uneven, and only among dots of the road
 @fragment fn fsRU(o:SO)->@location(0) vec4f{let px=vec2i(o.p.xy);if(textureLoad(vlT,px,0).z>.008){return vec4f(0.);}let z=lz(px);let mx=vec2i(textureDimensions(vol))-1;let b=o.p.xy*.5;let r=mix(2.6,.8,pool(seenAt(px).xy))*clamp(14./z,.35,1.6);let R=rot2(noiseT(o.p.xy)*6.283);var c=vec3f(0.);var w=0.;for(var i=0;i<7;i++){let q=vec2i(b+R*PD[i]*r*vec2f(.7,1.5));if(any(q<vec2i(0))||any(q>mx)){continue;}let e=1./(1.+8.*abs(lz(q*2)-z)/z);c+=textureLoad(vol,q,0).rgb*e;w+=e;}return vec4f(c/max(w,1e-4),0.);}
 `;
-// low: how high the floor of the country lies, metres. ridges: heights in degrees of the three furthest chains of mountains, which stand behind everything that is built, and how much they vary
-export function air(name,s,{mist='',low=0,ridges=null}={}){
+// The far land of every road. low: how high the floor of the country lies, metres. ridges: heights in degrees of the three furthest chains of mountains, which stand behind everything that is built, and how much they vary. land: between which compass directions (degrees, within a turn round north) they stand, where the rest is sea
+export function horizon(name,s,{low=0,ridges=null,land=null}={}){
+  if(s.includes('fn sky(d:vec3f)')){const[swap,out]=swapper('common',s);// mountain air: it lies thick in the valleys and thin over the crests, and never swallows a ridge altogether. what it adds is the pale blue grey of the sky low down, a little darker than the sky itself, so that every chain stands out from the one behind it
+    swap('*(1.-.62*smoothstep(.30,.95,dot(dir.xy,F.sun.xy)/max(length(dir.xy)*length(F.sun.xy),1e-4)));',`*(1.-.62*smoothstep(.30,.95,dot(dir.xy,F.sun.xy)/max(length(dir.xy)*length(F.sun.xy),1e-4)))*mix(1.,mix(1.5,.46,smoothstep(${low.toFixed(1)},${(low+480).toFixed(1)},P.z))*(1.-.42*smoothstep(2000.,9000.,d)),hi*smoothstep(700.,2400.,d));`);
+    swap('hz=mix(hz,dot(hz,vec3f(.2126,.7152,.0722))*vec3f(.90,1.,1.17)','let deep_=hi*smoothstep(900.,3200.,d);hz=mix(hz,dot(hz,vec3f(.2126,.7152,.0722))*mix(vec3f(.90,1.,1.17),vec3f(.80,.835,.95)*mix(.92,1.04,g),deep_)');swap('land*(.66-.34*g))','mix(land*(.66-.34*g),.93-.45*g,deep_))');
+    s=out()}
+  if(name==='world'){const[swap,out]=swapper('world',s);
+    // far slopes: gullies and spurs, woods and clearings, which the coarse shape of the land has not got
+    swap('N=normalize(N-cd.yzw*(2.3*veg','{let fr_=smoothstep(900.,2600.,d);if(fr_>.01){let q1=vn2d(o.w.xy*.0041+3.);let q2=vn2d(o.w.xy*.0125+o.w.z*.006+11.);let q3=vn2(o.w.xy*.034);let st_=.35+1.3*smoothstep(.03,.30,1.-G.z);N=normalize(N-vec3f(q1.yz*.50+q2.yz*.34,0.)*fr_*st_);alb*=mix(1.,(.62+.62*smoothstep(.30,.72,q2.x*.6+q1.x*.4))*(.82+.36*q3),fr_);}}N=normalize(N-cd.yzw*(2.3*veg');
+    // the furthest chains
+    if(ridges)swap('let a=acos(clamp(cs,-1.,1.));',`{let e_=el*57.2958;if(e_<${(ridges[2]*1.9+1).toFixed(2)}){let z_=atan2(d.x,d.y);let hz=c;let land_=${land?`smoothstep(${((land[1]-land[0])/2/57.2958).toFixed(4)},${((land[1]-land[0])/2/57.2958*.72).toFixed(4)},abs(fract((z_-(${((land[0]+land[1])/2/57.2958).toFixed(4)}))/6.2831853+.5)-.5)*6.2831853)`:'1.'};for(var i=0;i<3;i++){let h0=vec3f(${ridges.map(v=>v.toFixed(2)).join()})[2-i];let f=f32(i);let x=z_*(2.6+2.1*f)+f*7.3;let r1=1.-abs(2.*vn2(vec2f(x,f+.5))-1.);let r2=1.-abs(2.*vn2(vec2f(x*2.7+3.,f+4.5))-1.);let r3=vn2(vec2f(x*9.,f+8.5));let r4=vn2(vec2f(x*31.,f+2.5));let top=h0*land_*(.42+.80*r1*r1+.30*r2+.10*r3+.035*r4);let w_=max(length(F.cU.xyz)*F.res.w*80.,.004);let in_=step(.001,land_)*(1.-smoothstep(top-w_,top+w_,e_));let sd=.90+.20*vn2(vec2f(x*22.+e_*3.,e_*2.2+f*3.));let l_=lum3(hz);let k_=.44+.17*f;c=mix(c,mix(hz*vec3f(.93,.96,1.),l_*vec3f(.50,.575,.72)*sd,k_*(.55+.45*smoothstep(0.,top,e_))),in_);}}}let a=acos(clamp(cs,-1.,1.));`);
+    s=out()}
+  return s}
+export function air(name,s,{mist='',...far}={}){
   if(s.includes('fn sky(d:vec3f)')){const[swap,out]=swapper('common',s);swap('fn sky(d:vec3f)','fn sky0(d:vec3f)');swap('fn env(d:vec3f,l:i32)','fn env0(d:vec3f,l:i32)');
     // rain and low cloud stand between things: a hundred metres off colours go, at five hundred only shapes are left
     swap('let k=1.-exp(-e);','let k=1.-exp(-e*(1.+1.5*F.wx[1].x)-d*F.wx[1].z*(.55+.45*smoothstep(0.,60.,d))'+(mist?`-(${mist})`:'')+');');
-    // mountain air: it lies thick in the valleys and thin over the crests, and never swallows a ridge altogether. what it adds is the pale blue grey of the sky low down, a little darker than the sky itself, so that every chain stands out from the one behind it
-    swap('*(1.-.62*smoothstep(.30,.95,dot(dir.xy,F.sun.xy)/max(length(dir.xy)*length(F.sun.xy),1e-4)));',`*(1.-.62*smoothstep(.30,.95,dot(dir.xy,F.sun.xy)/max(length(dir.xy)*length(F.sun.xy),1e-4)))*mix(1.,mix(1.5,.46,smoothstep(${low.toFixed(1)},${(low+480).toFixed(1)},P.z))*(1.-.42*smoothstep(2000.,9000.,d)),hi*smoothstep(700.,2400.,d));`);
-    swap('hz=mix(hz,dot(hz,vec3f(.2126,.7152,.0722))*vec3f(.90,1.,1.17)','let deep_=hi*smoothstep(900.,3200.,d);hz=mix(hz,dot(hz,vec3f(.2126,.7152,.0722))*mix(vec3f(.90,1.,1.17),vec3f(.80,.835,.95)*mix(.92,1.04,g),deep_)');swap('land*(.66-.34*g))','mix(land*(.66-.34*g),.93-.45*g,deep_))');
     s=out()+SKY}
   if(name==='world'){const[swap,out]=swapper('world',s);
     // the light stored in every point has the sun's share of the slopes round about in it: under clouds it is evened out
@@ -62,10 +71,6 @@ export function air(name,s,{mist='',low=0,ridges=null}={}){
     // ---------- the road under water: the film closes over the stones, so it darkens, mirrors, and shines the more the flatter one looks along it. pools lie still but for the rings of the drops
     swap('let m=roadAt(su,e,ms,gx,gy,det,h,j);','var m=roadAt(su,e,ms,gx,gy,det,h,j);let wt=F.wx[0].w;let pl_=pool(o.w.xy);let ds_=distance(F.cam.xyz,o.w);var Nw=N0;var rw=.62;if(wt>.01){let nv0=max(dot(N0,V),.02);m.a=mix(m.a,soaked(m.a,1.)*mix(.70,.50,pl_),wt);rw=mix(.62,mix(.30,.045,pl_),wt);let rg=rings(o.w.xy,F.t.x)*F.wx[1].w*smoothstep(16.,4.,ds_)*(1.-smoothstep(.02,.20,ml));Nw=normalize(N0+vec3f((rg*.55*(.35+.65*pl_)+(vec2f(vn2(o.w.xy*2.1+F.t.x*.9),vn2(o.w.xy*2.1+31.-F.t.x*.8))-.5)*.030*pl_+rel*.10*(1.-pl_)),0.));}');
     swap('let ev=envR(normalize(reflect(-V,N0)+vec3f(0.,0.,.10)),.62)*envB(vec3f(.04),.62,max(dot(N0,V),.02))*ao*.45*m.k;c+=ev;','var ev=envR(normalize(reflect(-V,N0)+vec3f(0.,0.,.10)),.62)*envB(vec3f(.04),.62,max(dot(N0,V),.02))*ao*.45*m.k;if(wt>.01){let R=reflect(-V,Nw);let F0=.02+.98*pow(1.-max(dot(Nw,V),.0),5.);ev=mix(ev,envR(normalize(vec3f(R.xy,abs(R.z)+.01+rw*.12)),rw)*F0*mix(.62,1.,pl_)*mix(ao,1.,.3),wt);c+=sunSpec(Nw,V,L,max(rw,.14),vec3f(.02))*E*sh*wt*.7;}c+=ev;');
-    // far slopes: gullies and spurs, woods and clearings, which the coarse shape of the land has not got
-    swap('N=normalize(N-cd.yzw*(2.3*veg','{let fr_=smoothstep(900.,2600.,d);if(fr_>.01){let q1=vn2d(o.w.xy*.0041+3.);let q2=vn2d(o.w.xy*.0125+o.w.z*.006+11.);let q3=vn2(o.w.xy*.034);let st_=.35+1.3*smoothstep(.03,.30,1.-G.z);N=normalize(N-vec3f(q1.yz*.50+q2.yz*.34,0.)*fr_*st_);alb*=mix(1.,(.62+.62*smoothstep(.30,.72,q2.x*.6+q1.x*.4))*(.82+.36*q3),fr_);}}N=normalize(N-cd.yzw*(2.3*veg');
-    // the furthest chains
-    if(ridges)swap('let a=acos(clamp(cs,-1.,1.));',`{let e_=el*57.2958;if(e_<${(ridges[2]*1.9+1).toFixed(2)}){let z_=atan2(d.x,d.y);let hz=c;for(var i=0;i<3;i++){let h0=vec3f(${ridges.map(v=>v.toFixed(2)).join()})[2-i];let f=f32(i);let x=z_*(2.6+2.1*f)+f*7.3;let r1=1.-abs(2.*vn2(vec2f(x,f+.5))-1.);let r2=1.-abs(2.*vn2(vec2f(x*2.7+3.,f+4.5))-1.);let r3=vn2(vec2f(x*9.,f+8.5));let r4=vn2(vec2f(x*31.,f+2.5));let top=h0*(.42+.80*r1*r1+.30*r2+.10*r3+.035*r4);let w_=max(length(F.cU.xyz)*F.res.w*80.,.004);let in_=1.-smoothstep(top-w_,top+w_,e_);let sd=.90+.20*vn2(vec2f(x*22.+e_*3.,e_*2.2+f*3.));let l_=lum3(hz);let k_=.44+.17*f;c=mix(c,mix(hz*vec3f(.93,.96,1.),l_*vec3f(.50,.575,.72)*sd,k_*(.55+.45*smoothstep(0.,top,e_))),in_);}}}let a=acos(clamp(cs,-1.,1.));`);
     // the hills behind the rain
     swap('N=normalize(N-cd.yzw*(2.3*veg','alb=soaked(alb,.8);N=normalize(N-cd.yzw*(2.3*veg');
     swap('mix(vec3f(lum3(a))*mix(vec3f(1.),vec3f(.93,1.02,.84),lf)','mix(vec3f(lum3(a))*mix(1.,.74,F.wx[0].w)*mix(vec3f(1.),vec3f(.93,1.02,.84),lf)');
@@ -87,4 +92,4 @@ fn lens(uv:vec2f,as_:f32,t:f32,a:f32)->vec4f{if(a<=.004){return vec4f(0.);}let p
  for(var l=0;l<2;l++){let nx=array<f32,2>(7.,12.)[l];let c=floor(p.x*nx);let h=hv(vec2f(c,f32(l)*5.+2.));if(h.x>a*.55){continue;}let sp=.10+.26*h.y;let y=fract(p.y*.55-t*sp*(.6+.4*sin(t*1.3+h.z*9.)*.3)-h.z*3.);let wob=sin(p.y*17.+h.x*30.)*.10+sin(p.y*41.+h.y*9.)*.04;let x=(fract(p.x*nx)-.5-(h.z-.5)*.35-wob)/nx;let hd=vec2f(x,(y-.12)/.55);let r=(.10+.08*h.z)/nx;let b=bead(vec2f(hd.x,hd.y*.75),r,as_);if(b.w>o.w){o=b;}else if(y<.12&&y>.0){let k=smoothstep(r*.55,r*.2,abs(x))*smoothstep(0.,.11,y)*smoothstep(.12,.10,y);if(k*.06>o.w){o=vec4f(-x*2.2*k,0.,-.04*k,k*.06);}}}
  return o;}`}
   if(name==='dust'&&s.includes('fn lz('))s+=MIRROR;
-  return s}
+  return horizon(name,s,far)}

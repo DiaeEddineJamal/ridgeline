@@ -27,6 +27,7 @@
 //   LOOP                           how the road closes to a ring for an endless ride: through which tunnel, see close() in world.js. cape: a headland is raised over its first mouth. far: from here on the ground beside the road is left out then
 //   shaders(name, source)          may change parts of a shader and gives it back. a mark that is no longer there has to stop with an error
 import {LINING} from './lining.js';
+import {horizon} from './air.js';
 import {lay} from './course.js';
 import {PACE} from './pace-coast.js';
 // ---------- the upper road, added before the first metre of the road the game began with. told in pieces (course.js). from metre N on everything is as it was, only counted from the new start: old(s) turns a metre of that road into one of the whole
@@ -74,7 +75,7 @@ MIDDLE:[190,-580],HIDDEN:'lee.js',PLACES:[60,150,230,300,370,430],TWICE:[300],SU
 PAR:205,PACE,NICO:{FIRST:184,FASTEST:157,SLOWEST:204,NEAR:[158,173],TIGHT:[157,169],DEMO:180,OWN:[1650,2475],RISE:[60,420],TIRE:[2160,3620],MOST:260},
 // where the road goes on an endless ride (see close() in world.js): under the headland at its end, round a long bend to the left and out again above
 LOOP:{in:old(1196),from:old(1209),tail:[[13,0,.22],[24,-1/220,.12]],lead:[[132,-1/220,.10],[24,.005,.09],[14,.005,.09],[20,0,.10],[12,0,.12]],x:[1,2],cape:true},
-shaders:(name,s)=>name==='world'?s+LINING:s,
+shaders:(name,s0,s=horizon(name,s0,{low:20,ridges:[4,6.5,9],land:[25,190]}))=>name==='world'?s+LINING:s,
 make({RHW,clamp,mix,sst,noise,fbm}){
 // ---------- the course: [length, curvature at the end (1/m, + = right), grade at the end]
 const COURSE=[...UP.course,[34,0,.12],[28,0,.17],[16,1/44,.17],[50,1/44,.145],[22,0,.16],[46,0,.215],[24,-1/72,.20],[40,-1/72,.16],[22,0,.145],[34,0,.15],[78,0,.225],[18,-1/36,.18],[38,-1/36,.13],[20,0,.15],[34,0,.21],[20,1/38,.17],[80,1/38,.125],[24,0,.15],[40,0,.22],[20,-1/58,.19],[44,-1/58,.155],[22,0,.17],[30,0,.18],[18,-1/64,.165],[14,-1/64,.165],[20,0,.18],[30,0,.165],[62,0,.215],[22,1/70,.19],[4,1/70,.185],[24,0,.18],[60,0,.205],[72,0,.155],[30,0,.23],[70,0,.25]];
