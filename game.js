@@ -251,7 +251,7 @@ export class Ride{
   // upright on the board, waiting for the start
   stand(){Object.assign(this.moves,{up:1,key:1,from:1,hold:2});this.tuck=0}
   wait(dt){this.time+=dt;this.ps=this.s;this.v=this.vu=0;this.moves.step(dt,0,1);this.acc=0;this.feel.step(dt,this);this.cam.back=4.7;this.camera(dt)}
-  // back on the board after a fall in a race with friends, or on an endless ride: where he fell, slow, and for a moment no car touches him. what lay in the way there is gone
+  // back on the board after a fall: where he fell, slow, and for a moment no car touches him. what lay in the way there is gone
   again(){const k={},ring=this.path.ring,sky=this.party?null:this.wx,fin=this.rounds>1&&this.done;let s=min(this.s,this.fall.s+6,fin||this.endless?1e9:this.end-20-(this.way-this.s));for(const n of['laps','lines','time','score','slideM','slides','passes','close','top','chain','chainT'])k[n]=this[n];const on=this.parts.filter(w=>s<w.site.at-25);k.jumps=this.jumps;{const past=q=>q.s+q.len+(q.kind==='over'?GAP+6:1),q=this.ramps?.list.find(q=>s>q.s-14&&s<past(q));if(q)s=past(q)}// the rival doesn't wait: he has ridden on all the while and goes on from wherever he has got to
     const mate=this.mate;this.mate=null;this.plan=()=>{};this.reset(ring&&this.laps?s:max(s,START[0]+1),9,.3);delete this.plan;this.mate=mate;if(fin)this.done=fin;Object.assign(this,k,{mine:true,safe:2.5});this.parts=on;this.rocks.free(s+22,!on.length);if(!on.length)this.cones.set(null);this.stand();if(!this.party){Object.assign(this,{chain:0,chainT:-9});if(sky)this.wx=sky}}
   // what comes on this ride. it depends on two numbers only, so that the same ride can be ridden until Nico is beaten. ride: which one, 1 is where everybody begins. salt: another number, other rides

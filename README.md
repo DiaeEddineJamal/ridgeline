@@ -29,7 +29,7 @@ Ride as Nico, as Aicha or as your own rider, and choose the colours of the shirt
 
 ![Customize](docs/customize.jpg)
 
-- Race on easy, medium or hard, or ride endless, with five tries from where you fall
+- Race on easy, medium or hard, or ride endless. After a fall you go on from there: three times in a race, five times on an endless ride
 - Shirts and long hair that move with the wind, and falls worked out body part by body part
 - Four picture qualities, from laptops with built-in graphics to large screens, with adjustable motion blur
 - Films your ride as a clip
