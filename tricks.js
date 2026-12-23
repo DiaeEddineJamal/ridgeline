@@ -50,3 +50,6 @@ export class Jump{
     let pts=l.reduce((a,[q,k])=>a+(q.kind==='grab'?q.pts+q.more*k:q.pts*(k===1?1:k*1.3)),0)*(1+.25*(l.length-1)*(l.length>1));if(this.big)pts+=100*this.t;if(how===1)pts*=.5;
     return{how,names,pts:l.length||this.big?round(pts/10)*10:0,t:this.t,top:this.top}}
 }
+// what somebody who isn't steered by hand shows in the air: Nico, and the rider behind the menu. inp: his keys (game.js)
+const SHOW=[[1],[5],[7],[2],[3],[1,3],[4],[7],[6],[8]];
+export const perform=(r,inp)=>{const A=r.air;if(!A?.big||r.done)return inp;if(!A.plan)A.plan=[...SHOW[(r.jumps*7+(r.salt||0)+(r.alone?3:0))%SHOW.length]];if(A.t>.10&&A.plan.length&&!A.turn&&!A.grab){const id=A.plan.shift();if((A.left||0)>(TRICKS[id].secs||.7)*.85)inp.trick=id}inp.hold=A.t<A.T*.62;return inp};

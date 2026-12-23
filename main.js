@@ -316,6 +316,8 @@ async function boot(){
     n=60*q.grit*dt;for(n=Math.floor(n)+(Math.random()<n%1?1:0);n>0;n--)dust.puff(at(),go(.4,1.05,1.3,R(.5,2.6)),R(.004,.014),R(.4,1.),1,0,0,2)};
   let camV=[0,0,0],wake=0;const smoke=(cur,dt)=>{pose(cur);if(on('MATE'))for(const o of cur.mates||[])if(o.grit>0)grit(o,dt);const m=cur.r.m,w=spots.map(({p})=>[0,1,2].map(i=>m[i]*p[0]+m[4+i]*p[1]+m[8+i]*p[2]+m[12+i])),t=path.at(cur.r.s),h=t.h+0,v=[Math.sin(h)*cur.v,Math.cos(h)*cur.v,-t.g*cur.v];camV=v;const c=cur.cur.reduce((a,b)=>b.w>a.w?b:a);dust.step(dt,w,v,cur.fall?0:cur.depth,cur.depth>.05?(cur.side||(c.clip?-1:1)):0,cur.r.up);
     if(cur.knocks)for(const q of cur.knocks.splice(0))knock(q);
+    // the wheels come down after a jump: the dust of the road leaps out from under all four of them
+    if(cur.thuds)for(const k of cur.thuds.splice(0)){const r=(a,b)=>a+(b-a)*Math.random(),K=Math.min(1.2,k/7);for(const x of w.slice(0,4))for(let i=Math.ceil(5*K);i>0;i--){const a=r(0,6.28),o=r(.5,2.2)*K;dust.puff([x[0]+r(-.1,.1),x[1]+r(-.1,.1),x[2]+r(-.02,.03)],[v[0]*r(.35,.8)+Math.cos(a)*o,v[1]*r(.35,.8)+Math.sin(a)*o,v[2]*.5+r(.1,.8)*K],r(.06,.16),r(.5,1.3),r(.10,.22)*Math.min(1,K+.2),0,r(1,2.2),.5)}}
     // cars drag the dust of the road along behind them, low and wide, and now and then a dry stalk. h points the way they drive
     if(cur.cars&&!cur.fall)for(const q of cur.cars){if(!(q.v>6))continue;const f=[Math.sin(q.h),Math.cos(q.h)],r=(a,b)=>a+(b-a)*Math.random(),k=Math.min(1,q.v/20),d=Math.hypot(q.P[0]-w[0][0],q.P[1]-w[0][1]);if(d>95)continue;
       const at=(x,y,z)=>[q.P[0]+f[1]*x+f[0]*y,q.P[1]-f[0]*x+f[1]*y,q.P[2]-q.g*y+z],go=(a,s,up)=>[f[0]*q.v*a+f[1]*s,f[1]*q.v*a-f[0]*s,-q.g*q.v*a+up];wake+=dt*(26*k);

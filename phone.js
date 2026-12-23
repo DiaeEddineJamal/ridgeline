@@ -13,18 +13,24 @@ const REACH=46;   // pixels the thumb moves for the whole of the steering
 const $=id=>document.getElementById(id),clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 export class Thumbs{
   // press(what): 'l' when the steering is taken hold of, 's' or 'u' when Slide or Tuck goes down
-  constructor(press){this.x=0;this.slide=this.tuck=false;this.hold=new Map();const box=$('touch'),stick=$('stick'),knob=stick.lastElementChild,keys=[['slide','s',$('tslide')],['tuck','u',$('ttuck')]];
+  // trick(which arrow, the other one of its kind) when one of the four buttons goes down that stand there while the rider is in the air
+  constructor(press,trick){this.x=0;this.fly=false;this.trick=null;const TR=['up','down','left','right'].map(w=>['trick',w,$('t_'+w)]);this.slide=this.tuck=false;this.hold=new Map();const box=$('touch'),stick=$('stick'),knob=stick.lastElementChild,keys=[['slide','s',$('tslide')],['tuck','u',$('ttuck')]];
     // the nearest of the two buttons, so that the thumb can roll from one to the other without looking
-    const near=e=>{let b=null,d=1.35;for(const k of keys){const r=k[2].getBoundingClientRect(),q=Math.hypot(e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2)/(r.width/2);if(q<d){d=q;b=k}}return b};
+    const near=e=>{let b=null,d=1.35;for(const k of this.fly?TR:keys){const r=k[2].getBoundingClientRect(),q=Math.hypot(e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2)/(r.width/2);if(q<d){d=q;b=k}}return b};
     const show=()=>{const had={slide:this.slide,tuck:this.tuck};this.slide=this.tuck=false;this.x=0;let on=false;
-      for(const h of this.hold.values())if(h.key)this[h.key[0]]=true;else if(h.steer){on=true;const q=clamp(h.dx/REACH,-1,1);this.x=Math.abs(q)<.06?0:Math.sign(q)*Math.pow(Math.abs(q),1.25)}
+      this.trick=null;for(const h of this.hold.values())if(h.key&&h.key[0]==='trick')this.trick=h.key[1];else if(h.key)this[h.key[0]]=true;else if(h.steer){on=true;const q=clamp(h.dx/REACH,-1,1);this.x=Math.abs(q)<.06?0:Math.sign(q)*Math.pow(Math.abs(q),1.25)}
+      for(const[,w,e]of TR)e.classList.toggle('on',this.trick===w);
       for(const[n,k,e]of keys){e.classList.toggle('on',this[n]);if(this[n]&&!had[n])press(k)}stick.classList.toggle('on',on);knob.style.transform=`translateX(${(this.x*34).toFixed(1)}px)`};
-    box.addEventListener('pointerdown',e=>{e.preventDefault();const key=near(e);if(key)this.hold.set(e.pointerId,{key,right:true});else if(e.clientX<innerWidth*.5){this.hold.set(e.pointerId,{steer:true,at:e.clientX,dx:0});
+    box.addEventListener('pointerdown',e=>{e.preventDefault();const key=near(e);if(key){this.hold.set(e.pointerId,{key,right:true});if(key[0]==='trick'){press('');trick(key[1],Math.abs(this.x)>.45)}}else if(e.clientX<innerWidth*.5){this.hold.set(e.pointerId,{steer:true,at:e.clientX,dx:0});
         // a thumb that comes down on one side of the ring steers there at once, anywhere else it is the middle
         const r=stick.getBoundingClientRect(),q=(e.clientX-r.left-r.width/2);if(e.clientY>r.top-20&&Math.abs(q)<r.width*.75){const h=this.hold.get(e.pointerId);h.at-=q;h.dx=q}press('l')}
       else press('');try{box.setPointerCapture(e.pointerId)}catch(x){}show()});
     // the middle comes along when the thumb goes farther than the whole of it, so that turning back answers at once
-    box.addEventListener('pointermove',e=>{const h=this.hold.get(e.pointerId);if(!h)return;if(h.steer){h.dx=e.clientX-h.at;if(Math.abs(h.dx)>REACH){h.at=e.clientX-Math.sign(h.dx)*REACH;h.dx=Math.sign(h.dx)*REACH}}else h.key=near(e)||h.key;show()});
+    box.addEventListener('pointermove',e=>{const h=this.hold.get(e.pointerId);if(!h)return;if(h.steer){h.dx=e.clientX-h.at;if(Math.abs(h.dx)>REACH){h.at=e.clientX-Math.sign(h.dx)*REACH;h.dx=Math.sign(h.dx)*REACH}}
+      // a thumb that was on Slide or Tuck when he took off stays that until it is lifted, and so does one that has begun a trick
+      else if(!this.fly&&h.key[0]!=='trick')h.key=near(e)||h.key;show()});
+    // he takes off or lands: the buttons change places
+    this.air=on=>{if(on===this.fly)return;this.fly=on;box.classList.toggle('fly',on)};
     const off=e=>{if(this.hold.delete(e.pointerId))show()};for(const n of['pointerup','pointercancel','lostpointercapture'])box.addEventListener(n,off);this.clear=()=>{this.hold.clear();show()};
     addEventListener('blur',this.clear);for(const n of['contextmenu','gesturestart','dblclick'])document.addEventListener(n,e=>{if(e.target?.tagName!=='INPUT')e.preventDefault()});document.addEventListener('touchmove',e=>{if(e.touches.length>1)e.preventDefault()},{passive:false})}
 }
