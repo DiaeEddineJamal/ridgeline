@@ -29,7 +29,7 @@ class Friend{
     const pull=(k,e,w)=>{const c=this[k]=clamp(this[k]+(w*w*e-2*w*this[k])*dt,-9,9);return c*dt};r.s+=pull('ds',s+q.v*dt-r.s,3.6);r.u+=pull('du',u+q.vu*dt-r.u,6)}
   // they go over the same ramps here and leave the ground by themselves. whoever is said to be in the air and came past the ramp here is put where the jump would have them by now. a trick begins when they are first heard to do it, and again if they are still at it when it is over here
   fly(q,old,dt){const r=this.r;this.ask=0;if(!q.air){this.on=0;return}
-    if(!r.air&&old<.3&&!r.ramps.on(r.s,r.u)){const b=r.ramps.list.find(b=>{const d=r.s-b.s-b.len;return b.kind!=='bump'&&d>0&&d<60});if(b){const t=(r.s-b.s-b.len)/max(8,r.v),vy=min(b.up,r.ramps.slope(b.s+b.len-.05,b.u)*r.v),y=b.h+vy*t-FALL*t*t/2;if(y>.4){r.y=y;r.vy=vy-FALL*t}}}
+    if(!r.air&&old<.3&&!r.ramps.on(r.s,r.u)){const b=r.ramps.list.find(b=>{const d=r.s-b.s-b.len;return !b.little&&d>0&&d<60});if(b){const t=(r.s-b.s-b.len)/max(8,r.v),vy=min(b.up,r.ramps.slope(b.s+b.len-.05,b.u)*r.v),y=b.h+vy*t-FALL*t*t/2;if(y>.4){r.y=y;r.vy=vy-FALL*t}}}
     const busy=r.air?.turn||r.air?.grab;if(busy||q.trick!==this.on)this.rest=0;else this.rest+=dt;
     if(r.air&&q.trick&&!busy&&(q.trick!==this.on||this.rest>.15)){this.ask=q.trick;this.on=q.trick}}
   view(){const r=this.r,f=r.fall;return{at:this.at,who:this.who,wear:this.wear,t:this.base+r.time,r:f?r.root():r.turned(),cur:f?f.cur:r.moves.cursors(),life:f?f.life:r.life(),lean:f?f.lean:r.feel.bank.x,fall:f,v:r.v,s:r.s,grit:f?0:sst(2.45,2.95,r.u)*r.slideW,depth:r.slideW,side:r.moves.clip?-1:1}}

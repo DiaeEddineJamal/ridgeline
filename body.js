@@ -110,7 +110,9 @@ export class Fall{
     if(at.turn){const w=at.turn,c=this.parts.belly.x;for(const b of all){const d=[b.x[0]-c[0],b.x[1]-c[1],b.x[2]-c[2]],u=cross(w,d);for(let i=0;i<3;i++){b.v[i]+=u[i];b.w[i]+=w[i]}}}
     this.back();if(at.free)this.hold=null;else this.start(r);
     // the board is flicked up from under the feet and goes end over end, back across the road
-    {const nose=r(3.6,4.8),tail=r(.6,1.4),f=nrm(fw),x=nrm(bx),V1=mul(V,car?.25:.97),side=car?r(-1.6,-.9):r(-2.7,-1.7);bd.v.set(add(add(V1,[0,0,(nose+tail)/2*(car?.55:.85)]),mul(at.out,side)));bd.w.set(add(mul(x,(nose-tail)/.62*(car?.55:.85)),mul(f,this.o*r(1.5,4))))}
+    {const nose=r(3.6,4.8),tail=r(.6,1.4),f=nrm(fw),x=nrm(bx),V1=mul(V,car?.25:.97),side=car?r(-1.6,-.9):r(-2.7,-1.7);bd.v.set(add(add(V1,[0,0,(nose+tail)/2*(car?.55:.85)]),mul(at.out,side)));bd.w.set(add(mul(x,(nose-tail)/.62*(car?.55:.85)),mul(f,this.o*r(1.5,4))));
+      // out of the air it was not flicked by anybody: it goes on turning as it did, round him in a flip and by itself in a kickflip, and drifts away from his feet
+      if(at.free&&!car){const w=at.turn||[0,0,0],c=this.parts.belly.x,d=[bd.x[0]-c[0],bd.x[1]-c[1],bd.x[2]-c[2]],n=nrm(d);bd.v.set(add(add(add(V,cross(w,d)),mul(n,r(.5,1.1))),mul(at.out,r(-.7,.7))));bd.w.set(add(add(mul(w,r(.8,1.15)),at.spin||[0,0,0]),add(mul(x,r(-1.6,1.6)),mul(f,this.o*r(.6,2)))))}else if(at.spin)bd.w.set(add(Array.from(bd.w),at.spin))}
     this.sync()}
   // what a blow or a hold does to him in the first moments
   start(r){const V=this.V0v,at=this.at,s=this.V0,a=.28+.44*r(0,1);
