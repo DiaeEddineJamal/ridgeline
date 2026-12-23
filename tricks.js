@@ -16,7 +16,7 @@ export const TRICKS=[null,
   {name:'Front flip',key:'down',alt:1,kind:'body',axis:[-1,0,0],fold:1,secs:.98,pts:700}];
 TRICKS.forEach((q,i)=>{if(q)q.id=i});
 export const trickOf=(key,alt)=>TRICKS.find(q=>q&&q.key===key&&!q.alt===!alt).id;
-const HURRY=1.4,LATE=.5;   // HURRY: how much quicker than usual he turns when time is short. LATE: with less than this share of a turn's time left he doesn't begin it any more
+const HURRY=1.4,LATE=.57,DARE=.40;   // HURRY: how much quicker than usual he turns when time is short. LATE: with less than this share of a turn's time left he doesn't begin it any more, so that a key pressed for the bend after the landing never throws him off. DARE: the same for a flip, which can go wrong
 const REACH=.20,LET=.24;     // how long a hand takes to the board, and back
 const BAD=62/360,ROUGH=22/360;   // that much of a turn missing when he comes down is a fall, and that much a landing that only just holds
 // how far round he is after a share p of the time: gently into it and gently out
@@ -27,8 +27,9 @@ export class Jump{
   // a key goes down. left: how many seconds are left. says whether anything came of it
   press(id,left){const q=TRICKS[id];if(!q)return false;const n=this.turn;
     if(q.kind==='grab'){if(this.grab||left<REACH+LET+.1||n&&n.q.kind==='board')return false;this.grab={q,t:0,w:0,held:true,on:0};return true}
-    if(left<q.secs*LATE)return false;
-    if(n){if(n.q!==q||n.p/n.n<.3||left<(n.n-n.p)*q.secs*.8+q.secs*LATE)return false;n.n++;n.rate=clamp((n.n-n.p)*q.secs/max(.05,left-.07),1,HURRY);return true}
+    if(left<q.secs*(q.key==='down'?DARE:LATE))return false;
+    // another turn on top of the one he is in: whoever asks for it knows what they do, so it may well be one too many
+    if(n){if(n.q!==q||n.p/n.n<.3||left<(n.n+1-n.p)*q.secs/HURRY*(q.key==='down'?.72:1.15))return false;n.n++;n.rate=clamp((n.n-n.p)*q.secs/max(.05,left-.07),1,HURRY);return true}
     if(q.kind==='board'&&this.grab)this.grab.held=false;
     this.turn={q,p:0,n:1,rate:clamp(q.secs/max(.05,left-.07),1,HURRY)};return true}
   step(dt,left,hold){this.t+=dt;const n=this.turn,g=this.grab;

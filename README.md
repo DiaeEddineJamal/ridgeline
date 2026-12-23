@@ -41,11 +41,16 @@ Ride as Nico, as Aicha or as your own rider, and choose the colours of the shirt
 | Steer | ← → | Left stick |
 | Tuck, to go faster | ↑ | Left trigger |
 | Slide | Space | A |
+| In the air: grab, flip | ↑ ↓ | Y, A |
+| In the air: turn the board, spin | ← → | X, B |
+| The second trick of each | hold Space | hold RB |
 | Start over | R | |
 | Pause | Esc | Start |
 | Film a clip | C | |
 
 Tap the slide to tighten your line, hold it to slow down.
+
+Ramps and bumps stand on the straights. Off a ramp there is time for one trick or two: Indy and Method grabs, a 360 shove-it, a kickflip, a 360, a cork, a backflip and a front flip. A second press adds another turn. Come down in the middle of one and you fall. On a phone, four buttons come up while you are in the air.
 
 ## How it is made
 

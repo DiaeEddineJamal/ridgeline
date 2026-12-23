@@ -270,7 +270,7 @@ export class Ride{
     // the line. on a road of several rounds it is crossed at the end of each, and lines keeps the second of every time
     if(!this.done&&!this.endless&&this.way>FINISH+this.lines.length*(this.path.ring?this.path.ends.L:0)){const t=this.time-(this.way-FINISH-this.lines.length*(this.path.ring?this.path.ends.L:0))/v;this.lines.push(t);if(this.lines.length>=this.rounds){this.done={t};this.events.push(['finish'])}else this.events.push(['round',this.lines.length])}
     if(this.done){inp={steer:clamp((-.4-this.u)*.5-this.vu*.5,-.6,.6)}}
-    let steer=inp.steer,sl=inp.slide&&v>7;const fly=this.air;if(fly){steer=0;sl=false;this.flick=this.down=0}
+    let steer=inp.steer,sl=inp.slide&&v>7;const fly=this.air?.big;if(fly){steer=0;sl=false;this.flick=this.down=0}
     // a tap throws the board out for a moment and pulls the line in, holding on is the long slide that burns speed. which of the two it was is known when the key comes up
     if(sl)this.down=this.down||this.time;else if(this.down){if(this.time-this.down<TAP&&this.held)this.flick=.40-(this.time-this.down);this.down=0}
     if(this.flick>0){this.flick-=dt;sl=v>7}
@@ -287,7 +287,7 @@ export class Ride{
     // close to the edge the tyres bite a little harder, but only for a rider who slides, or who is up on the board and steers back in. nobody else is saved
     const o=sign(this.u);if(this.vu*o>-.4)a-=o*sst(1.5,3.3,abs(this.u))*max(EDGE[0]*d,steer*o<-.2?bites(this.tuck,this.s):0);
     // in the air nothing holds him and nothing carries him out: he goes the way he left the ground, gently back toward the middle
-    if(fly){a=0;this.vu=ease(this.vu,fly.big?clamp(-this.u*.6,-1.2,1.2):0,fly.big?2.4:.8,dt)}
+    if(fly){a=0;this.vu=ease(this.vu,clamp(-this.u*.6,-1.2,1.2),2.4,dt)}
     this.acc=a;const u0=this.u;if(!fly)this.vu+=(a-need)*dt;this.u+=this.vu*dt;
     const pull=G*p.g*2.9,drag=mix(DRAG[0],DRAG[1]*(this.small||1),this.tuck)*v*v,scrub=d*(1.2+.30*v)*(W?.brake??1);this.v=this.done?ease(v,15,.9,dt):max(3,v+(pull-drag-scrub-(abs(a)>5?.5:0)+(this.push||0))*dt);
     const s0=this.s;if(!this.done)this.top=max(this.top,this.v);this.s+=this.v*cos(atan2(this.vu,this.v))*dt/max(.6,1-k*this.u);
