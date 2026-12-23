@@ -12,7 +12,7 @@ export class RoadMap{
     this.far=document.createElementNS('http://www.w3.org/2000/svg','line');this.far.setAttribute('class','far');this.svg.append(this.far);
     this.fit();addEventListener('resize',()=>this.fit())}
   // the road as it lies. closed to a ring, the tunnels belong to it, each with some of what comes behind them, so that nothing changes on the map either where its end becomes its beginning
-  plot(){const{path}=this,q=path.ring,P=[],a=this.s0=q?q.first-46:0,z=q?q.out+212:path.len;for(const b of this.bends||[])b.e.remove();for(let s=a;s<z;s+=2)P.push([...place(path,s,0),Math.abs(path.at(s).k)]);this.P=P;
+  plot(){const{path}=this,q=path.ring;this.ring=!!q;const P=[],a=this.s0=q?q.first-46:0,z=q?q.out+212:path.len;for(const b of this.bends||[])b.e.remove();for(let s=a;s<z;s+=2)P.push([...place(path,s,0),Math.abs(path.at(s).k)]);this.P=P;
     // every bend sharp enough to matter: where it starts and ends, how tight it gets
     this.bends=[];let b=null;for(let i=0;i<P.length;i++){const k=P[i][3];if(k>1/90&&(q||a+i*2<FINISH)){if(!b)this.bends.push(b={a:i,b:i,k:0,lv:0,e:null});b.b=i;b.k=Math.max(b.k,k)}else b=null}
     for(const b of this.bends){b.e=document.createElementNS('http://www.w3.org/2000/svg','polyline');this.svg.append(b.e)}
@@ -27,7 +27,7 @@ export class RoadMap{
     if(this.open){this.far.style.display='none';return}
     const a=place(this.path,FINISH,-14),b=place(this.path,FINISH,14);g.lineCap='butt';line(a,b,H*.024,'#fff');this.mark(this.best||0)}
   // open: a ride without a finish has no bar across the road
-  finish(on){if(!this.open===on)return;this.open=!on;this.plot();this.fit()}
+  finish(on){if(!this.open===on&&this.ring===!!this.path.ring)return;this.open=!on;this.plot();this.fit()}
   mark(s){this.best=s;const e=this.far;e.style.display=s?'':'none';if(!s)return;const k=this.k,a=place(this.path,s,-13),b=place(this.path,s,13);for(const[n,v]of[['x1',a[0]-this.x0],['y1',this.y1-a[1]],['x2',b[0]-this.x0],['y2',this.y1-b[1]]])e.setAttribute(n,(v*k).toFixed(1))}
   set(g){const{k,path}=this,p=place(path,g.s,g.u),h=path.at(g.s+12).h;
     this.land.style.transform=`translate(${this.cx}px,${this.cy}px) rotate(${(-h).toFixed(4)}rad) translate(${((this.x0-p[0])*k).toFixed(2)}px,${((p[1]-this.y1)*k).toFixed(2)}px)`;

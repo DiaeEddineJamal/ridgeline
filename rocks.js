@@ -5,11 +5,18 @@ const {sin,cos,abs,sign,min,max,sqrt,hypot,PI}=Math;
 const REST=1.3,STEP=1/120;      // the last one lies still this many seconds before the rider gets there. they move in steps of their own, so that a fall ends the same way at every frame rate
 // the shapes they are drawn with, and the size of each in metres from the middle
 export const KINDS=['boulB','rockA','rockB','stoneA'],CONE=4;
+// how each of them lies on its broadest side: turned like this, its middle is as low as it can be
+const FLAT=[[.063,-.722,.689,0],[.268,.544,.795,0],[.064,.998,-.021,0],[.184,.982,.042,0]],flat=(k,a)=>{const[w,x,y,z]=FLAT[k],c=cos(a),s=sin(a);return nrm4([c*w-s*z,c*x-s*y,c*y+s*x,c*z+s*w])};
 export const dice=n=>()=>{n=Math.imul(n^(n>>>15),2246822519)+0x9e3779b9|0;let x=Math.imul(n^(n>>>13),3266489917);return((x^(x>>>16))>>>0)/4294967296};
 export class Rocks{
-  constructor(path){this.path=path;this.list=[];this.hits=[];this.due=[];this.done=[]}
+  constructor(path){this.path=path;this.spots=[];this.list=[];this.hits=[];this.due=[];this.done=[]}
   // sites: places on the road where some come down on this ride. skip: a stone that is left out, but still thrown, so that the others end where they always did. at, and from build/falls.mjs: which throw of the dice, how long it takes until they lie, and between which places across the road one gets through
-  clear(sites=[]){this.list.length=this.hits.length=0;this.due=[...sites];this.done=[];this.t=this.left=0}
+  // spots: stones that came down before anyone was there, and lie in the road from the start: {at, side, in: how far across the road they reach from that side, seed, free}
+  clear(sites=[],spots=[]){this.list=[];this.hits.length=0;this.due=[...sites];this.done=[];this.spots=spots;this.t=this.left=0;for(const q of spots)this.lay(q)}
+  lay({at,side,in:to,seed}){const r=dice(seed*6151+29);r();const n=2+r()*3|0;for(let i=0;i<n;i++){const big=!i,R=big?.24+.16*r():r()<.5?.13+.08*r():.06+.05*r(),u=side*(big?to+R+.1+.5*r():to+R+(3.5-to-R)*r()),s=at+(big?0:(r()-.5)*7),p=this.path.at(s),k=big&&R>.32?0:R>.12?1+(i%2):3;
+      this.list.push({s,u,h:p.h,x:[p.x+cos(p.h)*u,p.y-sin(p.h)*u,this.high(s,u)+R*.8],v:[0,0,0],w:[0,0,0],q:flat(k,PI*r()),r:R,k,wait:0,t:0,e:r(),rest:1,lie:1,spot:1})}}
+  // whoever gets up again after a fall finds the road free as far as 'to'. all: what has come down on this ride is gone as well
+  free(to,all){this.spots=this.spots.filter(q=>q.at>to);this.list=this.list.filter(q=>q.spot?q.s>to:!all);if(all)this.due=this.done=[]}
   high(s,u){return this.path.at(s).z+(abs(u)<RHW?crown(u):W.profile(s,u))}
   // where a point of the world lies along the road and beside it
   find(q){for(let i=0;i<2;i++){const p=this.path.at(q.s);q.s+=clamp((q.x[0]-p.x)*sin(p.h)+(q.x[1]-p.y)*cos(p.h),-4,4)}const p=this.path.at(q.s);q.u=(q.x[0]-p.x)*cos(p.h)-(q.x[1]-p.y)*sin(p.h);q.h=p.h}
@@ -33,8 +40,8 @@ export class Rocks{
   // the first one the rider's board or body would touch
   touch(g){for(const q of this.list){if(q.wait>0||q.met||q.ghost)continue;if(abs(q.s-g.s)<.42+q.r*.8&&abs(q.u-g.u)<.17+q.r*.85&&q.x[2]-q.r<this.high(g.s,g.u)+1.1)return q}return null}
   // between which places across the road one gets past the fall ahead. null: nothing there
-  way(s,v){for(const d of[...this.due,...this.done])if(d.at-s<v*4.2&&d.at-s>-9&&d.free)return d.free;return null}
-  view(){const e=this.left;return this.list.filter(q=>!(q.wait>0)&&!q.ghost).map(q=>({P:q.lie?q.x.slice():q.x.map((x,i)=>x+q.v[i]*e),q:q.q,r:q.r,k:q.k,o:q,c:q.e,...(q.rest>.05||q.lie?{lie:this.high(q.s,q.u)}:{})}))}
+  way(s,v){let b=null;for(const d of[...this.due,...this.done,...this.spots])if(d.at-s<v*4.2&&d.at-s>-9&&d.free&&(!b||d.at<b.at))b=d;return b&&b.free}
+  view(g){const e=this.left;return this.list.filter(q=>!(q.wait>0)&&!q.ghost&&(!q.spot||q.s-g.s>-25&&q.s-g.s<230)).map(q=>({P:q.lie?q.x.slice():q.x.map((x,i)=>x+q.v[i]*e),q:q.q,r:q.r,k:q.k,o:q,c:q.e,...(q.rest>.05||q.lie?{lie:this.high(q.s,q.u)}:{})}))}
 }
 function nrm4(q){const l=hypot(...q)||1;return q.map(x=>x/l)}
 // Traffic cones: they close the right-hand lane, first slanting in from the edge, then along the middle. Whoever touches one sends it flying and loses a little speed.

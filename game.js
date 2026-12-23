@@ -82,18 +82,23 @@ const LANE=1.88;
 const PAINT=[[.34,.045,.028],[.40,.40,.38],[.58,.52,.40],[.030,.13,.16],[.52,.21,.025],[.050,.10,.050],[.09,.10,.12],[.42,.30,.10],[.16,.035,.05]];
 // what else a ride holds: one of these, with calm road around it. rocks: falls worth having, found by build/falls.mjs: where, which throw of the dice, after how many seconds everything lies, between which places across the road one gets past, and how fast riders usually come up to it. the best places are the outer side of a left bend: there one looks straight at the slope.
 // works: cones close the right lane, with a car standing behind them and another coming the other way. slow: somebody creeps through the bend ahead of you. queue: two cars going your way, and mostly somebody coming up the other lane who gets there just as you reach the second one
+// where one sees far enough to meet something: the places, 5 m apart, that don't lie behind a bend for who is SIGHT metres before them. flat: those of them on a straight
+const SIGHT=75,seen=new WeakMap(),sights=path=>{let o=seen.get(path);if(o)return o;const l=[];for(let s=START[0]+125;s<FINISH-45;s+=5){const a=path.at(s-SIGHT),b=path.at(s),L=Math.hypot(b.x-a.x,b.y-a.y);let far=0;for(let d=5;d<SIGHT;d+=5){const p=path.at(s-d);far=max(far,abs((p.x-a.x)*(b.y-a.y)-(p.y-a.y)*(b.x-a.x))/L)}if(far<6)l.push(s)}seen.set(path,o={all:l,flat:l.filter(s=>[-20,0,20].every(d=>abs(path.at(s+d).k)<.004))});return o};
 export class Traffic{
   constructor(path){this.path=path;this.list=[];this.cars=CARS}
   clear(){this.list.length=0}
   // three at a time. one that has gone by makes way as soon as the next is due
   room(g){if(this.list.length<3)return true;const i=g.crash?-1:this.list.findIndex(q=>!q.parked&&q.s<g.s-14);if(i<0)return false;this.list.splice(i,1);return true}
   // in a race with friends every car drives by the clock, so that it is in the same place for everybody: it comes to its stretch of road just when somebody who rides fairly well does. whoever is faster or slower meets it a little sooner or later
-  timed(dt,g){const l=[];for(let id=0;id<this.cars.length;id++){const c=this.cars[id],s=c.stand?c.at:c.at+c.dir*c.v*(g.time-reach(this.path,c.at)),d=s-g.s;if(c.at<START[0]+110||s<6||s>this.path.len-6||d<-45||d>(c.stand?240:165))continue;l.push([d<0?20-d*3:d,id,s,c])}
+  // on a road of several rounds every round has cars of its own, and each of them its second (t, see Ride.clocked)
+  timed(dt,g){const l=[],ring=!!this.path.ring;for(let id=0;id<this.cars.length;id++){const c=this.cars[id],s=c.stand?c.at:c.at+c.dir*c.v*(g.time-(c.t??reach(this.path,c.at))),d=s-g.s;if(!g.laps&&c.at<START[0]+110||!ring&&(s<6||s>this.path.len-6)||d<-45||d>(c.stand?240:165))continue;l.push([d<0?20-d*3:d,id,s,c])}
     l.sort((a,b)=>a[0]-b[0]);l.length=min(l.length,3);this.list=this.list.filter(q=>q.parked||l.some(x=>x[1]===q.id));for(const[,id,s,c]of l){let q=this.list.find(q=>q.id===id);if(!q){if(this.list.length>=3)continue;this.list.push(q={id,s,v:c.v,u:c.stand?LANE+.25:LANE*c.dir,dir:c.dir,col:c.col,seen:c.stand||s<g.s?1:0,stop:c.stand?1:0})}
       const b=q.s;if(q.held)q.s+=q.v*q.dir*dt;else q.s=s;this.by(q,b,dt,g);if(q.stop&&!c.stand)q.held=1}
-    if(g.s>FINISH-150&&this.list.length<3&&!this.list.some(q=>q.parked))this.list.push({id:9,s:PARK[0],u:PARK[1],v:0,dir:1,col:[.42,.40,.34],parked:1,stop:1})}
+    if(g.way>g.end-150&&this.list.length<3&&!this.list.some(q=>q.parked))this.list.push({id:9,s:PARK[0],u:PARK[1],v:0,dir:1,col:[.42,.40,.34],parked:1,stop:1})}
+  // stones that lie on its side of the road: it drives round them
+  round(q){if(q.stop||q.parked)return;const w=s=>{let u=LANE*q.dir;for(const p of this.g?.rocks.spots||[])if(p.side===q.dir){const d=abs(s-p.at);if(d<34)u+=(q.dir*(p.in-1.15)-u)*(1-sst(7,34,d))}return u};q.u=w(q.s);q.yaw=atan2(w(q.s+1)-w(q.s-1),2)}
   // b: where it was a moment ago. whether it has hit the rider or gone by, and whether it has to brake for somebody who lies in the road
-  by(q,b,dt,g){const d0=b-g.ps,d1=q.s-g.s,du=abs(q.u-g.u);if(!g.crash&&!(g.safe>0)&&abs(d1)<2.55&&du<1.13)g.tumble(q);// a hard stop once somebody lies in the road ahead: the nose goes down, and comes back up as the car stands
+  by(q,b,dt,g){this.g=g;this.round(q);const d0=b-g.ps,d1=q.s-g.s,du=abs(q.u-g.u);if(!g.crash&&!(g.safe>0)&&abs(d1)<2.55&&du<1.13)g.tumble(q);// a hard stop once somebody lies in the road ahead: the nose goes down, and comes back up as the car stands
       const v0=q.v,far=(g.s-q.s)*q.dir;if(g.fall&&(g.fall.by===q||far>-2&&far<60)){q.v=max(0,q.v-(g.fall.by===q?11:8)*dt);q.stop=1}q.dip=ease(q.dip||0,clamp((v0-q.v)/dt,0,10)*.0036,q.v>0?9:6,dt);
       if(!q.seen&&d0>0&&d1<=0){q.seen=1;if(!g.crash&&du<2.45){const pts=round((2.6-du)*400*clamp(g.v/27,.2,1.3)/10)*10*g.link();g.score+=pts;g.passes+=pts;g.near={t:g.time,gap:max(0,du-1.13),pts};g.close=min(g.close,g.near.gap);g.events.push(['near',q])}}}
   step(dt,g){if(g.party){this.timed(dt,g);return}for(let id=0;id<this.cars.length;id++){const c=this.cars[id],ahead=c.at-g.s;let q=this.list.find(x=>x.id===id);
@@ -107,7 +112,7 @@ export class Traffic{
     // whoever came to fetch the rider stands past the line. it moves for nobody and pays nothing
     if(!g.endless&&g.s>FINISH-150&&this.list.length<3&&!this.list.some(q=>q.parked))this.list.push({id:9,s:PARK[0],u:PARK[1],v:0,dir:1,col:[.42,.40,.34],parked:1,stop:1})}
   // where each one stands in the world
-  view(){return this.list.map(q=>{const p=this.path.at(q.s);return{id:q.id,s:q.s,P:place(this.path,q.s,q.u,q.parked?profile(q.s,q.u):crown(q.u)),h:p.h+(q.dir<0?PI:0)-(q.parked?.05:0),g:p.g*q.dir+(q.dip||0),col:q.col,stop:q.stop?1:0,v:q.v}})}
+  view(){return this.list.map(q=>{const p=this.path.at(q.s);return{id:q.id,s:q.s,P:place(this.path,q.s,q.u,q.parked?profile(q.s,q.u):crown(q.u)),h:p.h+(q.dir<0?PI:0)-(q.parked?.05:0)+(q.yaw||0),g:p.g*q.dir+(q.dip||0),col:q.col,stop:q.stop?1:0,v:q.v}})}
 }
 // where the camera flies while the rider is tucked, by place on the road: metres to the rider's right, height, metres behind. it glides from one to the next.
 // from the right the whole tuck shows against the sun and the sea; from behind the road rushes at you, which is best with traffic
@@ -140,6 +145,10 @@ const Z=[0,.25,.5,.75,1];let plans=null;const pace=path=>plans=plans||Z.map(z=>{
 const enter=r=>{r.pose=null;r.moves.idle=1.3;if(RUN.ENTRY!=='tuck'){r.held=1;Object.assign(r.moves,{state:'in',t:1.3,w:1,show:1})}},stay=r=>()=>{r.saved=(r.saved||0)+1;r.u=clamp(r.u,-RHW+.05,RHW-.05);r.vu*=.3};
 // after how many seconds of a race somebody who rides fairly well comes to the place s, from a standing start
 const reach=(path,s)=>{const p=pace(path)[2],at=x=>p[clamp(x|0,0,p.length-1)];return 2.2+at(START[0]+AHEAD)-at(s)};
+// the same in a later round, and how long one round takes. the tunnel and what lies before the start are ridden at about UNDER m/s
+const UNDER=32,round_=path=>(path.ends.L-FINISH+START[0])/UNDER+reach(path,FINISH)-reach(path,START[0]+AHEAD),reached=(path,lap,s)=>reach(path,s)+lap*round_(path);
+// AGAIN: in a race of several rounds the cars of a round come once more every so many seconds, or whoever has fallen a few times would ride on an empty road
+const AGAIN=20;
 export class Mate{
   constructor(g){this.g=g;const r=this.r=new Ride(g.path,true),t=g.traffic;r.traffic={list:t.list,step(){},clear(){}};r.rocks=g.rocks;r.cones=g.cones;r.camera=()=>{};r.tumble=stay(r)}
   reset(){const g=this.g,r=this.r;r.endless=g.endless;r.who=riders.rival;r.reset(g.s+AHEAD,g.v+.5,g.u*.5);r.wx=g.wx?{step(){},get grip(){return g.wx.grip},get brake(){return g.wx.brake},pay:1}:null;r.pose=null;r.moves.idle=1.3;this.led=true;this.passed=0;this.z=null;this.given=0;this.by=this.o=0;if(g.s<START[0]+15)enter(r)}
@@ -185,8 +194,14 @@ export class Mate{
 }
 // ---------- the ride itself
 export class Ride{
-  constructor(path=new Path(),alone=false){this.path=path;this.alone=alone;this.who=alone?riders.rival:riders.me;this.traffic=new Traffic(this.path);this.rocks=new Rocks(this.path);this.cones=new Cones(this.rocks);this.ride=1;this.salt=0;this.mate=null;this.endless=false;this.more=0;   // endless: there is no finish, the road is closed to a ring (Path.close) and goes on and on, see wrap. more: how many more cars than usual come
+  constructor(path=new Path(),alone=false){this.path=path;this.alone=alone;this.who=alone?riders.rival:riders.me;this.traffic=new Traffic(this.path);this.rocks=new Rocks(this.path);this.cones=new Cones(this.rocks);this.ride=1;this.salt=0;this.mate=null;this.endless=false;this.rounds=1;this.wild=false;this.more=0;   // wild: every round has its cars, stones and cones in other places, see plan.
+    // endless: there is no finish, the road is closed to a ring (Path.close) and goes on and on, see wrap. more: how many more cars than usual come
     if(!alone)this.mate=new Mate(this);this.reset(...START)}
+  // rounds: how many times round a race with friends goes. with more than one the road is closed to a ring for it as well, and the line is crossed that many times. way: metres ridden, all rounds together. at which round one is. end: the metre of the last line
+  get loop(){return this.endless||this.rounds>1}
+  get way(){return this.s+(this.laps?this.laps*this.path.ends.L:0)}
+  get round(){return clamp(1+(this.way>FINISH&&this.path.ends?1+Math.floor((this.way-FINISH)/this.path.ends.L):0),1,this.rounds)}
+  get end(){return FINISH+(this.rounds>1?(this.rounds-1)*this.path.ends.L:0)}
   // everybody else on the road: the rival, or the friends of an online race (friends.js)
   // whichever of them is nearest, to be heard
   get beside(){let b=null;for(const m of this.mates)if(!m.gone&&(!b||abs(m.gap)<abs(b.gap)))b=m;return b}
@@ -196,7 +211,7 @@ export class Ride{
   // the player has chosen somebody else, or another rival
   swap(){this.who=riders.me;this.feel=this.manner();this.mate?.swap()}
   reset(s=START[0],v=START[1],u=START[2],lead=0){ // lead: how many seconds before the picture opens to stop
-    Object.assign(this,{s,u,v,vu:0,lean:0,slideW:0,slip:0,tuck:1,flick:0,down:0,thrown:-9,time:0,moves:new Moves(),score:0,slideM:0,slideRun:0,runPts:0,lastRun:null,slides:0,passes:0,mine:false,done:null,crash:0,fall:null,near:null,gaze:0,feel:this.manner(),ps:s,events:[],chain:0,chainT:-9,close:9,top:0});this.traffic.clear();this.wx=this.alone?null:RUN.weather?.(this)||null;this.back=0;this.laps=0;if(!this.alone){this.path.round(this.endless);this.plan()}
+    Object.assign(this,{s,u,v,vu:0,lean:0,slideW:0,slip:0,tuck:1,flick:0,down:0,thrown:-9,time:0,moves:new Moves(),score:0,slideM:0,slideRun:0,runPts:0,lastRun:null,slides:0,passes:0,mine:false,done:null,crash:0,fall:null,near:null,gaze:0,feel:this.manner(),ps:s,events:[],chain:0,chainT:-9,close:9,top:0});this.traffic.clear();this.wx=this.alone?null:RUN.weather?.(this)||null;this.back=0;this.laps=0;this.lines=[];if(!this.alone){this.path.round(this.loop);this.plan()}
     this.cam={s:s-3.1,u:u*.8,up:s===START[0]?OPENING.up:1.04,roll:-.03,fov:64,back:3.1,sh:0,look:0,side:s===START[0]?0:fly(s)[0],lv:s===START[0]?0:1};this.held=0;this.flick=0;this.down=0;
     // a run may begin in the tuck, on a straight, instead of in the middle of a slide
     if(s===START[0]&&RUN.ENTRY==='tuck'){this.cam.lv=1;this.cam.side=fly(s)[0];this.mate?.reset();this.time=-lead;for(let i=0;i<30;i++)this.camera(1/60);this.events.length=0;return}
@@ -206,28 +221,34 @@ export class Ride{
   // on an endless ride, in the middle of the tunnel: the place at the end of the ring is also the one at its beginning. everything goes on as it was, only the numbers change: places along the road by L, places in the world by D.
   // the stretch that comes gets other cars and another surprise. says what has moved, for the picture (move in main.js), or nothing
   wrap(){const e=this.path.ring;if(!e||this.alone||this.crash||this.s<e.out)return null;const L=e.L,c=this.cam,ids={},old=this.traffic.list,was=this.traffic.cars;this.laps++;this.s-=L;this.ps-=L;c.s-=L;if(c.h)c.h.step=Math.floor(this.s/5.5);
-    this.ride=max(2,this.ride+1);this.salt=Math.random()*1e5|0;this.more=min(3,this.laps);this.plan();const cars=this.traffic.cars=this.traffic.cars.slice();for(const q of old){q.s-=L;const k=was[q.id];ids[q.id]=cars.length;q.id=cars.length;cars.push({...k,at:(k?.at??q.s)-L})}
-    this.mate?.round(L);return{D:e.D,L,ids}}
+    this.ride=max(2,this.ride+1);if(!this.party)this.salt=Math.random()*1e5|0;this.more=min(3,this.laps);this.plan();const cars=this.traffic.cars=this.traffic.cars.slice();for(const q of old){q.s-=L;const k=was[q.id];ids[q.id]=cars.length;q.id=cars.length;cars.push({...k,at:(k?.at??q.s)-L})}
+    this.mate?.round(L);for(const f of this.party?.friends||[])f.round(L);return{D:e.D,L,ids}}
   // upright on the board, waiting for the start
   stand(){Object.assign(this.moves,{up:1,key:1,from:1,hold:2});this.tuck=0}
   wait(dt){this.time+=dt;this.ps=this.s;this.v=this.vu=0;this.moves.step(dt,0,1);this.acc=0;this.feel.step(dt,this);this.cam.back=4.7;this.camera(dt)}
   // back on the board after a fall in a race with friends: where he fell, slow, and for a moment no car touches him. what lay in the way there is gone
-  again(){const k={},s=min(this.s,this.fall.s+6,FINISH-20);for(const n of['time','score','slideM','slides','passes','close','top','chain','chainT'])k[n]=this[n];const on=this.parts.filter(w=>s<w.site.at-25);this.plan=()=>{};this.reset(max(s,START[0]+1),9,.3);delete this.plan;Object.assign(this,k,{mine:true,safe:2.5});this.parts=on;if(!on.length){this.rocks.clear([]);this.cones.set(null)}this.stand()}
+  again(){const k={},ring=this.path.ring,fin=this.rounds>1&&this.done,s=min(this.s,this.fall.s+6,fin?1e9:this.end-20-(this.way-this.s));for(const n of['laps','lines','time','score','slideM','slides','passes','close','top','chain','chainT'])k[n]=this[n];const on=this.parts.filter(w=>s<w.site.at-25);this.plan=()=>{};this.reset(ring&&this.laps?s:max(s,START[0]+1),9,.3);delete this.plan;if(fin)this.done=fin;Object.assign(this,k,{mine:true,safe:2.5});this.parts=on;this.rocks.free(s+22,!on.length);if(!on.length)this.cones.set(null);this.stand()}
   // what comes on this ride. it depends on two numbers only, so that the same ride can be ridden until Nico is beaten. ride: which one, 1 is where everybody begins. salt: another number, other rides
-  plan(){const n=this.ride,r=dice(n*104729+this.salt*7919+7);r();const any=l=>l[Math.min(l.length-1,r()*l.length|0)];
+  // wild: nothing comes where it came the round before. the places are drawn from all those one can see from afar, and stones lie in the road besides
+  plan(){const wild=this.wild,n=wild?max(2,this.ride):this.ride,S=wild?sights(this.path):null,r=dice(n*104729+this.salt*7919+7);r();const any=l=>l[Math.min(l.length-1,r()*l.length|0)];
     // the kinds take turns, in an order of their own for each salt. rocks were on the first ride, so they don't come first again, and the queue waits until the third
-    let kind,site,cars;const kinds=Object.keys(EVENTS).filter(k=>EVENTS[k].length);if(n<=1){kind=kinds[0];site=kind&&EVENTS[kind][0];cars=CARS}else{
+    let kind,site,cars,spots=[];const kinds=Object.keys(EVENTS).filter(k=>EVENTS[k].length);if(n<=1){kind=kinds[0];site=kind&&EVENTS[kind][0];cars=CARS}else{
       const o=dice(this.salt*7919+3);o();const l=kinds.map(k=>[o(),k]).sort((a,b)=>a[0]-b[0]).map(q=>q[1]),late=k=>k==='rocks'||k==='queue';while(l.length>2&&l.some(k=>!late(k))&&late(l[0]))l.push(l.shift());
       kind=l[(n-2)%Math.max(1,l.length)];site=kind&&any(EVENTS[kind]);
-      const busy=site?kind==='slow'?[site.at-110,site.at+90]:[site.at-85,site.at+(site.len||0)+85]:[0,0],free=p=>p<busy[0]||p>busy[1],pairs=PAIRS.filter(free),two=any(pairs);cars=[];
+      if(wild&&site&&kind!=='rocks'){const L=site.len||0,l=S.all.filter(s=>s>START[0]+190&&s+L<FINISH-60&&(!L||S.all.includes(s+20)&&S.all.includes(s+40)));if(l.length)site={...site,at:any(l)}}
+      const busy=site?kind==='slow'?[site.at-110,site.at+90]:[site.at-85,site.at+(site.len||0)+85]:[0,0],free=p=>(p<busy[0]||p>busy[1])&&!spots.some(q=>abs(q.at-p)<45);if(wild){const want=min(6,(this.ride>1?3:2)+(r()*1.99|0));for(let i=0;i<60&&spots.length<want;i++){const at=any(S.all)+(r()-.5)*4;if(at<busy[0]-30||at>busy[1]+30)if(!spots.some(q=>abs(q.at-at)<105)){const side=r()<.5?-1:1,to=this.party?2.2+.6*r():.1+1.5*r();spots.push({at,side,in:to,seed:r()*1e6|0,free:side>0?[-3.63,to-.12]:[.12-to,3.63]})}}}
+      const pairs=(wild?S.flat:PAIRS).filter(free),two=any(pairs);cars=[];
       if(kind==='queue'){const at=site.at+(r()-.5)*16,v=12.5+1.5*r(),b=at+36+6*r();cars.push({at,dir:1,v,col:any(PAINT)},{at:b,dir:1,v,keep:62,col:any(PAINT)},...(r()<.67?[{at:b+(r()-.5)*8,dir:-1,v:14.5,keep:62,col:any(PAINT)}]:[]))}
       if(kind==='works')cars.push({at:site.at+site.len*.62,dir:1,v:0,stand:1,col:[.50,.24,.02]},{at:site.at+site.len*.45,dir:-1,v:14.5,lock:95,col:any(PAINT)});
       if(kind==='slow')cars.push({at:site.at,dir:1,v:site.v,slow:1,col:any(PAINT)});
-      if(CARS[0]&&CARS[0].at<START[0]+90&&r()<.6)cars.push(CARS[0]);const want=(5+r()*2.99|0)+this.more,l2=MEET.filter(p=>free(p)&&p!==two).map(p=>[r(),p]).sort((a,b)=>a[0]-b[0]).map(q=>q[1]);if(two)l2.unshift(two);
-      for(const p of l2){if(cars.length>=want+(two?1:0))break;const at=p+(r()-.5)*(p===two?14:36);if(cars.some(c=>Math.abs(c.at-at)<46)||!free(at))continue;cars.push({at,dir:-1,v:13.5+2.5*r(),col:any(PAINT)});if(p===two)cars.push({at,dir:1,v:12+r(),col:any(PAINT)})}
+      if(!wild&&CARS[0]&&CARS[0].at<START[0]+90&&r()<.6)cars.push(CARS[0]);const want=(5+r()*2.99|0)+this.more,l2=(wild?S.all:MEET).filter(p=>free(p)&&p!==two).map(p=>[r(),p]).sort((a,b)=>a[0]-b[0]).map(q=>q[1]);if(two)l2.unshift(two);
+      for(const p of l2){if(cars.length>=want+(two?1:0))break;const at=p+(r()-.5)*(p===two?14:wild?5:36);if(cars.some(c=>Math.abs(c.at-at)<(wild?55:46))||!free(at))continue;cars.push({at,dir:-1,v:13.5+2.5*r(),col:any(PAINT)});if(p===two)cars.push({at,dir:1,v:12+r(),col:any(PAINT)})}
       cars.sort((a,b)=>a.at-b.at)}
     const f=n<=1?FLOCKS[0]:r()<.7?any(FLOCKS):0;this.birds=f?{s:f,age:-1,list:Array.from({length:7+r()*2.9|0},()=>{const s=f+(r()-.5)*13,u=-(3.05+1.45*r()**.7),p=this.path.at(s),q=place(this.path,s,u,crown(u));return{x:[q[0],q[1],q[2]],h:p.h-.42+(r()-.5)*1.1,k:.95+.2*r(),r:r(),wait:.45*r()*r()}})}:null;   // they go up when somebody comes near, and are out over the water before anyone is where they stood
-    this.now={kind,site,cars};this.parts=site?[{kind,site,past:kind==='slow'||kind==='queue'}]:[];this.traffic.cars=cars;this.rocks.clear(kind==='rocks'?[{...site}]:[]);this.cones.set(kind==='works'?site:null)}
+    if(this.party&&this.path.ring)cars=this.clocked(kind==='works'||kind==='slow'?cars.filter(c=>c.dir<0||c.stand||c.slow||abs(c.at-site.at)>520):cars);this.now={kind,site,cars};this.parts=site?[{kind,site,past:kind==='slow'||kind==='queue'}]:[];this.traffic.cars=cars;this.rocks.clear(kind==='rocks'?[{...site}]:[],spots);this.cones.set(kind==='works'?site:null)}
+  // the cars of this round, each with the second of the race at which it is in its place. in a race they drive by the clock and make way for nobody, so none goes the rider's way where cones or a slow car would stop it, and stones only lie so far in that a car gets by on its own side.
+  // who is early or late meets those that come AGAIN then. riders close behind each other go by the time of the first of them, so that they meet the same ones
+  clocked(cars){const t=s=>reached(this.path,this.laps,s),way=this.way;let T=this.time;for(let i=0;i<4;i++)for(const f of this.party.friends||[]){const q=this.party.when?.(f.id,way);if(q<T-1e-6&&q>T-5)T=q}const late=this.laps?Math.round((T-t(START[0])+(START[0]-this.s)/UNDER)/AGAIN)*AGAIN:0;return cars.map(c=>({...c,t:t(c.at)+late}))}
   // on the first road, for a person: where one car is to be overtaken just as another comes the other way, only the first of them is there
   ease(){const k=this.now;if(this.ride>1||!k)return;const l=k.cars;k.cars=this.traffic.cars=l.map(c=>c.dir<0&&!c.lock&&l.some(q=>q.dir>0&&q.at===c.at)?{...c,at:-999}:c)}
   // close passes and whatever else was got past, each within CHAIN seconds of the one before, count once, twice, three times. slides don't: who brakes most would have the longest chain
@@ -239,7 +260,8 @@ export class Ride{
   step(dt,inp){ // inp: steer -1..1 (right +), slide bool, tuck bool, side: force which hand goes down (+1 right)
     const P=this.path,p=P.at(this.s),v=this.v,k=p.k;this.time+=dt;this.ps=this.s;if(this.safe>0)this.safe-=dt;const W=this.wx;W?.step(dt,this);if(this.crash){this.crash+=dt;this.sprawl(dt);this.traffic.step(dt,this);if(!this.alone){this.rocks.step(dt,this);this.cones.step(dt,this)}this.mate?.step(dt);this.camera(dt);return}
     // over the line: up on the board, slowing down, on into the sun
-    if(!this.done&&!this.endless&&this.s>FINISH){this.done={t:this.time-(this.s-FINISH)/v};this.events.push(['finish'])}
+    // the line. on a road of several rounds it is crossed at the end of each, and lines keeps the second of every time
+    if(!this.done&&!this.endless&&this.way>FINISH+this.lines.length*(this.path.ring?this.path.ends.L:0)){const t=this.time-(this.way-FINISH-this.lines.length*(this.path.ring?this.path.ends.L:0))/v;this.lines.push(t);if(this.lines.length>=this.rounds){this.done={t};this.events.push(['finish'])}else this.events.push(['round',this.lines.length])}
     if(this.done){inp={steer:clamp((-.4-this.u)*.5-this.vu*.5,-.6,.6)}}
     let steer=inp.steer,sl=inp.slide&&v>7;
     // a tap throws the board out for a moment and pulls the line in, holding on is the long slide that burns speed. which of the two it was is known when the key comes up
@@ -369,7 +391,7 @@ export class Ride{
     if(!fall&&!e){const q=sub(sub(r.P,mul(r.f,.5)),at),R=nrm(cross(f,[0,0,1])),U=cross(R,f),a=-Math.atan2(dot(q,U),dot(q,f)),b=Math.atan(Math.tan(zoom*PI/360)*.5625)*FRAME,o=a-b,w=.05,x=o>w?o:o<-w?0:(o+w)**2/(4*w);if(x)f=nrm(sub(mul(f,cos(x)),mul(U,sin(x))))}
     const roll=c.roll+.009*wob(t,12,1.3)*(1-e)+.003*sh*wob(t,13,8)+(e?h.a[2]*e:0),R0=nrm(cross(f,[0,0,1])),U0=cross(R0,f),cr=cos(roll),sr=sin(roll);let R=add(mul(R0,cr),mul(U0,sr)),U=sub(mul(U0,cr),mul(R0,sr));
     if(e){if(!fall)h.fit=this.fit(r,at,R,U,f,Math.tan(zoom*PI/360));const[x,y]=h.fit||[0,0],turn=(a,b,q)=>[add(mul(a,cos(q)),mul(b,sin(q))),sub(mul(b,cos(q)),mul(a,sin(q)))];[f,R]=turn(f,R,x*e);[U,f]=turn(U,f,y*e)}
-    const o={who:this.who,ring:!!P.ring,t,r,c:{c:at,R,U,F:f,fov:zoom},cur:fall?fall.cur:this.moves.cursors(),life:fall?fall.life:this.life(),lean:fall?fall.lean:this.feel.bank.x,fall,depth:this.slideW,side:this.moves.clip?-1:1,v:this.v,rush:e*(GRASP[HAND.k]||0)*sst(12,27,this.v),cars:this.traffic.view(),mates:this.mates.filter(m=>m.seen).map(m=>m.view()),loose:this.alone?null:[...this.rocks.view(),...this.cones.view()],knocks:this.alone?null:this.rocks.hits,birds:this.birds,wx:this.wx?.view()};return RUN.shot?RUN.shot(this,o):o}
+    const o={who:this.who,ring:!!P.ring,t,r,c:{c:at,R,U,F:f,fov:zoom},cur:fall?fall.cur:this.moves.cursors(),life:fall?fall.life:this.life(),lean:fall?fall.lean:this.feel.bank.x,fall,depth:this.slideW,side:this.moves.clip?-1:1,v:this.v,rush:e*(GRASP[HAND.k]||0)*sst(12,27,this.v),cars:this.traffic.view(),mates:this.mates.filter(m=>m.seen).map(m=>m.view()),loose:this.alone?null:[...this.rocks.view(this),...this.cones.view()],knocks:this.alone?null:this.rocks.hits,birds:this.birds,wx:this.wx?.view()};return RUN.shot?RUN.shot(this,o):o}
 }
 // ---------- a rider that plays by itself: used before anyone takes over, and for test pictures
 const dodge=(g,u)=>{let lo=-9,hi=9;for(const q of g.traffic.list){if(q.parked)continue;const d=q.s-g.s;if(d<-3||d>(q.dir<0?95:46)+(g.room?25:0))continue;if(q.dir<0)lo=.05+(g.room||0);else hi=-.36-(g.room||0)}u=lo>hi?(lo+hi)/2+.15:clamp(u,lo,hi);

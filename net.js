@@ -1,7 +1,7 @@
 // The line to friends: a room on the server (server/worker.js) that passes on what each one says. A room has a code of five letters and takes four riders.
 // HOST: where the rooms are. ?net=local in the address: on this very computer, to work on them (npm run dev in server/)
 const HOST='ridgeline.ridgeline-game.workers.dev',LOCAL=new URLSearchParams(location.search).get('net')==='local'||location.host==='127.0.0.1:8787';
-export const BASE=LOCAL?'http://127.0.0.1:8787':HOST&&`https://${HOST}`,online=!!BASE,MOST=4,CODE=5;
+export const BASE=LOCAL?'http://127.0.0.1:8787':HOST&&`https://${HOST}`,online=!!BASE,MOST=4,CODE=5,ROUNDS=10;
 // what a friend is sent: it opens the game in the browser, on a phone or a computer, and goes straight into the room
 export const invite=code=>(LOCAL?BASE:`https://${HOST}`)+'/'+code;
 const WHY={none:'There is no race with this code.',full:'This race is full. Four can ride together.',lost:'The connection was lost.',off:'The race server can\'t be reached. Check your connection and try again.'};
@@ -17,14 +17,14 @@ export class Net{
     w.onmessage=e=>{if(typeof e.data!=='string'){const q=read(e.data);if(q)this.on.place(q.id,q);return}const d=JSON.parse(e.data);if(d.k==='pong')this.pong(d);else if(d.k==='no')fail(d.why);else if(d.k==='go')this.on.go(d);else if(d.k==='room'){this.state=d;if(!in_){in_=true;clearTimeout(late);yes(this)}this.on.room(d)}};
     w.onclose=()=>fail(in_?'lost':'off')})}
   say(o){if(this.w?.readyState===1)this.w.send(typeof o==='string'||o instanceof ArrayBuffer?o:JSON.stringify(o))}
-  tell(me){this.say({k:'me',...me})}
+  tell(me){this.say({k:'me',v:2,...me})}   // v: 2 knows races of several rounds
   // the server's clock is everybody's clock. of the last answers the quickest one says best how far this computer's is off
   ping(){if(performance.now()-this.heard>QUIET){this.w.onclose();return}this.say({k:'ping',t:performance.now()})}
   pong({t,now}){const n=this.heard=performance.now(),q=this.pings;q.push([n-t,now+(n-t)/2-n]);if(q.length>12)q.shift();const b=q.reduce((a,b)=>b[0]<a[0]?b:a);this.shift=b[1];this.trip=b[0]}
   get now(){return performance.now()+this.shift}
   close(){this.ended=true;clearInterval(this.beat);try{this.w?.close()}catch(e){}}
 }
-// where a rider is and what he is doing, in 24 bytes: kind, flags, steering, who (put in by the server), then second of the race, metres along the road, metres across it, speed, speed across
+// where a rider is and what he is doing, in 24 bytes: kind, flags, steering, who (put in by the server), then second of the race, metres ridden along the road, all rounds together, metres across it, speed, speed across
 const S=1,T=2,DOWN=4,RIGHT=8;
-export const pack=(g,a)=>{const b=new ArrayBuffer(24),v=new DataView(b);v.setUint8(0,1);v.setUint8(1,(g.held?S:0)|(a.tuck&&!g.held?T:0)|(g.crash?DOWN:0)|(g.held>0?RIGHT:0));v.setInt8(2,Math.round((a.steer||0)*127));[g.time,g.s,g.u,g.v,g.vu].forEach((x,i)=>v.setFloat32(4+i*4,x));return b};
+export const pack=(g,a)=>{const b=new ArrayBuffer(24),v=new DataView(b);v.setUint8(0,1);v.setUint8(1,(g.held?S:0)|(a.tuck&&!g.held?T:0)|(g.crash?DOWN:0)|(g.held>0?RIGHT:0));v.setInt8(2,Math.round((a.steer||0)*127));[g.time,g.way,g.u,g.v,g.vu].forEach((x,i)=>v.setFloat32(4+i*4,x));return b};
 const read=b=>{const v=new DataView(b);if(b.byteLength!==24||v.getUint8(0)!==1)return null;const f=v.getUint8(1),x=[0,1,2,3,4].map(i=>v.getFloat32(4+i*4));if(!x.every(Number.isFinite))return null;const c=(x,a,b)=>Math.min(b,Math.max(a,x));return{id:v.getUint8(3),slide:!!(f&S),tuck:!!(f&T),down:!!(f&DOWN),side:f&RIGHT?1:-1,steer:v.getInt8(2)/127,t:x[0],s:c(x[1],0,1e5),u:c(x[2],-60,60),v:c(x[3],0,60),vu:c(x[4],-30,30)}};

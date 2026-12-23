@@ -1,7 +1,7 @@
 // Rooms for up to four friends. A room has a code of five letters, and everybody in it hears where the others ride. Nothing is kept once they have left.
 // what goes to and fro: small JSON messages with a word in k, and while they race 24 bytes about fifteen times a second (net.js says what is in them), which are passed on unread
 import { DurableObject } from 'cloudflare:workers';
-const MOST = 4, LEAD = 5500, LATE = 45000, LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ', ROADS = ['coast', 'canyon'], KINDS = ['me', 'nico', 'aicha'];
+const MOST = 4, ROUNDS = 10, LEAD = 5500, LATE = 45000, LATER = 20000, LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ', ROADS = ['coast', 'canyon'], KINDS = ['me', 'nico', 'aicha'];
 // only the game itself may ask: the installed app, the game in the browser (dist-web, which this worker also gives out) and the page it is worked on with
 const OURS = /^(https:\/\/ridgeline\.ridgeline-game\.workers\.dev|https?:\/\/tauri\.localhost|tauri:\/\/localhost|http:\/\/(localhost|127\.0\.0\.1)(:\d+)?)$/;
 const say = (o, status = 200, origin = '*') => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json', 'access-control-allow-origin': origin, vary: 'origin' } });
@@ -40,8 +40,12 @@ export class Room extends DurableObject {
     return true;
   }
   async about() { const r = await this.ctx.storage.get('room'); return r && { road: r.road, riders: this.all.length, most: MOST, racing: this.racing(r) }; }
-  // a race is on until everybody who started has come down or left. nobody waits for the last one longer than LATE
-  racing(r) { const l = this.all.filter(([, a]) => a.in); return !!r?.race && l.some(([, a]) => !a.time) && !(r.race.first && Date.now() > r.race.first + LATE); }
+  // how many times round the next race goes. the first in the room chooses it. versions of the game from before there were rounds can't do more than one, so with one of those in the room it stays at that
+  rounds(r, l) { return l.every(([, a]) => a.v >= 2) ? r?.rounds || 1 : 1; }
+  // nobody waits for the last one longer than this: the more rounds, the farther apart they are
+  late(r) { return LATE + LATER * ((r.race.rounds || 1) - 1); }
+  // a race is on until everybody who started has come down or left, or it got too late
+  racing(r) { const l = this.all.filter(([, a]) => a.in); return !!r?.race && l.some(([, a]) => !a.time) && !(r.race.first && Date.now() > r.race.first + this.late(r)); }
   async fetch() {
     const r = await this.ctx.storage.get('room'), [mine, theirs] = Object.values(new WebSocketPair());
     const no = why => { theirs.accept(); theirs.send(JSON.stringify({ k: 'no', why })); theirs.close(4000, why); return new Response(null, { status: 101, webSocket: mine }); };
@@ -49,13 +53,13 @@ export class Room extends DurableObject {
     const used = this.all.map(([, a]) => a.id), id = [1, 2, 3, 4].find(i => !used.includes(i));
     if (used.length >= MOST || !id) return no('full');
     this.ctx.acceptWebSocket(theirs);
-    theirs.serializeAttachment({ id, since: Date.now(), name: '', who: 'me', wear: {}, here: false, in: false, time: 0 });
+    theirs.serializeAttachment({ id, since: Date.now(), name: '', who: 'me', wear: {}, here: false, in: false, time: 0, best: 0, last: null });
     return new Response(null, { status: 101, webSocket: mine });
   }
   // everybody is told who is in the room and how it stands
   async tell() {
-    const r = await this.ctx.storage.get('room'), l = this.all.filter(([, a]) => a.here), list = l.map(([, a]) => ({ id: a.id, name: a.name, who: a.who, wear: a.wear, in: a.in, time: a.time }));
-    for (const [w, a] of l) this.send(w, { k: 'room', you: a.id, host: list[0]?.id, road: r?.road, racing: this.racing(r), list });
+    const r = await this.ctx.storage.get('room'), l = this.all.filter(([, a]) => a.here), list = l.map(([, a]) => ({ id: a.id, name: a.name, who: a.who, wear: a.wear, v: a.v, in: a.in, time: a.time, best: a.best, last: a.last }));
+    for (const [w, a] of l) this.send(w, { k: 'room', you: a.id, host: list[0]?.id, road: r?.road, rounds: r?.rounds || 1, able: this.rounds(r, l), racing: this.racing(r), list });
   }
   send(w, o) { try { w.send(typeof o === 'string' || o instanceof ArrayBuffer ? o : JSON.stringify(o)); } catch (e) { } }
   async webSocketMessage(w, m) {
@@ -68,22 +72,27 @@ export class Room extends DurableObject {
     if (d.k === 'me') {
       a.name = String(d.name || '').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069]/g, '').trim().slice(0, 14) || 'Rider'; a.who = KINDS.includes(d.who) ? d.who : 'me'; a.wear = {};
       for (const k of ['shirt', 'sleeves', 'trousers', 'helmet', 'wheels']) if (Number.isInteger(d.wear?.[k]) && d.wear[k] >= 0 && d.wear[k] < 20) a.wear[k] = d.wear[k];
-      a.here = true; w.serializeAttachment(a); return this.tell();
+      a.v = d.v >= 2 ? 2 : 1; a.here = true; w.serializeAttachment(a); return this.tell();
     }
     const r = await this.ctx.storage.get('room'); if (!r) return;
+    if (d.k === 'rounds') {
+      if (this.all.find(([, b]) => b.here)?.[1].id !== a.id || !Number.isInteger(d.n) || d.n < 1 || d.n > ROUNDS || d.n === r.rounds) return;
+      r.rounds = d.n; await this.ctx.storage.put('room', r); return this.tell();
+    }
     if (d.k === 'go') {
       const l = this.all.filter(([, b]) => b.here); if (l[0]?.[1].id !== a.id || l.length < 2 || this.racing(r)) return;
       // who stands in front changes from race to race
-      r.round++; const ids = l.map(([, b]) => b.id), grid = ids.map((_, i) => ids[(i + r.round) % ids.length]); r.race = { at: now + LEAD, first: 0 }; await this.ctx.storage.put('room', r);
-      for (const [o, b] of l) { b.in = true; b.time = 0; o.serializeAttachment(b); }
-      await this.tell(); const go = { k: 'go', at: r.race.at, ride: 2 + dice(40), salt: dice(1e5), grid }; for (const [o] of l) this.send(o, go); return;
+      r.round++; const ids = l.map(([, b]) => b.id), grid = ids.map((_, i) => ids[(i + r.round) % ids.length]); r.race = { at: now + LEAD, first: 0, rounds: this.rounds(r, l) }; await this.ctx.storage.put('room', r);
+      for (const [o, b] of l) { b.in = true; b.time = b.best = 0; b.last = null; o.serializeAttachment(b); }
+      await this.tell(); const go = { k: 'go', at: r.race.at, ride: 2 + dice(40), salt: dice(1e5), grid, rounds: r.race.rounds }; for (const [o] of l) this.send(o, go); return;
     }
-    if (d.k === 'done' && a.in && !a.time && r.race && now > r.race.at + 20e3) {
-      a.time = Math.min(999, Math.max(20, +d.t || 999)); w.serializeAttachment(a);
-      if (!r.race.first) { r.race.first = now; await this.ctx.storage.put('room', r); await this.ctx.storage.setAlarm(now + LATE + 500); }
+    if (d.k === 'done' && a.in && !a.time && r.race && now > r.race.at + 20e3 * (r.race.rounds || 1)) {
+      // best: the quickest round. last: how it went, still to be seen in the room when everybody is back there
+      const n = r.race.rounds || 1; a.time = Math.min(999 * n, Math.max(20 * n, +d.t || 999 * n)); a.best = n > 1 && d.best > 5 ? Math.min(a.time, +d.best) : 0; a.last = { t: a.time, best: a.best, n }; w.serializeAttachment(a);
+      if (!r.race.first) { r.race.first = now; await this.ctx.storage.put('room', r); await this.ctx.storage.setAlarm(now + this.late(r) + 500); }
       return this.tell();
     }
-    if (d.k === 'out') { a.in = false; a.time = 0; w.serializeAttachment(a); return this.tell(); }
+    if (d.k === 'out') { a.in = false; a.time = a.best = 0; w.serializeAttachment(a); return this.tell(); }
   }
   async webSocketClose(w) { this.tally?.delete(w); w.serializeAttachment(null); try { w.close(); } catch (e) { } await this.tell(); if (!this.all.length) await this.ctx.storage.setAlarm(Date.now() + 3 * 60e3); }
   webSocketError(w) { return this.webSocketClose(w); }
