@@ -51,6 +51,8 @@ Tap the slide to tighten your line, hold it to slow down.
 
 Plain JavaScript modules and WebGPU, with no game engine and no libraries. The Windows app is a small [Tauri](https://tauri.app) shell around the same files.
 
+The road to Taghazout follows the real one. Roads and houses: © OpenStreetMap contributors (ODbL). Heights: Copernicus DEM GLO-30, © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA. Land cover: © ESA WorldCover project 2021 (CC BY 4.0). Skies, surfaces, rocks and trees: Poly Haven (CC0).
+
 To run it from the source, serve this folder with any static web server and open `index.html` in a browser that has WebGPU. To build the installer you need Node and Rust:
 
 ```

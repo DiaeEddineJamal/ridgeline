@@ -6,7 +6,7 @@ export const BASE=LOCAL?'http://127.0.0.1:8787':HOST&&`https://${HOST}`,online=!
 export const invite=code=>(LOCAL?BASE:`https://${HOST}`)+'/'+code;
 const WHY={none:'There is no race with this code.',old:'This race was made with another version of the game. Restart the game on both sides to update it, then make a new race.',full:'This race is full. Four can ride together.',lost:'The connection was lost.',off:'The race server can\'t be reached. Check your connection and try again.'};
 // MAP: the number of the roads as this version has them. it goes up when a road changes its shape, so that nobody races on another road than the rest. versions from before there was one count as 1
-const MAP=2;
+const MAP=3;
 export const why=k=>WHY[k]||WHY.off,tidy=s=>String(s||'').toUpperCase().replace(/[^A-Z]/g,'').slice(0,CODE);
 const ask=async(path,o)=>{const stop=new AbortController(),t=setTimeout(()=>stop.abort(),9000);try{const r=await fetch(BASE+path,{...o,signal:stop.signal}),d=await r.json();if(!r.ok)throw new Error(d.error);return d}catch(e){throw new Error(WHY[e.message]?e.message:'off')}finally{clearTimeout(t)}};
 export const open=async road=>(await ask(`/new?road=${road}&m=${MAP}`,{method:'POST'})).code,about=code=>ask(`/room/${code}?m=${MAP}`);

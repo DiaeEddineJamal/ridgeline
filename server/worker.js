@@ -1,7 +1,7 @@
 // Rooms for up to four friends. A room has a code of five letters, and everybody in it hears where the others ride. Nothing is kept once they have left.
 // what goes to and fro: small JSON messages with a word in k, and while they race 24 bytes about fifteen times a second (net.js says what is in them), which are passed on unread
 import { DurableObject } from 'cloudflare:workers';
-const MOST = 4, ROUNDS = 10, LEAD = 5500, LATE = 45000, LATER = 20000, LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ', ROADS = ['coast', 'canyon'], KINDS = ['me', 'nico', 'aicha'];
+const MOST = 4, ROUNDS = 10, LEAD = 5500, LATE = 45000, LATER = 20000, LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ', ROADS = ['coast', 'canyon', 'taghazout', 'agadir', 'khenifra'], KINDS = ['me', 'nico', 'aicha'];
 // only the game itself may ask: the installed app, the game in the browser (dist-web, which this worker also gives out) and the page it is worked on with
 const OURS = /^(https:\/\/ridgeline\.ridgeline-game\.workers\.dev|https?:\/\/tauri\.localhost|tauri:\/\/localhost|http:\/\/(localhost|127\.0\.0\.1)(:\d+)?)$/;
 const say = (o, status = 200, origin = '*') => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json', 'access-control-allow-origin': origin, vary: 'origin' } });

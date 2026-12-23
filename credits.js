@@ -1,0 +1,6 @@
+// Whose work the real roads are made from. These lines have to stay wherever the game goes: they are what the licences ask for
+export const CREDITS=[
+  ['Roads and houses','© OpenStreetMap contributors, under the Open Database License. openstreetmap.org/copyright'],
+  ['Heights of the land','Copernicus DEM GLO-30. © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA. All rights reserved.'],
+  ['What grows where','© ESA WorldCover project 2021. Contains modified Copernicus Sentinel data (2021) processed by the ESA WorldCover consortium. CC BY 4.0.'],
+  ['Skies, rocks and trees','Poly Haven, CC0.']];

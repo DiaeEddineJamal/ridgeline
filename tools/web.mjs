@@ -5,14 +5,14 @@
 // needs ImageMagick (magick)
 import {readFileSync as read,writeFileSync as write,mkdirSync as dir,rmSync,readdirSync as list,cpSync as cp,statSync,existsSync} from 'node:fs';
 import {createHash} from 'node:crypto';import {execFileSync} from 'node:child_process';
-const OUT='dist-web',HOME='https://ridgeline.ridgeline-game.workers.dev',KEEP='node_modules/.half/',HALF=/^(ta|tn|cd|cn|pd|pn)_\d+\.(webp|jpg)$/;
-const js=list('.').filter(f=>f.endsWith('.js')),files=[...js,...['assets','assets-canyon'].flatMap(d=>list(d).filter(f=>!f.endsWith('.txt')).map(f=>d+'/'+f))];
+const OUT='dist-web',HOME='https://ridgeline.ridgeline-game.workers.dev',KEEP='node_modules/.half/',HALF=/^(ta|tn|cd|cn|wd|wn|pd|pn)_\d+\.(webp|jpg)$/;
+const PLACES=list('.').filter(d=>/^assets/.test(d)),js=list('.').filter(f=>f.endsWith('.js')),files=[...js,...PLACES.flatMap(d=>list(d).filter(f=>!f.endsWith('.txt')).map(f=>d+'/'+f))];
 // the half ones are made once and kept
 dir(KEEP,{recursive:true});const half={};let less=0;
-for(const f of list('assets').filter(f=>HALF.test(f))){const id=createHash('sha1').update(read('assets/'+f)).digest('hex').slice(0,10),n=f.replace(/\.\w+$/,'')+'_half.webp',k=KEEP+id+'.webp',normal=/^.n/.test(f);
+for(const f of list('assets').filter(f=>HALF.test(f))){const id=createHash('sha1').update(read('assets/'+f)).digest('hex').slice(0,10),n=f.replace(/\.\w+$/,'')+'_half.webp',k=KEEP+id+'.webp',normal=/^.n_/.test(f);
   if(!existsSync(k))execFileSync('magick',['assets/'+f,'-filter','Box','-resize','50%','-quality',normal?'90':'86','-define','webp:method=6','-define','webp:alpha-quality=95',...(normal?['-define','webp:use-sharp-yuv=true']:[]),k]);half[f]=n;less+=statSync('assets/'+f).size-statSync(k).size;half[f+' ']=k}
 const hash=createHash('sha1');for(const f of files)hash.update(f).update(read(f));hash.update(JSON.stringify(half));const at=`a/${hash.digest('hex').slice(0,10)}/`,to=`${OUT}/${at}`;
-rmSync(OUT,{recursive:true,force:true});for(const d of['assets','assets-canyon'])dir(to+d,{recursive:true});
+rmSync(OUT,{recursive:true,force:true});for(const d of PLACES)dir(to+d,{recursive:true});
 for(const f of files)cp(f,to+f);for(const f in half)if(!f.endsWith(' '))cp(half[f+' '],`${to}assets/${half[f]}`);else delete half[f];
 // the icon has black corners: once cut to its middle, whole for systems that round it themselves (iPhone, Android, Mac), and once with corners one can see through
 const icon=(n,size,round)=>execFileSync('magick',['src-tauri/icons/icon.png','-shave','24x24','-resize','512x512!',...(round?['(','-size','512x512','xc:black','-fill','white','-draw','roundrectangle 0,0 511,511 92,92',')','-alpha','off','-compose','CopyOpacity','-composite']:['-alpha','off']),'-resize',`${size}x${size}`,`${OUT}/${n}`]);

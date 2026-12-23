@@ -1,0 +1,3 @@
+# the pictures the houses are made of, out of Poly Haven's scans (CC0, build/cache/ma/tex) and the sheet of windows and doors (build/blender/openings.py)
+T=build/cache/ma/tex; i=0; for n in painted_plaster_wall white_rough_plaster old_stone_wall clay_roof_tiles_02; do magick $T/${n}_d.jpg -resize ${1:-1024}x -quality 86 assets/wd_$i.jpg & magick $T/${n}_n.jpg -resize ${1:-1024}x -quality 90 assets/wn_$i.jpg & i=$((i+1)); done
+magick "$2/openings_d.png" -resize ${1:-1024}x -quality 90 assets/wd_4.jpg & magick "$2/openings_n.png" -resize ${1:-1024}x -sampling-factor 4:4:4 -quality 92 assets/wn_4.jpg & wait; ls -la assets/w[dn]_*
