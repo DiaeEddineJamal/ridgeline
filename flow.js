@@ -1,4 +1,4 @@
-// Flow: riding well makes fast. Carving from side to side in a rhythm, letting a slide go when the board points down the road again, passing close and riding in somebody's slipstream all fill it, the edge of the road and falls empty it. Spent (Shift or E, on a phone by itself when it is full), he folds up tighter and shoots ahead for some seconds.
+// Flow: riding well makes fast. Carving from side to side in a rhythm, letting a slide go when the board points down the road again, landing a trick clean, passing close and riding in somebody's slipstream all fill it, the edge of the road and falls empty it. Spent (Shift or E, on a phone by itself when it is full), he folds up tighter and shoots ahead for some seconds.
 // Only for whoever plays: the others ride by their own plan. all of it follows from the ride, so nothing here is drawn or random
 const {abs,min,max,sign}=Math,sst=(a,b,x)=>{x=min(1,max(0,(x-a)/(b-a)));return x*x*(3-2*x)};
 const RHYTHM=[.45,1.9],BURN=.27,PUSH=2.6,DRAFT=[2,17];

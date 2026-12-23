@@ -2,6 +2,7 @@
 import {Ride,START} from './game.js';
 import {RHW,clamp,sst} from './world.js';
 import {pack} from './net.js';
+import {FALL} from './ramps.js';
 const {abs,min,max,exp}=Math;
 export const PUSH=6,EVERY=1/15;   // PUSH: the speed everybody sets off with, m/s. EVERY: how often one says where one is, in seconds
 const QUIET=4;   // seconds without news after which a friend is no longer drawn: their line is down
@@ -9,7 +10,7 @@ const GRID=[.35,-1.05,1.75,-2.4];   // where on the road the first to the fourth
 // how long each round took, from the seconds at which the line was crossed, and the quickest of them
 export const splits=l=>(l||[]).map((t,i)=>t-(i?l[i-1]:0)),best=l=>l?.length?min(...splits(l)):0;
 class Friend{
-  constructor(g,at,p,u){Object.assign(this,{g,at,id:p.id,name:p.name,who:p.who,wear:p.wear,q:null,time:0,best:0,gone:false,lost:false,ds:0,du:0});const r=this.r=new Ride(g.path,true);r.who=p.who;r.party={friends:[]};r.rounds=g.rounds;r.traffic={list:[],step(){},clear(){}};r.camera=()=>{};r.tumble=()=>{r.u=clamp(r.u,-RHW-.15,RHW+.15);r.vu*=.3};this.base=60*at;this.put(START[0]+.01,0,u)}
+  constructor(g,at,p,u){Object.assign(this,{g,at,id:p.id,name:p.name,who:p.who,wear:p.wear,q:null,time:0,best:0,gone:false,lost:false,ds:0,du:0});const r=this.r=new Ride(g.path,true);r.who=p.who;r.party={friends:[]};r.rounds=g.rounds;r.traffic={list:[],step(){},clear(){}};r.ramps=g.ramps;r.camera=()=>{};r.tumble=()=>{r.u=clamp(r.u,-RHW-.15,RHW+.15);r.vu*=.3};this.base=60*at;this.put(START[0]+.01,0,u)}
   // a new beginning somewhere on the road. the rounds ridden so far stay
   put(s,v,u){const r=this.r,{laps,lines,done}=r;r.reset(s,v,u);r.stand();if(lines)Object.assign(r,{laps,lines,done})}
   // the metres they say they have ridden, as a place on the road: the one closest to the player, since on a closed road each place comes again every round (L metres)
@@ -23,10 +24,15 @@ class Friend{
     if(q.down){if(!r.crash){Object.assign(r,{s:at,u:q.u,v:q.v,vu:q.vu});Ride.prototype.tumble.call(r)}r.step(dt,q);r.events.length=0;return}
     if(r.crash||abs(at-r.s)>45){this.base+=r.time+1;this.lost=false;this.put(r.path.ring?at:max(at,START[0]+.01),q.v,q.u);r.vu=q.vu;this.ds=this.du=0}
     // where they are by now, if they went on as they last said
-    const old=clamp(t-q.t,0,.7),s=at+q.v*old,u=clamp(q.u+q.vu*min(old,.25),-RHW-.15,RHW+.15);r.v+=(q.v-r.v)*(1-exp(-dt*7));r.vu+=(q.vu-r.vu)*(1-exp(-dt*5));r.step(dt,q);r.events.length=0;
+    const old=clamp(t-q.t,0,.7),s=at+q.v*old,u=clamp(q.u+q.vu*min(old,.25),-RHW-.15,RHW+.15);r.v+=(q.v-r.v)*(1-exp(-dt*7));r.vu+=(q.vu-r.vu)*(1-exp(-dt*5));this.fly(q,old,dt);r.step(dt,{...q,trick:this.ask,hold:q.trick===this.on});r.events.length=0;
     // the rest of the way there on a soft spring: news that comes late or in a bunch moves them over without a jolt
     const pull=(k,e,w)=>{const c=this[k]=clamp(this[k]+(w*w*e-2*w*this[k])*dt,-9,9);return c*dt};r.s+=pull('ds',s+q.v*dt-r.s,3.6);r.u+=pull('du',u+q.vu*dt-r.u,6)}
-  view(){const r=this.r,f=r.fall;return{at:this.at,who:this.who,wear:this.wear,t:this.base+r.time,r:r.root(),cur:f?f.cur:r.moves.cursors(),life:f?f.life:r.life(),lean:f?f.lean:r.feel.bank.x,fall:f,v:r.v,s:r.s,grit:f?0:sst(2.45,2.95,r.u)*r.slideW,depth:r.slideW,side:r.moves.clip?-1:1}}
+  // they go over the same ramps here and leave the ground by themselves. whoever is said to be in the air and came past the ramp here is put where the jump would have them by now. a trick begins when they are first heard to do it, and again if they are still at it when it is over here
+  fly(q,old,dt){const r=this.r;this.ask=0;if(!q.air){this.on=0;return}
+    if(!r.air&&old<.3&&!r.ramps.on(r.s,r.u)){const b=r.ramps.list.find(b=>{const d=r.s-b.s-b.len;return !b.little&&d>0&&d<60});if(b){const t=(r.s-b.s-b.len)/max(8,r.v),vy=min(b.up,r.ramps.slope(b.s+b.len-.05,b.u)*r.v),y=b.h+vy*t-FALL*t*t/2;if(y>.4){r.y=y;r.vy=vy-FALL*t}}}
+    const busy=r.air?.turn||r.air?.grab;if(busy||q.trick!==this.on)this.rest=0;else this.rest+=dt;
+    if(r.air&&q.trick&&!busy&&(q.trick!==this.on||this.rest>.15)){this.ask=q.trick;this.on=q.trick}}
+  view(){const r=this.r,f=r.fall;return{at:this.at,who:this.who,wear:this.wear,t:this.base+r.time,r:f?r.root():r.turned(),cur:f?f.cur:r.moves.cursors(),life:f?f.life:r.life(),lean:f?f.lean:r.feel.bank.x,fall:f,v:r.v,s:r.s,grit:f?0:sst(2.45,2.95,r.u)*r.slideW,depth:r.slideW,side:r.moves.clip?-1:1}}
 }
 export class Room{
   // d: what the server said for the start, see worker.js
@@ -38,7 +44,7 @@ export class Room{
   place(id,q){const f=this.friends.find(f=>f.id===id);if(f&&(!f.q||q.t>=f.q.t))f.q=q}
   step(dt,t){const g=this.g;for(const f of this.friends){f.step(dt,t);
       // shoulder to shoulder: each computer pushes its own rider aside, and it is felt
-      const e=f.gap,x=f.r.u-g.u;if(t>0&&!f.gone&&!g.crash&&!g.done&&!f.r.crash&&abs(e)<1.15&&abs(x)<.62){const o=x<0?-1:1,k=.62-abs(x);g.vu-=o*k*30*dt;g.hit=max(g.hit||0,.22)}}
+      const e=f.gap,x=f.r.u-g.u;if(t>0&&!f.gone&&!g.crash&&!g.done&&!f.r.crash&&abs(e)<1.15&&abs(x)<.62&&abs(f.r.y-g.y)<1.2){const o=x<0?-1:1,k=.62-abs(x);g.vu-=o*k*30*dt;g.hit=max(g.hit||0,.22)}}
     if(t>0){this.pass(0,g.way,t);for(const f of this.friends)this.pass(f.id,f.r.way,t)}}
   send(a,now){if(now-this.sent<EVERY)return;this.sent=now;this.net.say(pack(this.g,a))}
   // at which second each of them came past every 10 m of the race, to tell how far apart they are

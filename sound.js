@@ -103,6 +103,9 @@ export class Sound{
     const h=this.shot('horn',this.sum,.55*Math.min(1,.5+.5*k),1.06,.5*side);h.r.setValueAtTime(1.06,t);h.r.exponentialRampToValueAtTime(.89,t+.3);h.g.setTargetAtTime(0,t+.35,.22);h.s.stop(t+1.6)}
   // the recordings of one kind take turns
   next(kind){const l=(KNOCKS[kind]||[]).filter(q=>this.rec[q]);this.turn[kind]=(this.turn[kind]??(Math.random()*l.length|0))+1;return l[this.turn[kind]%l.length]}
+  // the board leaves a ramp or a bump, and comes down again: k how hard, 0 to 1. the front wheels touch first
+  leap(){const n=this.a&&this.on&&this.next('joint');if(n){this.shot(n,this.sum,.55,.78,0);this.shot(n,this.sum,.45,.70,0,0,.05)}}
+  land(k){if(!this.a)return;if(!this.on)return this.syn?.thud(k);const n=this.next('joint'),m=this.next('road');if(n){this.shot(n,this.sum,1.3*k,.62,0);this.shot(n,this.sum,1.1*k,.56,0,0,.035)}if(m)this.shot(m,this.sum,.8*k,.6+.08*Math.random(),0,0,.01);if(!n&&!m)this.spare().thud(k)}
   // a pebble under a wheel: v is how hard
   pebble(v=1){const a=this.a;if(!a)return;if(!this.on)return this.syn?.thud(v);const n=this.next('pebble');n?this.shot(n,this.sum,1.1*v,.92+.2*Math.random(),.3*(Math.random()-.5)):this.spare().thud(v)}
   // the moment the ride ends: what he ran into
@@ -136,9 +139,11 @@ export class Sound{
     // weather
     {const w=g.wx,r=w?.rain||0,q=w?.wet||0,u=w?Math.max(0,w.gust):0;S(this.rainA?.g,.34*r,.4);S(this.rainB?.g,.55*r,.4);S(this.wetR?.g,on*.55*q*Math.pow(k,1.4)*(1+.7*d),.08);S(this.howl?.g,.62*u*u,.25);S(this.howlF?.frequency,300+330*u+60*wave(1.3,2.1),.2)}
     // wheels: pitch and level follow the speed; lifted off a little while they slide
-    S(this.rollA.g,on*.80*Math.pow(k,1.5)*(1-.45*d),on?.06:.025);S(this.rollB.g,on*.62*Math.pow(k,2)*(1-.45*d),on?.06:.025);S(this.rollA.r,low*(.62+.5*k),.1);S(this.rollB.r,low*(.55+.55*k),.1);S(this.rollF.frequency,1200+5200*k,.1);
+    const fly=on&&g.air?1:0,run=fly?0:on;   // in the air the wheels spin freely: only the wind is left, and it is louder
+    if(fly)S(this.windA.g,1.25*air*g1,.10);
+    S(this.rollA.g,run*.80*Math.pow(k,1.5)*(1-.45*d),on?.06:.025);S(this.rollB.g,run*.62*Math.pow(k,2)*(1-.45*d),on?.06:.025);S(this.rollA.r,low*(.62+.5*k),.1);S(this.rollB.r,low*(.55+.55*k),.1);S(this.rollF.frequency,1200+5200*k,.1);
     // joints and repairs in the road, each at its place: first the front wheels, then the back ones, together when the board stands across
-    {const a=this.s0+AXLES,b=g.s+AXLES;this.s0=g.s;let seen=.15;if(on&&v>4&&b-a<4)for(const q of MARKS)if(q[0]>a&&q[0]<=b&&g.u>q[1]&&g.u<=q[2])seen=Math.max(seen,q[3]);const c=seen>.15&&this.next('joint');if(c)for(const i of[0,1])this.shot(c,this.bed,(i?.26:.32)*(.3+.7*seen)*k*(1-.6*d),(i?.9:1)+.1*Math.random(),0,0,i*2*AXLES*(1-d)/v)}
+    {const a=this.s0+AXLES,b=g.s+AXLES;this.s0=g.s;let seen=.15;if(run&&v>4&&b-a<4)for(const q of MARKS)if(q[0]>a&&q[0]<=b&&g.u>q[1]&&g.u<=q[2])seen=Math.max(seen,q[3]);const c=seen>.15&&this.next('joint');if(c)for(const i of[0,1])this.shot(c,this.bed,(i?.26:.32)*(.3+.7*seen)*k*(1-.6*d),(i?.9:1)+.1*Math.random(),0,0,i*2*AXLES*(1-d)/v)}
     // the slide: bites as the board comes round, then follows how far sideways it is and how fast it still goes
     const hard=clamp(v/24,0,1.15),bite=clamp((d-this.w0)/Math.max(dt,.008)/6,0,1);this.w0=d;const s=Math.pow(d,1.3)*Math.pow(hard,1.7)*(1+.5*bite);
     S(this.slA.g,1.35*s*(1+.18*wave(5.3,8.9)),.03);S(this.slB.g,1.0*s*d*(1+.3*wave(3.7,7.1)),.03);S(this.slA.r,.74+.3*hard+.05*bite,.05);S(this.slB.r,.70+.34*hard,.05);S(this.puck?.g,1.1*sst(.35,.9,d)*hard*(1+.25*wave(6.1,11.3)),.03);S(this.puck?.r,.7+.35*hard,.05);
@@ -185,7 +190,7 @@ class Synth{
     const s=a.createBufferSource(),q=a.createBiquadFilter(),h=env(a.createGain(),v*n*(soft?.8:1),d*.6);s.buffer=this.noise;q.type='lowpass';q.frequency.value=(soft?700:4200)*(.4+.6*b.k);s.connect(q);q.connect(h);h.connect(p);s.start(t,Math.random());s.stop(t+d*1.5);
     if(b.on==='car'||b.on==='post')for(const f of b.on==='car'?[211,437,842,1190]:[410,1130,2215]){const c=a.createOscillator(),e=env(a.createGain(),v*.22,.09);c.frequency.value=f*(.96+.08*Math.random());c.connect(e);e.connect(p);c.start(t);c.stop(t+.25)}}
   set(g,dt){const a=this.a;if(!a)return;const t=a.currentTime,on=g.crash?0:1,k=clamp(g.v/28,0,1.25),d=on*clamp(g.slideW,0,1),S=(p,v,s=.06)=>p.setTargetAtTime(v,t,s),gu=1+.22*Math.sin(t*1.7)+.16*Math.sin(t*3.9+1),r=Math.random();
-    S(this.windG.gain,.55*k*k*gu);S(this.windF.frequency,300+620*k+60*Math.sin(t*2.3));S(this.airG.gain,.20*k*k*k*gu);S(this.rollG.gain,.55*on*k*(1-.35*d));S(this.rollF.frequency,140+240*k);S(this.humG.gain,.30*on*k*(1-.6*d));S(this.humF.frequency,90+g.v*7.2);
+    S(this.windG.gain,.55*k*k*gu);S(this.windF.frequency,300+620*k+60*Math.sin(t*2.3));S(this.airG.gain,.20*k*k*k*gu);S(this.rollG.gain,(g.air?0:.55)*on*k*(1-.35*d));S(this.rollF.frequency,140+240*k);S(this.humG.gain,.30*on*k*(1-.6*d));S(this.humF.frequency,90+g.v*7.2);
     const s=d*clamp(g.v/20,0,1.1);S(this.scrG.gain,.42*s*(.85+.3*r),.03);S(this.scrF.frequency,1150+38*g.v+160*r,.05);S(this.sqG.gain,.95*s*(.6+.5*Math.sin(t*23)+.3*r)+.30*on*(g.strain||0)*Math.max(0,Math.sin(t*35.2)),.015);S(this.sqF.frequency,640+13*g.v+90*Math.sin(t*5.1),.05);S(this.pkG.gain,.10*s*(.7+.6*r),.03);S(this.seaG.gain,.13);
     if(!on)for(const b of this.ear.blows(g,t))this.hit(b);const q=on?null:this.ear.drag(g),c0=on?null:this.ear.scuffs(dt),rub=q&&q.v>.5?Math.pow(clamp(q.v/15,0,1.2),.9):0;S(this.dragG.gain,q?.55*(rub*(q.road+q.earth)+SCUFF*(c0.road+c0.earth)):0,.02);if(rub)S(this.dragF.frequency,(q.road>q.earth?1500:520)*(.6+.5*rub),.05);
     // the nearest car: louder as it comes, its pitch drops as it goes past
