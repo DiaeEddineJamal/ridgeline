@@ -10,6 +10,10 @@ use tauri_plugin_updater::UpdaterExt;
 #[derive(Default)]
 struct Ready(Mutex<Option<(String, PathBuf)>>, Mutex<bool>);
 
+// one that is being downloaded: its version, how many bytes of it are here, and of how many
+#[derive(Default)]
+struct Coming(Mutex<Option<(String, u64, u64)>>);
+
 // whether the game fills the screen is kept in a small file, since the window is there before the page
 fn screen_file(app: &AppHandle) -> Option<PathBuf> {
     app.path().app_config_dir().ok().map(|d| d.join("window"))
@@ -41,6 +45,11 @@ fn update(ready: State<Ready>) -> Option<String> {
 }
 
 #[tauri::command]
+fn coming(coming: State<Coming>) -> Option<(String, u64, u64)> {
+    coming.0.lock().unwrap().clone()
+}
+
+#[tauri::command]
 fn restart(app: AppHandle, ready: State<Ready>) {
     *ready.1.lock().unwrap() = true;
     app.exit(0)
@@ -49,13 +58,16 @@ fn restart(app: AppHandle, ready: State<Ready>) {
 // asks GitHub for a newer version and downloads it while the game goes on. the plugin refuses whatever isn't signed with our key
 // small: only the program, and beforehand the pictures that are new (files.rs). if that fails, the whole of it, which is what versions up to 1.0.6 and new players get
 async fn look(app: AppHandle, here: Arc<List>) -> Result<(), Fail> {
-    if let Err(e) = get(&app, Some(&here)).await {
+    let mut done = get(&app, Some(&here)).await;
+    if let Err(e) = &done {
         eprintln!("not in parts: {e}");
-        get(&app, None).await?;
+        done = get(&app, None).await;
     }
-    Ok(())
+    *app.state::<Coming>().0.lock().unwrap() = None;
+    done
 }
 
+const SMALL: u64 = 4_000_000;
 type Fail = Box<dyn std::error::Error + Send + Sync>;
 
 async fn get(app: &AppHandle, small: Option<&List>) -> Result<(), Fail> {
@@ -66,18 +78,39 @@ async fn get(app: &AppHandle, small: Option<&List>) -> Result<(), Fail> {
         ask = ask.target("windows-x86_64-small");
     }
     let new = ask.build()?.check().await?;
+    let coming = app.state::<Coming>();
+    let more = |n: u64| {
+        if let Some(c) = coming.0.lock().unwrap().as_mut() {
+            c.1 += n;
+        }
+    };
     if let Some(here) = small {
         match &new {
             Some(new) => {
                 let next: List = serde_json::from_value(new.raw_json["pack"].clone())?;
                 files::tidy(&[here, &next]);
-                files::bring(&next).await?;
+                // the installer comes after them, and only then says how big it is. it is about this big
+                *coming.0.lock().unwrap() = Some((new.version.clone(), 0, files::missing(&next) + SMALL));
+                files::bring(&next, more).await?;
             }
             None => files::tidy(&[here]),
         }
     }
     if let Some(new) = new {
-        let bytes = new.download(|_, _| {}, || {}).await?;
+        let mut first = true;
+        let bytes = new
+            .download(
+                |n, all| {
+                    if std::mem::take(&mut first) {
+                        let mut c = coming.0.lock().unwrap();
+                        let had = c.as_ref().filter(|_| small.is_some()).map_or(0, |c| c.1);
+                        *c = Some((new.version.clone(), had, had + all.unwrap_or(SMALL)));
+                    }
+                    more(n as u64);
+                },
+                || {},
+            )
+            .await?;
         fs::create_dir_all(&dir)?;
         let file = dir.join(format!("Ridgeline-{}-setup.exe", new.version));
         fs::write(&file, bytes)?;
@@ -101,7 +134,8 @@ fn main() {
         }))
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(Ready::default())
-        .invoke_handler(tauri::generate_handler![full, is_full, quit, update, restart])
+        .manage(Coming::default())
+        .invoke_handler(tauri::generate_handler![full, is_full, quit, update, coming, restart])
         .setup(move |app| {
             let h = app.handle().clone();
             let full = screen_file(&h).and_then(|f| fs::read_to_string(f).ok()).map_or(true, |s| s != "window");

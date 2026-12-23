@@ -115,6 +115,7 @@ export async function play({level,frame,stats,D,cv,say,Q,setSize,cut,move,ts,lig
     ['Win the race to Taghazout','race','taghazout',t=>t.r>1,t=>t.t?`Your best time is ${t.t.toFixed(1)} s.`:'First one to the sea.'],
     ['Win the race to Agadir','race','agadir',t=>t.r>1,t=>t.t?`Your best time is ${t.t.toFixed(1)} s.`:'First one to the marina.'],
     ['Win the race in Khenifra','race','khenifra',t=>t.r>1,t=>t.t?`Your best time is ${t.t.toFixed(1)} s.`:'First one to the springs.']];
+  const part_=()=>`Downloading update  ${Math.floor(app.coming.part*100)}%`;
   const onOff=(t,on,flip,note)=>({t,v:on?'On':'Off',turn:flip,note});
   // who rides: the name over the player's head and whom they race. both show on the two riders behind the menu at once
   const naming=go=>({t:'Your name',field:{value:riders.typed,max:LONGEST,hint:riders.plain,set:s=>{riders.name=s}},note:'It stands over your head on the road.',go}),
@@ -130,7 +131,7 @@ export async function play({level,frame,stats,D,cv,say,Q,setSize,cut,move,ts,lig
   const skies=()=>({t:'Weather',v:SKIES[sky_()][0],note:SKIES[sky_()][1],turn:d=>{const k=Object.keys(SKIES);skyTo(k[(k.indexOf(sky_())+d+k.length)%k.length])}}),daytime=()=>({t:'Time of day',v:TIMES[hour()].word,note:TIMES[hour()].note+(hour()!==LIT?phone?' It is loaded when you start the ride.':' It changes while you ride.':''),turn:d=>{const k=Object.keys(TIMES);chooseTime(k[(k.indexOf(hour())+d+k.length)%k.length])}});
   const PAGES={
     hello:{title:'Who is riding?',items:()=>[naming(()=>M.move(1)),rider(),rival(),{t:'Ready',gap:true,note:'You can change both later, under Play and Settings.',go:ready}]},
-    main:{items:()=>[{t:'Play',note:`Race ${riders.them}, or ride without a finish line`,go:()=>M.to('play')},{t:'Challenges',note:tally(),go:()=>M.to('goals')},{t:'Customize',note:'Rider, clothes, helmet and wheels',go:()=>M.to('wear')},{t:'Settings',note:'Picture, sound and controls',go:()=>M.to('settings')},...(app?.next?[{t:'Update ready',note:`Version ${app.next}. The game restarts once, or it updates by itself when you quit.`,go:()=>app.restart()}]:[]),...(install.way?[{t:'Install the game',note:install.note,go:()=>install.way==='ask'?install.ask().then(redraw):M.to('install')}]:[]),...(phone?[]:[{t:'Quit',gap:true,go:()=>M.to('quit')}])]},
+    main:{items:()=>[{t:'Play',note:`Race ${riders.them}, or ride without a finish line`,go:()=>M.to('play')},{t:'Challenges',note:tally(),go:()=>M.to('goals')},{t:'Customize',note:'Rider, clothes, helmet and wheels',go:()=>M.to('wear')},{t:'Settings',note:'Picture, sound and controls',go:()=>M.to('settings')},...(app?.next?[{t:'Update ready',note:`Version ${app.next}. The game restarts once, or it updates by itself when you quit.`,go:()=>app.restart()}]:app?.coming?[{t:part_(),coming:true,off:true,note:`Version ${app.coming.version}. You can ride meanwhile.`}]:[]),...(install.way?[{t:'Install the game',note:install.note,go:()=>install.way==='ask'?install.ask().then(redraw):M.to('install')}]:[]),...(phone?[]:[{t:'Quit',gap:true,go:()=>M.to('quit')}])]},
     play:{title:'Play',items:()=>{const t=kept_(where),shut=!isOpen(where),why='Win the race on the coast to open the canyon.';return[
       {t:`Race ${riders.them}`,off:shut,note:shut?why:`First one to the bottom, with three tries from where you fall. Difficulty: ${SKILLS[skill][0].toLowerCase()}.`+(t.t?` Your best time is ${t.t.toFixed(1)} s.`:''),go:()=>start('race',where)},
       {t:'Endless',off:shut,note:shut?why:'No finish line. After a fall you go on from there, five times.'+(t.e?` Your farthest is ${far(t.e)}.`:''),go:()=>start('endless',where)},...(online?[{t:'Race friends',note:'A live race for two to four, each on their own computer or phone.',go:()=>{trouble='';M.to('friends')}}]:[]),
@@ -161,7 +162,8 @@ export async function play({level,frame,stats,D,cv,say,Q,setSize,cut,move,ts,lig
   // a page may only close itself if a script opened it. where the browser refuses, the game stops drawing and says so
   const quit=()=>{if(app){app.quit();return}if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});window.close();setTimeout(()=>{paused=true;snd.rest(true);M.open('bye')},250)};
   const M=new Menu(PAGES,{leave:n=>{if(n==='pause')hold(false);else if(n==='bye')home();else if(n==='hello')ready()}});try{if(localStorage.getItem('low-sun-sound')==='0')snd.off=true}catch(e){}
-  app?.watch(()=>{if(M.on&&!M.writing)M.draw()});install.watch(redraw);
+  // while an update comes in only its number changes, so that the lines stay where they are under somebody's finger
+  app?.watch(only=>{if(!M.on||M.writing)return;const i=only?M.items.findIndex(q=>q.coming):-1;if(i>=0)M.list.children[i].querySelector('span').textContent=part_();else if(!only)M.draw()});install.watch(redraw);
   document.addEventListener('fullscreenchange',()=>{if(M.on)M.draw()});
   addEventListener('keydown',e=>{if(e.metaKey||e.ctrlKey||e.altKey)return;const k=K[e.code];if(k)padIn=false;if(M.on){if(M.key(e)){e.preventDefault();snd.wake();return}if(M.writing||e.code!=='KeyF'&&e.code!=='KeyM')return}else if(k){e.preventDefault();if(!e.repeat){used.delete(k);if(ARROW[k])trick_(ARROW[k],down.has('s'),k)}down.add(k);take(e.repeat,k);return}if(e.repeat)return;if(e.code==='KeyN'&&ended&&panel.shown&&!$('e_next').hidden){go(NEXT.name);return}
     if(room&&/^Key[COTK]$/.test(e.code))return;

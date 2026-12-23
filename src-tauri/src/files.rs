@@ -51,8 +51,14 @@ fn net() -> Result<reqwest::Client, Fail> {
     Ok(reqwest::Client::builder().user_agent("Ridgeline").connect_timeout(Duration::from_secs(15)).read_timeout(Duration::from_secs(30)).build()?)
 }
 
-// everything on a list that isn't here yet, six at a time, each tried three times. what has come stays, so the next start goes on from there
-pub async fn bring(list: &List) -> Result<(), Fail> {
+// how many bytes of a list aren't here yet
+pub fn missing(list: &List) -> u64 {
+    let mut seen = HashSet::new();
+    list.files.values().filter(|(id, size)| !there(id, *size) && seen.insert(id)).map(|f| f.1).sum()
+}
+
+// everything on a list that isn't here yet, six at a time, each tried three times. what has come stays, so the next start goes on from there. came: told the size of each file that is here now
+pub async fn bring(list: &List, came: impl Fn(u64)) -> Result<(), Fail> {
     if !list.sound() {
         return Err("a list that can't be right".into());
     }
@@ -69,12 +75,12 @@ pub async fn bring(list: &List) -> Result<(), Fail> {
                     break;
                 }
             }
-            last
+            last.map(|_| size)
         }
     }))
     .buffer_unordered(6);
     while let Some(r) = all.next().await {
-        r?;
+        came(r?);
     }
     Ok(())
 }
