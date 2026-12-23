@@ -5,3 +5,5 @@ src-tauri/gen/
 *.key
 .wrangler/
 dist-web/
+build/tracer/target/
+build/cache/
