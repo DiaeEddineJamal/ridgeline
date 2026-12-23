@@ -38,7 +38,7 @@ const halton=(i,b)=>{let f=1,r=0;while(i>0){f/=b;r+=f*(i%b);i=Math.floor(i/b)}re
 // everything the page needs, with a percentage on screen. a file that stops arriving is asked for again, and only the third failure is an error
 // WEB: written into the page by tools/web.mjs. at: the folder all files lie in there, half: the textures that are there at half their width as well, less: how many bytes that saves
 const WEB=window.WEB||{at:'',half:{}};
-const PACKED=true;let TOTAL={"coast":88094630,"canyon":77550567}[RUN.name]||0;let stage='',come=0;const progress=n=>{come+=n;if(stage)say(TOTAL?`${stage}, ${Math.min(99,Math.floor(come/TOTAL*100))}%`:stage)},mark=t=>LOAD.push([t,performance.now()/1e3]),phase=t=>{stage=t;progress(0);mark(t)},LOAD=window.LOAD=[];
+const PACKED=true;let TOTAL={"coast":88197917,"canyon":81870155}[RUN.name]||0;let stage='',come=0;const progress=n=>{come+=n;if(stage)say(TOTAL?`${stage}, ${Math.min(99,Math.floor(come/TOTAL*100))}%`:stage)},mark=t=>LOAD.push([t,performance.now()/1e3]),phase=t=>{stage=t;progress(0);mark(t)},LOAD=window.LOAD=[];
 // what belongs to one place lies in a folder of its own
 const dirOf=n=>RUN.own?.test(n)?RUN.dir:'assets/';
 const bytes=async n=>{for(let t=1;;t++){const ac=new AbortController();let clock,got=0;const wait=()=>{clearTimeout(clock);clock=setTimeout(()=>ac.abort(),2e4)};

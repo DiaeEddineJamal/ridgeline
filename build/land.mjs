@@ -27,8 +27,8 @@ export async function land(name){const R=(await import(`../run-${name}.js`)),run
   if(sea)for(let j=0;j<gy;j++)for(let i=0;i<gx;i++){const k=j*gx+i;if(isNaN(base[k])){const h=sea(x0+i*C,y0+j*C,fbm);if(h!==null)base[k]=h}}
   fill(base,gx,gy);
   // the country of the new road: drawn from the way the road takes on the whole, not from what lies round it
-  if(run.RANGE){const T=[];{const w=260;for(let s=0;s<=N;s+=20){let x=0,y=0,z=0,n=0;for(let q=max(0,s-w);q<=min(path.len,s+w);q+=20){const p=path.at(q);x+=p.x;y+=p.y;z+=p.z;n++}T.push([x/n,y/n,z/n])}const p=path.at(0);T.unshift([p.x-20,p.y-60,p.z+20],[p.x,p.y,p.z])}
-    for(let j=0;j<gy;j++)for(let i=0;i<gx;i++){const k=j*gx+i,x=x0+i*C,y=y0+j*C;if(seen[k]&&!oldFar[k])continue;const h=run.RANGE(x,y,T,base[k],fbm);if(h!==null)base[k]=h}}
+  if(run.RANGE){const T=[];{const w=260;for(let s=0;s<=N;s+=20){let x=0,y=0,z=0,n=0;for(let q=max(0,s-w);q<=min(path.len,s+w);q+=20){const p=path.at(q);x+=p.x;y+=p.y;z+=p.z;n++}T.push([x/n,y/n,z/n,s])}const p=path.at(0);T.unshift([p.x-20,p.y-60,p.z+20,-60],[p.x,p.y,p.z,0])}
+    for(let j=0;j<gy;j++)for(let i=0;i<gx;i++){const k=j*gx+i,x=x0+i*C,y=y0+j*C;if(seen[k]&&!oldFar[k])continue;const h=run.RANGE(x,y,T,base[k],fbm,oldFar[k]?oldNear(x,y):1e9,path.at(0).h);if(h!==null)base[k]=h}}
   {const t=new Float32Array(G);for(let n=0;n<24;n++){t.set(base);for(let j=1;j<gy-1;j++)for(let i=1;i<gx-1;i++){const k=j*gx+i;if(!seen[k]||oldFar[k])base[k]=(t[k]*2+t[k-1]+t[k+1]+t[k-gx]+t[k+gx])/6}}}
   for(let k=0;k<G;k++){const i=k%gx,j=(k-i)/gx,x=x0+i*C,y=y0+j*C,s=S[k];F[k]=base[k];if(s>=0&&s<N-2&&D[k]<46){const p=path.at(s),u=(x-p.x)*Math.cos(p.h)-(y-p.y)*Math.sin(p.h),along=(x-p.x)*Math.sin(p.h)+(y-p.y)*Math.cos(p.h);if(abs(along)<6){fix[k]=1;F[k]=p.z+W.profile(s,u)}}else if(seen[k]&&!oldFar[k])fix[k]=1}
   // from there the rest is drawn up or down: the difference to the old land dies away over some hundred metres. coarse to fine, then a last smoothing at full size

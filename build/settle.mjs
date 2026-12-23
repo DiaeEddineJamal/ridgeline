@@ -1,0 +1,13 @@
+// The finished ground as triangles, to ask how high it lies: what grows and lies on it is let down to it.
+const C=8;
+export class Ground{constructor(){this.g=new Map();this.t=[]}
+  put(V,I){const{t:T,g:G}=this;for(let t=0;t<I.length;t+=3){const a=I[t]*12,b=I[t+1]*12,c=I[t+2]*12,n=T.length;T.push(V[a],V[a+1],V[a+2],V[b],V[b+1],V[b+2],V[c],V[c+1],V[c+2]);const i1=Math.floor(Math.max(V[a],V[b],V[c])/C),j1=Math.floor(Math.max(V[a+1],V[b+1],V[c+1])/C),i0=Math.floor(Math.min(V[a],V[b],V[c])/C),j0=Math.floor(Math.min(V[a+1],V[b+1],V[c+1])/C);if((i1-i0)*(j1-j0)>4000)continue;for(let i=i0;i<=i1;i++)for(let j=j0;j<=j1;j++){const k=(i+4096)*8192+j+4096,l=G.get(k);l?l.push(n):G.set(k,[n])}}}
+  strip({V,C:c,rows}){const I=new Uint32Array((rows-1)*(c-1)*6);let n=0;for(let r=0;r<rows-1;r++)for(let q=0;q<c-1;q++){const a=r*c+q;I[n++]=a;I[n++]=a+1;I[n++]=a+c+1;I[n++]=a;I[n++]=a+c+1;I[n++]=a+c}this.put(V,I)}
+  // the highest ground below z+up. null: none
+  at(x,y,z=1e9,up=3){const T=this.t;let h=null;for(const o of this.g.get((Math.floor(x/C)+4096)*8192+Math.floor(y/C)+4096)||[]){const ax=T[o],ay=T[o+1],bx=T[o+3]-ax,by=T[o+4]-ay,cx=T[o+6]-ax,cy=T[o+7]-ay,d=bx*cy-by*cx;if(Math.abs(d)<1e-9)continue;const X=x-ax,Y=y-ay,u=(X*cy-Y*cx)/d,v=(bx*Y-by*X)/d;if(u<-1e-5||v<-1e-5||u+v>1.00001)continue;const a=T[o+2]+(T[o+5]-T[o+2])*u+(T[o+8]-T[o+2])*v;if(a<=z+up&&(h===null||a>h))h=a}return h}}
+// inst: what stands beside the new road [s,x,y,z,size,...]. wood: what stands farther off, as it is written. gives back which of the old road's own things have lost their ground
+export function settle(G,inst,wood,olds){const{far,S,J,B,say}=G,g=new Ground();for(const q of Object.values(S))g.strip(q);for(const q of olds)g.strip(q);g.put(far.V,far.I);g.put(far.OV,far.OI);let low=0,out=0;
+  const deep=k=>/^(block|boul|crag)/.test(k)?.6:0;for(const k of Object.keys(inst)){if(!/^(tree|fir|shrub|bush|block|boul|crag|g[A-E]$|stone|chip|shard|rock)/.test(k))continue;inst[k]=inst[k].filter(q=>{const h=g.at(q[1],q[2],q[3]);if(h===null)return true;const d=q[3]-h-deep(k)*q[4];if(d<=.12)return true;if(d>9){out++;return false}q[3]-=d;low++;return true})}
+  for(const k of Object.keys(wood))wood[k]=wood[k].filter(r=>{const F=new Float32Array(r.buffer,r.byteOffset,7),h=g.at(F[0],F[1],F[2],12);if(h===null)return true;const d=F[2]-h;if(d>40){out++;return false}if(d>.1||d<-1.6){F[2]=h-.35;low++}return true});
+  const lost=(k,F,i)=>{if(!/^(tree|fir|shrub|bush|g[A-E]$)/.test(k))return false;const c=far.at(F[i*7],F[i*7+1]);const h=g.at(F[i*7],F[i*7+1],F[i*7+2]),d=h===null?9:F[i*7+2]-h;return c>=0&&far.mine[c]?d>.5:h!==null&&d>2.9};
+  say('let down',low,'left out',out);return lost}

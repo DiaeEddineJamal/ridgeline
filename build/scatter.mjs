@@ -11,7 +11,11 @@ export function copies(G){const{J,B,N,path,W,S,surface,near,lit,say,reach,h2f,f2
       const e=was[floor((s-N)/BL)*2+(u>0?1:0)];if(e&&s-N<end)(e.l||(e.l=[])).push([k,s-N-e.s,abs(u),F[i*7+2],F[i*7+3],I[i*7+4],I[i*7+5],I[i*7+6],s-N])}}
   const pick=[];for(let s=0,n=0;s<N;s+=BL)for(const o of[-1,1]){n++;const p=shape(s+BL/2,o),k=path.at(s+BL/2).k*o;let best=null,bd=1e9;for(const e of was){if(!e.l)continue;let d=0;p.forEach((z,i)=>{if(z!==null)d+=abs(z-e.p[i])/(1+.18*US[i])});d+=30*abs(k-e.k*e.o)+1.1*H(s,o,e.s)+(e.o===o?0:.25)+3*max(0,1-(s-e.used)/170);if(d<bd){bd=d;best=e}}best.used=s;pick.push([s,o,best])}
   let n=0,lost=0;const Q=[],L_=[];for(const[s0,o,e]of pick)for(const[k,ds,u,z,c,b0,l0,l1,s1]of e.l){const s=s0+ds;if(s>=N-.5)continue;const lim=reach[o>0?'R':'L'](s);if(u>lim-.3){lost++;continue}const big=/^(tree|fir|crag|block|boul)/.test(k);if(big&&u<lim+3&&u>lim-3&&lim<30){lost++;continue}
-      const p=path.at(s),x=p.x+cos(p.h)*o*u,y=p.y-sin(p.h)*o*u,g=u<4.07?p.z+crown(u):surface(s,u,o),q=at(st[e.o],s1,max(u,4.07)),r=u<4.07?path.at(N+s1).z+crown(u):q[0],nk=o>0?'terrR':'terrL',w=at({...st[o],V:S[nk].V,C:S[nk].C,R:S[nk].rows},s,max(u,4.07),S[nk].l);
+      if(u<3.9&&/^(g[A-E]|shrub|bush|tree|fir)/.test(k)){lost++;continue}
+      const p=path.at(s),x=p.x+cos(p.h)*o*u,y=p.y-sin(p.h)*o*u;let g=u<4.07?p.z+crown(u):surface(s,u,o),q=at(st[e.o],s1,max(u,4.07)),r_=u<4.07?path.at(N+s1).z+crown(u):q[0];let r=r_;
+      // what does not stand on the strip it was measured from: on a rock wall it needs such a wall here too, and is put on it in the same way. all else stood on another leg of the road, or on land farther off
+      if(G.rocky&&u>=4.07&&(z-r>.6||z-r<-2.5)){if(z-r<4.5&&z-r>0&&G.stone.pres(s,o)>.95&&W.RUN.shape.rock(N+s1,e.o)>.45){g=p.z+W.profile(s,o*u);r=path.at(N+s1).z+W.profile(N+s1,e.o*u);if(abs(z-r)>1.5){lost++;continue}}else{lost++;continue}}
+      const nk=o>0?'terrR':'terrL',w=at({...st[o],V:S[nk].V,C:S[nk].C,R:S[nk].rows},s,max(u,4.07),S[nk].l);
       const l=[l0&65535,l0>>>16,l1&65535].map((v,j)=>h2f(v)*clamp((w[j+1]+.02)/(q[j+1]+.02),.35,2.6)),turn=round((path.at(N+s1).h-p.h)*128/PI*(G.spin||1)+(e.o===o?0:128));
       Q.push([k,s,x,y,g+(z-r),c,(b0&0xffffff00)|((b0&255)+turn&255),l]);L_.push(x,y,g+(big?2.5:.5),0,0,1);n++}
   // whether the low sun gets there
@@ -25,7 +29,7 @@ export function signs(G,inst){const{J,B,N,path,surface,lit,f2h,W,say}=G,{clamp}=
   const l=lit(new Float32Array(all.flatMap(q=>[q[2],q[3],q[4]+1,0,0,1])),144);all.forEach(([k,s,x,y,z,b],i)=>{const v=l.subarray(i*4,i*4+4);(inst[k]||(inst[k]=[])).push([s,x,y,z-.03,1,b|120<<8|round(v[3]*255)<<16|128<<24,f2h(v[0])|f2h(v[1])<<16,f2h(v[2])|f2h(v[3])<<16])});say('chevrons',n)}
 // the woods on the slopes farther off. where the land is drawn anew the old ones go
 export function trees(G){const{J,B,N,L,far,ground,lit,say,f2h,W}=G,{x0,y0,C,gx,gy}=L,kinds=Object.keys(J.inst).filter(k=>J.inst[k].all&&k!=='wires'),T=kinds.filter(k=>/tree/.test(k)),B_=kinds.filter(k=>!/tree/.test(k)),out={},Q=[],pts=[];let gone=0;
-  for(const k of kinds){const q=J.inst[k],F=new Float32Array(B,q.off,q.n*7),I=new Uint32Array(B,q.off,q.n*7),l=[];for(let i=0;i<q.n;i++){const c=far.at(F[i*7],F[i*7+1]);if(c>=0&&far.mine[c]){gone++;continue}l.push(I.slice(i*7,i*7+7))}out[k]=l}
+  for(const k of kinds){const q=J.inst[k],F=new Float32Array(B,q.off,q.n*7),I=new Uint32Array(B,q.off,q.n*7),l=[];for(let i=0;i<q.n;i++){const c=far.at(F[i*7],F[i*7+1]);const w=G.near(F[i*7],F[i*7+1],46);if(c>=0&&far.mine[c]||w.s>=0&&w.s<N){gone++;continue}l.push(I.slice(i*7,i*7+7))}out[k]=l}
   const seen=new Uint8Array(gx*gy);for(const v of far.I){const c=far.at(far.V[v*12],far.V[v*12+1]);if(c>=0)seen[c]=1}
   const wild=(i,j)=>{for(let b=-4;b<=4;b+=2)for(let a=-4;a<=4;a+=2){const k=(j+b)*gx+i+a;if(seen[k])return true}return false};
   for(let j=6;j<gy-6;j++)for(let i=6;i<gx-6;i++){const k=j*gx+i;if(!far.mine[k]||L.F[k]<-140||!wild(i,j))continue;const x=x0+i*C,y=y0+j*C,d=L.D[k]<150?L.D[k]:far.dist(x,y);if(d<54||d>1500)continue;const a=C*C/1e4,grow=G.W.clamp(.55+1.5*G.W.fbm(x*.006+11,y*.006,5),.1,1.6);
