@@ -26,10 +26,13 @@ struct Frame{vp:mat4x4f,vpN:mat4x4f,vpP:mat4x4f,sunR:mat4x4f,sunW:mat4x4f,rm:mat
 @group(0) @binding(9) var tGN:texture_2d_array<f32>; // the same, their relief. 7 = waves: slope x, slope y, height. 8 = distance to the shore
 @group(0) @binding(10) var tSkyD:texture_2d<f32>; @group(0) @binding(11) var shN:texture_depth_2d;
 @group(0) @binding(12) var tCl:texture_2d_array<f32>; @group(0) @binding(13) var tClN:texture_2d_array<f32>; // the big rock scans
+@group(0) @binding(14) var tSea:texture_2d_array<f32>; // the moving sea (ocean.js): for each of three sizes slope x y, height, foam; then the squares of the slopes
 @group(0) @binding(15) var tProp:texture_2d_array<f32>; @group(0) @binding(16) var tPropN:texture_2d_array<f32>;
 @group(0) @binding(17) var tArt:texture_2d_array<f32>; // 0 shirt print, then relief and colour of jeans, canvas trousers and arms (bl/skinmaps.py)
 @group(0) @binding(18) var tTree:texture_2d_array<f32>; @group(0) @binding(19) var tTreeN:texture_2d_array<f32>; // sheets of scanned leaves: colour and cover, then relief x y, openness, leaf or bark
 const PI=3.14159265;
+// the clouds drift with the wind, a layer high above: fast overhead, hardly at all near the horizon. back again after a quarter of an hour, so that they never leave the light they were scanned with
+fn drifted(d:vec3f)->vec3f{let k=.15*sin(F.t.x*.0045);return normalize(vec3f(d.xy-vec2f(.86,.51)*k*max(d.z,0.),max(d.z,1e-4)));}
 fn sat(x:f32)->f32{return clamp(x,0.,1.);}
 fn h21(p:vec2f)->f32{var q=fract(p*vec2f(123.34,456.21));q+=dot(q,q+45.32);return fract(q.x*q.y);}
 fn vn2(p:vec2f)->f32{let i=floor(p);var f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2f(1,0)),f.x),mix(h21(i+vec2f(0,1)),h21(i+vec2f(1,1)),f.x),f.y);}
@@ -718,33 +721,51 @@ fn caps(P:vec2f,cell:vec2f,sz:vec2f,g:f32,t:f32,f:vec2f,lace:f32,seed:f32)->f32{
  return mix(c,pr*.36*sz.x*sz.y*3./(cell.x*cell.y),far);}
 // ---------- the sea on High and Ultra (quality.js: sea)
 const SEAQ=false;
+const SEAF=false;
 // the sky as the water mirrors it: the coarse one, with the clouds of the sharp one put back as far as waves this rough leave them. s: how wide the mirror scatters, in radians
-fn skyIn(R:vec3f,s:f32)->vec3f{let q=vec2f(textureDimensions(tSkyD));let y=clamp(1.-sqrt(asin(clamp(R.z,0.,1.))/(PI*.5)),.5/q.y,1.-.5/q.y);let t=textureSampleLevel(tSkyD,sW,vec2f(sph(R).x,y),clamp(log2(s*.10*q.x),0.,7.)).rgb;return sky(R)*exp2((t-.5)*3.);}
+fn skyIn(R0:vec3f,s:f32)->vec3f{let R=drifted(R0);let q=vec2f(textureDimensions(tSkyD));let y=clamp(1.-sqrt(asin(clamp(R.z,0.,1.))/(PI*.5)),.5/q.y,1.-.5/q.y);let t=textureSampleLevel(tSkyD,sW,vec2f(sph(R).x,y),clamp(log2(s*.10*q.x),0.,7.)).rgb;return sky(R0)*exp2((t-.5)*3.);}
 fn seaHQ(o:VO,V:vec3f,L:vec3f,E:vec3f,d:f32,P:vec2f,t:f32)->FO{var fo:FO;
+ let gust=.42+.95*smoothstep(.22,.80,fb2(P*.0011+vec2f(t*.004,0.)))+.16*(vn2(P*vec2f(.011,.006)+vec2f(t*.03,0.))-.5);
+ var e=vec3f(0.);var lost=vec3f(0.);var hi=0.;var sl=vec2f(0.);var set1=.5;var swl=vec2f(0.);var up_=0.;var ms=0.;var fold=0.;
+ if(SEAF){
+  // real waves in three sizes. the largest is laid down twice, turned, so that nothing is seen to repeat across the bay
+  let m0=rot2(.21);let m1=rot2(-.33);let bi=F.pF.w;let p0=P/1270.;let p0b=m0*P/1657.+.37;let p1=m1*P/233.;let p2=P/41.;
+  let a=textureSampleBias(tSea,sW,p0,0,bi);let av=textureSampleBias(tSea,sW,p0,1,bi);let b=textureSampleBias(tSea,sW,p0b,0,bi);let bv=textureSampleBias(tSea,sW,p0b,1,bi);let c=textureSampleBias(tSea,sW,p1,2,bi);let cv=textureSampleBias(tSea,sW,p1,3,bi);let k=textureSampleBias(tSea,sW,p2,4,bi);let kv=textureSampleBias(tSea,sW,p2,5,bi);
+  let g1=.62+.42*gust;let g2=.35+.75*gust;let mx_=smoothstep(.36,.64,vn2(P*.00061+4.));let wa=sqrt(1.-mx_);let wb=sqrt(mx_);
+  sl=a.xy*wa+(b.xy*m0)*wb+(c.xy*m1)*g1+k.xy*g2;hi=clamp((a.z*wa+b.z*wb+c.z*g1+k.z*g2)*1.25,-1.4,1.8);e=vec3f(k.xy*3.,k.z*4.);
+  // what is finer than a dot is roughness: exactly as much as the slopes in it differ
+  let v=max(av.xy-a.xy*a.xy,vec2f(0.))*wa*wa+max(bv.xy-b.xy*b.xy,vec2f(0.))*wb*wb+max(cv.xy-c.xy*c.xy,vec2f(0.))*g1*g1+max(kv.xy-k.xy*k.xy,vec2f(0.))*g2*g2;ms=.5*(v.x+v.y)+.0022+.0042*gust*gust;
+  lost=vec3f(sat((v.x+v.y)*30.));fold=max(max(a.w*wa,b.w*wb)*1.1,c.w*g1)+.35*k.w*g2;
+ }else{
  // the same spectrum runs twice in the two larger sizes, in directions some thirty degrees apart, each as fast as waves of its length run on deep water. where the two meet, waves rise, stand and sink again, so the pattern lives instead of sliding past
  let u1=(P+vec2f(5.5,-3.1)*t)/410.;let u1b=(rot2(.62)*P+vec2f(6.6,.9)*t+171.)/353.;let u2=(rot2(.7)*P+vec2f(-1.9,3.4)*t)/97.;let u2b=(rot2(.16)*P+vec2f(2.9,-1.7)*t+37.)/79.;let u3=(rot2(-1.1)*P+vec2f(1.3,1.6)*t)/23.;
- let a1=textureSampleBias(tGN,sW,u1,7,F.pF.w).rgb*2.-1.;let a2=textureSampleBias(tGN,sW,u1b,7,F.pF.w).rgb*2.-1.;let b1=textureSampleBias(tGN,sW,u2,7,F.pF.w).rgb*2.-1.;let b2=textureSampleBias(tGN,sW,u2b,7,F.pF.w).rgb*2.-1.;let e=textureSampleBias(tGN,sW,u3,7,F.pF.w).rgb*2.-1.;
- let g1=length(fwidth(u1))*1024.*F.cF.w;let g2=length(fwidth(u2))*1024.*F.cF.w;let g3=length(fwidth(u3))*1024.*F.cF.w;let lost=vec3f(smoothstep(1.,90.,g1),smoothstep(1.,60.,g2),smoothstep(1.,40.,g3));
- let gust=.42+.95*smoothstep(.22,.80,fb2(P*.0011+vec2f(t*.004,0.)))+.16*(vn2(P*vec2f(.011,.006)+vec2f(t*.03,0.))-.5);
+ let a1=textureSampleBias(tGN,sW,u1,7,F.pF.w).rgb*2.-1.;let a2=textureSampleBias(tGN,sW,u1b,7,F.pF.w).rgb*2.-1.;let b1=textureSampleBias(tGN,sW,u2,7,F.pF.w).rgb*2.-1.;let b2=textureSampleBias(tGN,sW,u2b,7,F.pF.w).rgb*2.-1.;e=textureSampleBias(tGN,sW,u3,7,F.pF.w).rgb*2.-1.;
+ let g1=length(fwidth(u1))*1024.*F.cF.w;let g2=length(fwidth(u2))*1024.*F.cF.w;let g3=length(fwidth(u3))*1024.*F.cF.w;lost=vec3f(smoothstep(1.,90.,g1),smoothstep(1.,60.,g2),smoothstep(1.,40.,g3));
  // how high the water stands here. the tops of waves are narrower and steeper than the troughs
- let hi=(a1.z+a2.z)*.46+(b1.z+b2.z)*.30+e.z*.16;let peak=.78+.50*smoothstep(-.5,.9,hi);
- let sl=((a1.xy+a2.xy*rot2(.62))*.235+(b1.xy*rot2(.7)+b2.xy*rot2(.16))*.205+(e.xy*rot2(-1.1))*.23)*gust*peak;
- let q1=vn2(P*.0034+vec2f(t*.006,0.));let q2=vn2(P*.0105+vec2f(3.,t*.012));let sw0=3.4*q1+2.1*q2;let sa=dot(P,SW1)*.0698+sw0-t*.83;let sb=dot(P,SW2)*.1083-sw0*1.4-t*1.03;let set1=smoothstep(.25,.80,q1*.55+q2*.45);let set2=smoothstep(.30,.80,(1.-q1)*.5+q2*.5);let ka=1.-smoothstep(.5,2.4,fwidth(sa)*F.cF.w);let kb=1.-smoothstep(.5,2.4,fwidth(sb)*F.cF.w);
+ hi=(a1.z+a2.z)*.46+(b1.z+b2.z)*.30+e.z*.16;let peak=.78+.50*smoothstep(-.5,.9,hi);
+ sl=((a1.xy+a2.xy*rot2(.62))*.235+(b1.xy*rot2(.7)+b2.xy*rot2(.16))*.205+(e.xy*rot2(-1.1))*.23)*gust*peak;
+ let q1=vn2(P*.0034+vec2f(t*.006,0.));let q2=vn2(P*.0105+vec2f(3.,t*.012));let sw0=3.4*q1+2.1*q2;let sa=dot(P,SW1)*.0698+sw0-t*.83;let sb=dot(P,SW2)*.1083-sw0*1.4-t*1.03;set1=smoothstep(.25,.80,q1*.55+q2*.45);let set2=smoothstep(.30,.80,(1.-q1)*.5+q2*.5);let ka=1.-smoothstep(.5,2.4,fwidth(sa)*F.cF.w);let kb=1.-smoothstep(.5,2.4,fwidth(sb)*F.cF.w);
  let ha=sin(sa);let hb_=sin(sb);let sc=dot(P,SW3)*.235+sw0*2.1+1.6*vn2(P*.031)-t*1.52;let kc=1.-smoothstep(.5,2.4,fwidth(sc)*F.cF.w);let set3=smoothstep(.25,.75,vn2(P*.0062+vec2f(-t*.02,9.)));let ct=cos(sc);
- let swl=SW1*cos(sa)*(1.+.7*ha)*(.010+.066*set1)*ka+SW2*cos(sb)*(1.+.6*hb_)*(.006+.046*set2)*kb+SW3*ct*(.010+.042*set3)*(.72+.28*ct)*kc;let up_=ha*set1*.6*ka+hb_*set2*.4*kb;
- let N=normalize(vec3f(-sl-swl,1.));let ms=(.0030+.010*lost.x+.012*lost.y+.012*lost.z)*gust*gust;let sg=sqrt(ms);let nv=max(dot(N,V),.03);let R0=reflect(-V,N);let R=normalize(vec3f(R0.xy,abs(R0.z)+1.15*sg+.02));let fr=.02+.98*pow(1.-max(nv,sg*.55),5.);
+ swl=SW1*cos(sa)*(1.+.7*ha)*(.010+.066*set1)*ka+SW2*cos(sb)*(1.+.6*hb_)*(.006+.046*set2)*kb+SW3*ct*(.010+.042*set3)*(.72+.28*ct)*kc;up_=ha*set1*.6*ka+hb_*set2*.4*kb;
+ ms=(.0030+.010*lost.x+.012*lost.y+.012*lost.z)*gust*gust; }
+ let N=normalize(vec3f(-sl-swl,1.));let sg=sqrt(ms);let nv=max(dot(N,V),.03);let R0=reflect(-V,N);let R=normalize(vec3f(R0.xy,abs(R0.z)+1.15*sg+.02));let fr=.02+.98*pow(1.-max(nv,sg*.55),5.);
  let su=(P-1500.)/8000.+.5;let dp0=select(200.,textureSampleLevel(tGN,sW,su,8,0.).r*200.,all(abs(su-.5)<vec2f(.495)));let dp=max(dp0,7.*F.sunE.w);
  let fp=length(fwidth(P))*F.cF.w; var mir=1.;var sunny=1.;if(NSTK>0&&all(P>STKB.xy)&&all(P<STKB.zw)){mir=past_(P,R,.10);sunny=past_(P,L,.012);}
  // what comes up out of the water: sky and sun scattered back by it, and where it is shallow the ground, whose red is gone first. through a wave that stands up against the sun the light shines green
  let day=env(vec3f(0.,0.,1.),0)*1.25+E*L.z*.8*sunny;var body=vec3f(.0040,.0175,.0205)*(1.+.55*clamp(hi+up_*.5,-.8,1.4))*day;
  if(dp<45.){let w=exp(-max(dp+hi*.6,0.)*vec3f(.34,.085,.075));let bed=mix(vec3f(.150,.125,.085),vec3f(.045,.050,.034),smoothstep(.42,.62,vn2(P*.055)+.25*hi-.1));body+=(bed*w+vec3f(.010,.052,.050)*(1.-w.x)*w.z)*day*.40;}
- let toSun=pow(sat(dot(-V,L)*.5+.5),4.);body+=vec3f(.006,.040,.029)*E*sunny*toSun*smoothstep(.05,1.1,hi+up_*.7)*(.35+.65*sat(1.-nv*1.5));
+ let toSun=pow(sat(dot(-V,L)*.5+.5),4.);body+=vec3f(.006,.040,.029)*E*sunny*toSun*smoothstep(.05,1.1,hi+up_*.7)*(.35+.65*sat(1.-nv*1.5))*select(1.,.10+.9*smoothstep(.02,.22,dot(sl,-L.xy)/max(length(L.xy),.05)),SEAF);
  let sk0=skyIn(R,sg);let sk_=mix(vec3f(.030,.031,.034),mix(sk0,vec3f(lum3(sk0)),.16)*vec3f(.80,.87,.88),mix(1.,mir,.86));
  var c=mix(body,sk_,fr)+sunSpec(N,V,L,sqrt(sqrt(ms*2.)),vec3f(.02))*E*o.l.w*.9*sunny;c*=1.+1.6*F.sunE.w*smoothstep(.02,.2,V.z);
+ let far=sat(d/2600.);var foam=0.;
+ if(SEAF){ // white where the water has folded over, torn into lace as it ages. far off it is a share of white
+  let l1=fb2(P*.62+e.xy*.5);let l2=fb2(P*vec2f(1.9,2.3)+e.xy*.9);let lc=mix(.5,l1*.5+l2*.5,smoothstep(1100.,250.,d));foam=sat(smoothstep(.72-.62*sat(fold),1.02-.50*sat(fold),lc+.18)*smoothstep(.02,.22,fold))*.9;
+ }else{
  // foam stands where waves have grown too steep and break: on the highest tops where it blows, thinning out behind them. too far off to be seen one by one, it is a share of white
- let far=sat(d/2600.);let wild=smoothstep(.62,1.30,gust);let top_=hi+up_*.55+.30*set1;let thr=mix(1.02,.52,wild);let nr=1.-max(lost.x,lost.y*.8);let brk=smoothstep(thr,thr+.42,top_)*nr;let trail=smoothstep(thr-.50,thr+.25,top_)*nr;
- var foam=.010*wild*(1.-nr);
+let wild=smoothstep(.62,1.30,gust);let top_=hi+up_*.55+.30*set1;let thr=mix(1.02,.52,wild);let nr=1.-max(lost.x,lost.y*.8);let brk=smoothstep(thr,thr+.42,top_)*nr;let trail=smoothstep(thr-.50,thr+.25,top_)*nr;
+ foam=.010*wild*(1.-nr);
  if(trail>.01){let l1=fb2(P*.55+e.xy*.7);let l2=fb2(P*vec2f(1.5,1.9)+e.xy*1.2);let lc=mix(l1,sat(l1*.55+l2*.65-.10),smoothstep(900.,300.,d));foam+=sat(smoothstep(.62-.40*brk,.80-.22*brk,lc)*(.30*trail+.95*brk));}
+ }
  // surf: rows of breakers run in, each with a steep white front and torn lace left behind it, the water between them washed pale
  if(dp<30.&&F.sunE.w<.98){let w0=3.0*vn2(P*.012)+1.2*vn2(P*.041+7.);let ph=dp*mix(.105,.075,far)+t*.105+w0*.36;let k=fract(ph);let id=h21(vec2f(floor(ph),3.));let shal=smoothstep(mix(9.,20.,far)*(.55+.6*vn2(P*.0085+id*9.)),.8,dp);let aa=clamp(fp*.06,.02,.5);
   let front=smoothstep(0.,aa+.02,k)*exp(-k*mix(7.,3.4,far));let wash=exp(-k*1.9);let lace=fb2(P*.16+e.xy*.35+vec2f(t*.05,0.));let fine_=mix(fb2(P*.8+e.xy*.6),.47,far);let torn=smoothstep(.30+.34*k,.52+.30*k,lace*.6+fine_*.45);
@@ -1080,7 +1101,7 @@ struct SO{@builtin(position) p:vec4f,@location(0) q:vec2f};
 @vertex fn vsSky(@builtin(vertex_index) i:u32)->SO{var o:SO;o.q=vec2f(f32(i&1u)*4.-1.,f32(i>>1u)*4.-1.);o.p=vec4f(o.q,0.,1.);return o;}
 @fragment fn fsSky(o:SO)->FO{let d=normalize(F.cF.xyz+F.cR.xyz*o.q.x+F.cU.xyz*o.q.y);var c=sky(vec3f(d.xy,max(d.z,.0)));let cs=dot(d,F.sun.xyz);let el=max(asin(clamp(d.z,-1.,1.)),0.);
  // the clouds of a real evening sky, kept as what the soft sky lacks
- c*=exp2((textureSampleLevel(tSkyD,sW,vec2f(sph(d).x,clamp(1.-sqrt(el/(PI*.5)),.5/1280.,1.-.5/1280.)),0.).rgb-.5)*3.);let a=acos(clamp(cs,-1.,1.));let disc=1.-smoothstep(.0044,.0052,a);
+ let dd=drifted(d);let el2=asin(clamp(dd.z,0.,1.));c*=exp2((textureSampleLevel(tSkyD,sW,vec2f(sph(dd).x,clamp(1.-sqrt(el2/(PI*.5)),.5/1280.,1.-.5/1280.)),0.).rgb-.5)*3.);let a=acos(clamp(cs,-1.,1.));let disc=1.-smoothstep(.0044,.0052,a);
  c+=F.sunE.rgb*disc*900.;var fo:FO;fo.c=vec4f(c,1.);let P=F.cam.xyz+d*1e5;let b=F.vpP*vec4f(P,1.);fo.v=vec4f((o.q-b.xy/b.w)*vec2f(.5,-.5),1.,1.);return fo;}`;
 const WIDE=/*wgsl*/`
 // how much longer than the shutter things streak: more so toward the edges, and the more the faster the ride. at the height of the road most, there the speed is felt. above it hardly, or trees and rocks beside the road smear until neither trunk nor mass is left
