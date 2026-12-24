@@ -1,13 +1,15 @@
-// Rooms for up to four friends. A room has a code of five letters, and everybody in it hears where the others ride. Nothing is kept once they have left.
+// Rooms for up to six friends. A room has a code of five letters, and everybody in it hears where the others ride. Nothing is kept once they have left.
 // what goes to and fro: small JSON messages with a word in k, and while they race 24 bytes about fifteen times a second (net.js says what is in them), which are passed on unread
 import { DurableObject } from 'cloudflare:workers';
-const MOST = 4, ROUNDS = 10, SEATS = 120e3, LEAD = 5500, LATE = 45000, LATER = 20000, LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ', ROADS = ['coast', 'canyon', 'taghazout', 'agadir', 'khenifra'], KINDS = ['me', 'nico', 'aicha'];
+const MOST = 6, FEW = 4, ROUNDS = 10, SEATS = 120e3, LEAD = 5500, LATE = 45000, LATER = 20000, LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ', ROADS = ['coast', 'canyon', 'taghazout', 'agadir', 'khenifra'], KINDS = ['me', 'nico', 'aicha'];
 // only the game itself may ask: the installed app, the game in the browser (dist-web, which this worker also gives out) and the page it is worked on with
 const OURS = /^(https:\/\/ridgeline\.ridgeline-game\.workers\.dev|https?:\/\/tauri\.localhost|tauri:\/\/localhost|http:\/\/(localhost|127\.0\.0\.1)(:\d+)?)$/;
 const say = (o, status = 200, origin = '*') => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json', 'access-control-allow-origin': origin, vary: 'origin' } });
 const dice = n => crypto.getRandomValues(new Uint32Array(1))[0] % n;
 
 // which roads a version of the game has (MAP in net.js). versions from before there were longer roads don't say, and count as 1. two that have different roads can't race each other: the newer one is told why, the older one, which only knows 'none', that there is no such race
+// how many riders a version of the game can show (n, MOST in net.js). versions from before there were six don't say, and know four. so with one of those in the room it takes no more than that
+const manyOf = url => +url.searchParams.get('n') >= MOST ? MOST : FEW;
 const mapOf = url => { const m = +url.searchParams.get('m'); return Number.isInteger(m) && m > 1 && m < 1000 ? m : 1; }, other = m => m > 1 ? 'old' : 'none';
 
 export default {
@@ -42,7 +44,9 @@ export class Room extends DurableObject {
     await this.ctx.storage.setAlarm(Date.now() + 10 * 60e3);
     return true;
   }
-  async about() { const r = await this.ctx.storage.get('room'); return r && { road: r.road, m: r.m || 1, riders: this.all.length, most: MOST, racing: this.racing(r) }; }
+  async about() { const r = await this.ctx.storage.get('room'); return r && { road: r.road, m: r.m || 1, riders: this.all.length, most: this.room_(), racing: this.racing(r) }; }
+  // how many there is room for, with somebody whose version knows n riders
+  room_(n = MOST) { return this.all.reduce((k, [, a]) => Math.min(k, a.n || FEW), n); }
   // how many times round the next race goes. the first in the room chooses it. versions of the game from before there were rounds can't do more than one, so with one of those in the room it stays at that
   rounds(r, l) { return l.every(([, a]) => a.v >= 2) ? r?.rounds || 1 : 1; }
   // nobody waits for the last one longer than this: the longer the road (since map 2 three times as long) and the more rounds, the farther apart they are
@@ -57,10 +61,10 @@ export class Room extends DurableObject {
     if (!r) return no('none');
     const m = mapOf(new URL(req.url)); if ((r.m || 1) !== m) return no(other(m));
     // whoever comes back from loading another road takes the seat they had, and with it who is host. SEATS: for so long it is kept for them
-    const used = this.all.map(([, a]) => a.id), kept = Date.now() < (r.moved?.until || 0) ? r.moved.seats : {}, seat = +new URL(req.url).searchParams.get('seat'), id = kept[seat] && !used.includes(seat) ? seat : [1, 2, 3, 4].find(i => !used.includes(i) && !kept[i]) || [1, 2, 3, 4].find(i => !used.includes(i));
-    if (used.length >= MOST || !id) return no('full');
+    const n = manyOf(new URL(req.url)), most = this.room_(n), ids = Array.from({ length: most }, (_, i) => i + 1), used = this.all.map(([, a]) => a.id), kept = Date.now() < (r.moved?.until || 0) ? r.moved.seats : {}, seat = +new URL(req.url).searchParams.get('seat'), id = kept[seat] && !used.includes(seat) ? seat : ids.find(i => !used.includes(i) && !kept[i]) || ids.find(i => !used.includes(i));
+    if (used.length >= most || !id) return no(n > most ? 'mixed' : 'full');
     this.ctx.acceptWebSocket(theirs);
-    theirs.serializeAttachment({ id, since: id === seat && kept[seat] || Date.now(), name: '', who: 'me', wear: {}, here: false, in: false, time: 0, best: 0, last: null });
+    theirs.serializeAttachment({ id, n, since: id === seat && kept[seat] || Date.now(), name: '', who: 'me', wear: {}, here: false, in: false, time: 0, best: 0, last: null });
     return new Response(null, { status: 101, webSocket: mine });
   }
   // everybody is told who is in the room and how it stands

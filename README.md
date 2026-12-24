@@ -1,6 +1,6 @@
 # Ridgeline
 
-A downhill longboard game: two mountain roads, a low sun, and a rider who has to be beaten to the bottom. Race Nico or Aicha, race up to three friends live, or ride without a finish line.
+A downhill longboard game: two mountain roads, a low sun, and a rider who has to be beaten to the bottom. Race Nico or Aicha, race up to five friends live, or ride without a finish line.
 
 ![The menu, over a live ride](docs/menu.jpg)
 
@@ -10,7 +10,7 @@ A downhill longboard game: two mountain roads, a low sun, and a rider who has to
 
 ## Race friends
 
-Up to four riders in one race, each on their own computer. One of you creates a race under Play, Race friends, and gets a code of five letters. The others join with it. Everybody sets off at the same second and meets the same cars in the same places.
+Up to six riders in one race, each on their own computer. One of you creates a race under Play, Race friends, and gets a code of five letters. The others join with it. Everybody sets off at the same second and meets the same cars in the same places.
 
 ![Four friends go into the first bend against the sun](docs/friends.jpg)
 

@@ -6,7 +6,7 @@ const SLIDE=9,LOST=14.5;   // turning force, m/s2, above which carving slips, an
 export class RoadMap{
   constructor(box,path){this.box=box;this.path=path;const el=(t,c)=>{const e=document.createElement(t);e.className=c;return e};
     this.land=el('div','land');this.road=document.createElement('canvas');this.land.append(this.road);this.cars=[0,1,2].map(()=>{const e=el('i','car');this.land.append(e);return e});
-    this.mates=[0,1,2].map(()=>{const e=el('i','car mate');e.hidden=true;this.land.append(e);return e});this.me=el('b','me');this.svg=document.createElementNS('http://www.w3.org/2000/svg','svg');this.road.after(this.svg);box.append(this.land,this.me);
+    this.mates=[0,1,2,3,4].map(()=>{const e=el('i','car mate');e.hidden=true;this.land.append(e);return e});this.me=el('b','me');this.svg=document.createElementNS('http://www.w3.org/2000/svg','svg');this.road.after(this.svg);box.append(this.land,this.me);
     this.svgs=[];this.plot();
     // how far the person has come on their best ride so far
     this.far=document.createElementNS('http://www.w3.org/2000/svg','line');this.far.setAttribute('class','far');this.svg.append(this.far);

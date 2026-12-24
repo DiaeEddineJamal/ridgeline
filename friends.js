@@ -9,7 +9,8 @@ export const PUSH=6,EVERY=1/15;   // PUSH: the speed everybody sets off with, m/
 const QUIET=4;   // seconds without news after which a friend is no longer drawn: their line is down
 // SAME: two reports of a touch within so many seconds are about the same one. FELL: for so long somebody who was thrown by it here is believed to be down before they say so themselves
 const SAME=1.3,FELL=1;
-const GRID=[.35,-1.05,1.75,-2.4];   // where on the road the first to the fourth stand
+// where on the road the first to the last stand: up to four as ever, so that versions from before there were six see them where they are, and six a little closer together
+export const GRID=[.35,-1.05,1.75,-2.4],GRID6=[.35,-.80,1.50,-1.95,2.65,-3.10];
 // how long each round took, from the seconds at which the line was crossed, and the quickest of them
 export const splits=l=>(l||[]).map((t,i)=>t-(i?l[i-1]:0)),best=l=>l?.length?min(...splits(l)):0;
 class Friend{
@@ -40,8 +41,8 @@ class Friend{
 }
 export class Room{
   // d: what the server said for the start, see worker.js
-  constructor(net,g,d){this.net=net;this.g=g;this.d=d;this.at=d.at;this.sent=0;this.friends=[];this.trail=new Map();const me=net.state.you,l=net.state.list.filter(p=>d.grid.includes(p.id));this.grid=GRID[d.grid.indexOf(me)]??0;
-    l.filter(p=>p.id!==me).forEach((p,i)=>this.friends.push(new Friend(g,i+1,p,GRID[d.grid.indexOf(p.id)]??0)))}
+  constructor(net,g,d){this.net=net;this.g=g;this.d=d;this.at=d.at;this.sent=0;this.friends=[];this.trail=new Map();const me=net.state.you,l=net.state.list.filter(p=>d.grid.includes(p.id));const G=d.grid.length>GRID.length?GRID6:GRID;this.grid=G[d.grid.indexOf(me)]??0;
+    l.filter(p=>p.id!==me).forEach((p,i)=>this.friends.push(new Friend(g,i+1,p,G[d.grid.indexOf(p.id)]??0)))}
   get t(){return(this.net.now-this.at)/1000}
   // who is in the room has changed, or somebody has come down
   news(l){for(const f of this.friends){const p=l.find(p=>p.id===f.id);f.gone=!p||!p.in&&!f.time;if(p?.time){f.time=p.time;f.best=p.best||0}}}
