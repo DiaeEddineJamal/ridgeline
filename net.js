@@ -13,13 +13,14 @@ export const open=async road=>(await ask(`/new?road=${road}&m=${MAP}`,{method:'P
 const QUIET=13e3;   // ms without an answer from the server after which the line counts as down
 export class Net{
   // on: what to do with news. room(state), go(start), place(id, where), end(why)
-  constructor(code,on){this.code=code;this.on=on;this.state=null;this.pings=[];this.shift=0;this.ended=false}
-  join(me){return new Promise((yes,no)=>{let in_=false;const w=this.w=new WebSocket(BASE.replace('http','ws')+`/join/${this.code}?m=${MAP}`),fail=k=>{if(this.ended)return;this.close();if(in_)this.on.end(k);else no(new Error(k))},late=setTimeout(()=>fail('off'),9000);w.binaryType='arraybuffer';
+  // seat: the number one had in this room before another road was loaded
+  constructor(code,on,seat=0){this.seat=seat;this.code=code;this.on=on;this.state=null;this.pings=[];this.shift=0;this.ended=false}
+  join(me){return new Promise((yes,no)=>{let in_=false;const w=this.w=new WebSocket(BASE.replace('http','ws')+`/join/${this.code}?m=${MAP}${this.seat?'&seat='+this.seat:''}`),fail=k=>{if(this.ended)return;this.close();if(in_)this.on.end(k);else no(new Error(k))},late=setTimeout(()=>fail('off'),9000);w.binaryType='arraybuffer';
     w.onopen=()=>{this.heard=performance.now();this.tell(me);this.ping();this.beat=setInterval(()=>this.ping(),400);setTimeout(()=>{if(!this.ended){clearInterval(this.beat);this.beat=setInterval(()=>this.ping(),4000)}},4000)};
     w.onmessage=e=>{if(typeof e.data!=='string'){const q=read(e.data);if(q?.bump)this.on.bump?.(q.id,q);else if(q)this.on.place(q.id,q);return}const d=JSON.parse(e.data);if(d.k==='pong')this.pong(d);else if(d.k==='no')fail(d.why);else if(d.k==='go')this.on.go(d);else if(d.k==='room'){this.state=d;if(!in_){in_=true;clearTimeout(late);yes(this)}this.on.room(d)}};
     w.onclose=()=>fail(in_?'lost':'off')})}
   say(o){if(this.w?.readyState===1)this.w.send(typeof o==='string'||o instanceof ArrayBuffer?o:JSON.stringify(o))}
-  tell(me){this.say({k:'me',v:2,...me})}   // v: 2 knows races of several rounds
+  tell(me){this.say({k:'me',v:3,...me})}   // v: 2 knows races of several rounds, 3 follows the room to another road
   // the server's clock is everybody's clock. of the last answers the quickest one says best how far this computer's is off
   ping(){if(performance.now()-this.heard>QUIET){this.w.onclose();return}this.say({k:'ping',t:performance.now()})}
   pong({t,now}){const n=this.heard=performance.now(),q=this.pings;q.push([n-t,now+(n-t)/2-n]);if(q.length>12)q.shift();const b=q.reduce((a,b)=>b[0]<a[0]?b:a);this.shift=b[1];this.trip=b[0]}

@@ -1,7 +1,7 @@
 // Rooms for up to four friends. A room has a code of five letters, and everybody in it hears where the others ride. Nothing is kept once they have left.
 // what goes to and fro: small JSON messages with a word in k, and while they race 24 bytes about fifteen times a second (net.js says what is in them), which are passed on unread
 import { DurableObject } from 'cloudflare:workers';
-const MOST = 4, ROUNDS = 10, LEAD = 5500, LATE = 45000, LATER = 20000, LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ', ROADS = ['coast', 'canyon', 'taghazout', 'agadir', 'khenifra'], KINDS = ['me', 'nico', 'aicha'];
+const MOST = 4, ROUNDS = 10, SEATS = 120e3, LEAD = 5500, LATE = 45000, LATER = 20000, LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ', ROADS = ['coast', 'canyon', 'taghazout', 'agadir', 'khenifra'], KINDS = ['me', 'nico', 'aicha'];
 // only the game itself may ask: the installed app, the game in the browser (dist-web, which this worker also gives out) and the page it is worked on with
 const OURS = /^(https:\/\/ridgeline\.ridgeline-game\.workers\.dev|https?:\/\/tauri\.localhost|tauri:\/\/localhost|http:\/\/(localhost|127\.0\.0\.1)(:\d+)?)$/;
 const say = (o, status = 200, origin = '*') => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json', 'access-control-allow-origin': origin, vary: 'origin' } });
@@ -47,6 +47,8 @@ export class Room extends DurableObject {
   rounds(r, l) { return l.every(([, a]) => a.v >= 2) ? r?.rounds || 1 : 1; }
   // nobody waits for the last one longer than this: the longer the road (since map 2 three times as long) and the more rounds, the farther apart they are
   late(r) { return (r.m > 1 ? 3 : 1) * (LATE + LATER * ((r.race.rounds || 1) - 1)); }
+  // whether the next race may be on another road: everybody has to have a version of the game that follows there (3 and up)
+  roads(l) { return l.every(([, a]) => a.v >= 3); }
   // a race is on until everybody who started has come down or left, or it got too late
   racing(r) { const l = this.all.filter(([, a]) => a.in); return !!r?.race && l.some(([, a]) => !a.time) && !(r.race.first && Date.now() > r.race.first + this.late(r)); }
   async fetch(req) {
@@ -54,16 +56,17 @@ export class Room extends DurableObject {
     const no = why => { theirs.accept(); theirs.send(JSON.stringify({ k: 'no', why })); theirs.close(4000, why); return new Response(null, { status: 101, webSocket: mine }); };
     if (!r) return no('none');
     const m = mapOf(new URL(req.url)); if ((r.m || 1) !== m) return no(other(m));
-    const used = this.all.map(([, a]) => a.id), id = [1, 2, 3, 4].find(i => !used.includes(i));
+    // whoever comes back from loading another road takes the seat they had, and with it who is host. SEATS: for so long it is kept for them
+    const used = this.all.map(([, a]) => a.id), kept = Date.now() < (r.moved?.until || 0) ? r.moved.seats : {}, seat = +new URL(req.url).searchParams.get('seat'), id = kept[seat] && !used.includes(seat) ? seat : [1, 2, 3, 4].find(i => !used.includes(i) && !kept[i]) || [1, 2, 3, 4].find(i => !used.includes(i));
     if (used.length >= MOST || !id) return no('full');
     this.ctx.acceptWebSocket(theirs);
-    theirs.serializeAttachment({ id, since: Date.now(), name: '', who: 'me', wear: {}, here: false, in: false, time: 0, best: 0, last: null });
+    theirs.serializeAttachment({ id, since: id === seat && kept[seat] || Date.now(), name: '', who: 'me', wear: {}, here: false, in: false, time: 0, best: 0, last: null });
     return new Response(null, { status: 101, webSocket: mine });
   }
   // everybody is told who is in the room and how it stands
   async tell() {
     const r = await this.ctx.storage.get('room'), l = this.all.filter(([, a]) => a.here), list = l.map(([, a]) => ({ id: a.id, name: a.name, who: a.who, wear: a.wear, v: a.v, in: a.in, time: a.time, best: a.best, last: a.last }));
-    for (const [w, a] of l) this.send(w, { k: 'room', you: a.id, host: list[0]?.id, road: r?.road, rounds: r?.rounds || 1, able: this.rounds(r, l), racing: this.racing(r), list });
+    for (const [w, a] of l) this.send(w, { k: 'room', you: a.id, host: list[0]?.id, road: r?.road, rounds: r?.rounds || 1, able: this.rounds(r, l), roads: this.roads(l), racing: this.racing(r), list });
   }
   send(w, o) { try { w.send(typeof o === 'string' || o instanceof ArrayBuffer ? o : JSON.stringify(o)); } catch (e) { } }
   async webSocketMessage(w, m) {
@@ -76,12 +79,19 @@ export class Room extends DurableObject {
     if (d.k === 'me') {
       a.name = String(d.name || '').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069]/g, '').trim().slice(0, 14) || 'Rider'; a.who = KINDS.includes(d.who) ? d.who : 'me'; a.wear = {};
       for (const k of ['shirt', 'sleeves', 'trousers', 'helmet', 'wheels']) if (Number.isInteger(d.wear?.[k]) && d.wear[k] >= 0 && d.wear[k] < 20) a.wear[k] = d.wear[k];
-      a.v = d.v >= 2 ? 2 : 1; a.here = true; w.serializeAttachment(a); return this.tell();
+      a.v = Number.isInteger(d.v) && d.v > 1 ? Math.min(d.v, 3) : 1; a.here = true; w.serializeAttachment(a); return this.tell();
     }
     const r = await this.ctx.storage.get('room'); if (!r) return;
     if (d.k === 'rounds') {
       if (this.all.find(([, b]) => b.here)?.[1].id !== a.id || !Number.isInteger(d.n) || d.n < 1 || d.n > ROUNDS || d.n === r.rounds) return;
       r.rounds = d.n; await this.ctx.storage.put('room', r); return this.tell();
+    }
+    // the first in the room picks another road for the next race. everybody is told, loads it and comes back to their seat
+    if (d.k === 'road') {
+      const l = this.all.filter(([, b]) => b.here); if (l[0]?.[1].id !== a.id || !ROADS.includes(d.road) || d.road === r.road || this.racing(r) || !this.roads(l)) return;
+      r.road = d.road; r.race = null; r.moved = { until: now + SEATS, seats: Object.fromEntries(l.map(([, b]) => [b.id, b.since])) };
+      for (const [o, b] of l) { b.in = false; b.time = b.best = 0; b.last = null; o.serializeAttachment(b); }
+      await this.ctx.storage.put('room', r); return this.tell();
     }
     if (d.k === 'go') {
       const l = this.all.filter(([, b]) => b.here); if (l[0]?.[1].id !== a.id || l.length < 2 || this.racing(r)) return;
