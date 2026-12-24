@@ -4,7 +4,7 @@ import {TIMES} from './times.js';
 import {around} from './loop.js';
 const {min,max,floor,round}=Math,mix=(a,b,t)=>a+(b-a)*t,ease=t=>t*t*(3-2*t);
 const de=(v,o,i)=>{const k=2**((v>>>27)-24);o[i]=(v&511)*k;o[i+1]=(v>>>9&511)*k;o[i+2]=(v>>>18&511)*k},en=(r,g,b)=>{const m=max(r,g,b,1e-9),e=min(31,max(0,floor(Math.log2(m))+16)),k=2**(24-e),q=x=>min(511,max(0,round(x*k)));return(q(r)|q(g)<<9|q(b)<<18|e<<27)>>>0};
-const A=[0,0,0],B=[0,0,0],blend=(a,b,t)=>{if(a===b)return a;de(a,A,0);de(b,B,0);return en(mix(A[0],B[0],t),mix(A[1],B[1],t),mix(A[2],B[2],t))};
+const SLICE=3000,A=[0,0,0],B=[0,0,0],blend=(a,b,t)=>{if(a===b)return a;de(a,A,0);de(b,B,0);return en(mix(A[0],B[0],t),mix(A[1],B[1],t),mix(A[2],B[2],t))};
 const full=h=>h>>10?2**((h>>10&31)-15)*(1+(h&1023)/1024):h/2**24;
 export class Shift{
   // X: D, world, pieces, cliffs, soft, path, WJ, WB, sun, now (what the shaders are told), load(name, kind, folder), picture(folder) -> the sky as a texture, skyT, envT, tSky: the textures in use, sky(a, texture): lays it over the one in use with the weight a
@@ -16,10 +16,10 @@ export class Shift{
     for(const f of files){if(day){const b=await load(f+'.bin','arrayBuffer','');own(f,f==='world'?J:J.pieces.find(p=>p.name===f),b);if(f==='world'){this.sky=new Uint32Array(b,J.sky.off,J.sky.w*J.sky.h);this.env=new Uint32Array(b,J.env.off,J.env.w*J.env.h*J.env.layers)}}
       else{const l=new Uint16Array(await load('l_'+f+'.bin','arrayBuffer',dir)),o=of[f]={};for(const[k,kind,to,n]of J.parts[f])o[(kind===1?'i':kind===2?'c':'')+k]=l.subarray(to*4,(to+n)*4)}await this.rest()}
     if(!day){const a=await load('around.bin','arrayBuffer',dir);this.sky=new Uint32Array(a,J.sky.off,J.sky.w*J.sky.h);this.env=new Uint32Array(a,J.env.off,J.env.w*J.env.h*J.env.layers)}
-    this.skyNew=await X.picture(dir);const pr=await load('probes.json','json',dir);{const e=new Uint32Array(Uint8Array.from(atob(pr.light),c=>c.charCodeAt(0)).buffer);this.pTo=new Float32Array(e.length*3);for(let i=0;i<e.length;i++)de(e[i],this.pTo,i*3);this.pFrom=X.soft.C.slice()}
+    if(this.dropped)return;this.skyNew=await X.picture(dir);if(this.dropped){this.skyNew.destroy();return}const pr=await load('probes.json','json',dir);{const e=new Uint32Array(Uint8Array.from(atob(pr.light),c=>c.charCodeAt(0)).buffer);this.pTo=new Float32Array(e.length*3);for(let i=0;i<e.length;i++)de(e[i],this.pTo,i*3);this.pFrom=X.soft.C.slice()}
     // every list and every surface once, with the light it has and the light it is to have
     const units=this.units=[],seen=new Set();this.of=of;for(const w of[...world])await this.take(w,units,seen);for(const c of X.cliffs)if(!seen.has(c.lb)){seen.add(c.lb);const k=Object.keys(WJ.cliff).find(k=>WJ.cliff[k].llen===c.lb.size&&of.world['c'+k]);if(k)units.push({gpu:c.lb,H:new Uint16Array(X.WB,WJ.cliff[k].loff,WJ.cliff[k].llen/2),st:4,at:0,n:WJ.cliff[k].llen/8,a:new Uint16Array(X.WB,WJ.cliff[k].loff,WJ.cliff[k].llen/2).slice(),b:of.world['c'+k],t:0,far:1})}
-    this.to={sun:J.sun,sunE:J.sunE,Es:J.Es,night:T.night||0,fog:T.fog||0,ev:T.ev||1,norm:J.sunE[1]*J.sun[2]+J.Es[1]};this.sky0=new Uint32Array(WJ.sky.bin||X.WB,WJ.sky.off,WJ.sky.w*WJ.sky.h);this.env0=new Uint32Array(WJ.env.bin||X.WB,WJ.env.off,WJ.env.w*WJ.env.h*WJ.env.layers);this.mixed=new Uint32Array(this.sky0.length);this.ready=true}
+    this.to={sun:J.sun,sunE:J.sunE,Es:J.Es,night:T.night||0,fog:T.fog||0,ev:T.ev||1,norm:J.sunE[1]*J.sun[2]+J.Es[1]};this.sky0=new Uint32Array(WJ.sky.bin||X.WB,WJ.sky.off,WJ.sky.w*WJ.sky.h);this.env0=new Uint32Array(WJ.env.bin||X.WB,WJ.env.off,WJ.env.w*WJ.env.h*WJ.env.layers);this.mixed=this.sky0.slice();const all=[];for(const u of units)if(u.n<=SLICE*1.5)all.push(u);else for(let i=0;i<u.n;i+=SLICE)all.push({...u,i0:i,i1:min(u.n,i+SLICE)});this.units=all;this.ready=true}
   // the script stops for the picture whenever it has worked for some milliseconds
   rest(){const t=performance.now();if(t-(this.since||0)<4)return null;return new Promise(f=>setTimeout(()=>{this.since=performance.now();f()},8))}
   async take(w,units,seen){const file=w.from===undefined||w.to===undefined&&!w.src?.piece?'world':w.piece||'world',o=this.of[w.piece||'world'];if(!o)return;
@@ -31,17 +31,20 @@ export class Shift{
     units.push({gpu:w.all||!w.bins?w.inst:null,whole:R,H,st:14,at:10,n,a,b,t:0,s:w.from,e:w.to,thing:true,U:new Uint8Array(R.buffer,R.byteOffset,R.length*4)})}
   // where the things of a file stand, and the new light of each
   places(f,name){const X=this.X,M_=f==='world'?X.WJ:X.pieces.find(p=>p.name===f),b=f==='world'?X.WB:M_.kept,o=this.of[f],l=[];if(!b)return l;for(const[k,q]of Object.entries(M_.inst||{}))if((typeof name==='string'?k===name:name.test(k))&&o['i'+k])l.push([new Float32Array(b,q.off,q.n*7),o['i'+k],q.n]);return l}
-  lay(u,t){const{H,a,b,n,st,at}=u;for(let i=0;i<n;i++){const o=i*st+at,q=i*4;H[o]=a[q]+(b[q]-a[q])*t;H[o+1]=a[q+1]+(b[q+1]-a[q+1])*t;H[o+2]=a[q+2]+(b[q+2]-a[q+2])*t;H[o+3]=a[q+3]+(b[q+3]-a[q+3])*t;if(u.thing)u.U[i*28+18]=min(255,full(H[o+3])*255)}u.t=t;if(u.gpu){const v=u.whole||H;this.X.D.queue.writeBuffer(u.gpu,0,v.buffer,v.byteOffset,v.byteLength)}}
+  // from, to: which part of a long list. SLICE of them are done at a time, or a picture would have to wait for all of it
+  lay(u,t){const{H,a,b,st,at,i0=0,i1=u.n}=u;for(let i=i0;i<i1;i++){const o=i*st+at,q=i*4;H[o]=a[q]+(b[q]-a[q])*t;H[o+1]=a[q+1]+(b[q+1]-a[q+1])*t;H[o+2]=a[q+2]+(b[q+2]-a[q+2])*t;H[o+3]=a[q+3]+(b[q+3]-a[q+3])*t;if(u.thing)u.U[i*28+18]=min(255,full(H[o+3])*255)}u.t=t;if(u.gpu){const v=u.whole||H,k=st*2;this.X.D.queue.writeBuffer(u.gpu,i0*k,v.buffer,v.byteOffset+i0*k,Math.min(v.byteLength-i0*k,(i1-i0)*k))}}
+  // something else was chosen before it began
+  drop(){this.dropped=true;this.skyNew?.destroy()}
   // once a picture. s: where the rider is. true: all of it is done
   step(dt,s,long=9){if(this.failed)return true;if(!this.ready)return false;const{X}=this,{WJ,D,now}=X,f=this.from,g=this.to;this.t=min(1,this.t+min(dt,.05)/long);const t=ease(this.t),t0=performance.now();
     // the sun goes, then the other light comes, from its own place
     const half=t<.5,k=half?1-2*t:2*t-1,k2=k*k*(3-2*k),E=half?f.sunE:g.sunE,S=half?f.sun:g.sun;for(let i=0;i<3;i++){WJ.sun[i]=S[i];WJ.sunE[i]=E[i]*k2;WJ.Es[i]=mix(f.Es[i],g.Es[i],t)}for(const q of['night','fog','ev','norm'])now[q]=mix(f[q],g[q],t);
-    this.n=(this.n||0)+1;const m=this.mixed;if(this.n%2===0||this.t===1){for(let i=0;i<m.length;i++)m[i]=blend(this.sky0[i],this.sky[i],t);D.queue.writeTexture({texture:X.skyT},m,{bytesPerRow:WJ.sky.w*4,rowsPerImage:WJ.sky.h},[WJ.sky.w,WJ.sky.h,1])}
-    else if(this.n%4===1){const a=min(1,(t-(this.laid||0))/max(1e-4,1-(this.laid||0)));if(a>.012){X.sky(a,this.skyNew);this.laid=t}}
-    const W=WJ.env.w,Hh=WJ.env.h*6,ns=WJ.env.layers/6,one=W*Hh,mid=round(around(X.path,s,ns)),put=(l,t)=>{if(l<0||l>=ns)return;const o=new Uint32Array(one);if(t>=1)o.set(this.env.subarray(l*one,(l+1)*one));else for(let i=0;i<one;i++)o[i]=blend(this.env0[l*one+i],this.env[l*one+i],t);D.queue.writeTexture({texture:X.envT,origin:[0,0,l]},o,{bytesPerRow:W*4,rowsPerImage:Hh},[W,Hh,1])};put(mid+[0,1,2,-1,3][this.n%5],t);
-    if(this.n%3===0){const C=X.soft.C;for(let i=0;i<C.length;i++)C[i]=this.pFrom[i]+(this.pTo[i]-this.pFrom[i])*t}
+    this.n=(this.n||0)+1;const m=this.mixed,end=this.t===1,last=end&&!this.whole;/* whole: sky, air and probes have got to the end. from then on all the time there is goes to the land */if(end)this.whole=true;if(last||!end&&this.n%2===0){/* a band of it at a time: all of it at once takes as long as a picture */const w=WJ.sky.w,h=WJ.sky.h,B=16,y0=last?0:(this.n>>1)%(h/B)*B,y1=last?h:y0+B;for(let i=y0*w;i<y1*w;i++)m[i]=blend(this.sky0[i],this.sky[i],t);D.queue.writeTexture({texture:X.skyT,origin:[0,y0,0]},m,{offset:y0*w*4,bytesPerRow:w*4,rowsPerImage:h},[w,y1-y0,1])}
+    else if(!end&&this.n%4===1){const a=min(1,(t-(this.laid||0))/max(1e-4,1-(this.laid||0)));if(a>.012){X.sky(a,this.skyNew);this.laid=t}}
+    const W=WJ.env.w,Hh=WJ.env.h*6,ns=WJ.env.layers/6,one=W*Hh,mid=round(around(X.path,s,ns)),put=(l,t)=>{if(l<0||l>=ns)return;const o=new Uint32Array(one);if(t>=1)o.set(this.env.subarray(l*one,(l+1)*one));else for(let i=0;i<one;i++)o[i]=blend(this.env0[l*one+i],this.env[l*one+i],t);D.queue.writeTexture({texture:X.envT,origin:[0,0,l]},o,{bytesPerRow:W*4,rowsPerImage:Hh},[W,Hh,1])};if(!end)put(mid+[0,1,2,-1,3][this.n%5],t);
+    if(last||!end&&this.n%3===0){const C=X.soft.C;for(let i=0;i<C.length;i++)C[i]=this.pFrom[i]+(this.pTo[i]-this.pFrom[i])*t}
     // the land, as much of it as there is time for. what lies round the rider has its turn more often
-    const u=this.units;let left=u.length;this.i??=0;while(left-->0&&performance.now()-t0<3){const q=u[this.i=(this.i+1)%u.length];const near=q.s===undefined||s>q.s-250&&s<(q.e??q.s+240)+700;if(q.t<t&&(near||this.t===1||(this.n+this.i)%4===0))this.lay(q,t)}
+    const u=this.units;let left=u.length,did=0;const t1=performance.now(),room=end?4:3;this.i??=0;while(left-->0&&(did<1||performance.now()-t1<room)){const q=u[this.i=(this.i+1)%u.length];const near=q.s===undefined||s>q.s-250&&s<(q.e??q.s+240)+700;if(q.t<t&&(near||this.t===1||(this.n+this.i)%4===0)){this.lay(q,t);did++}}
     if(this.t<1)return false;for(let i=0;i<14&&(this.l??=0)<ns;i++)put(this.l++,1);if(this.l<ns||u.some(q=>q.t<1))return false;
     X.sky(1,this.skyNew);this.skyNew.destroy();X.soft.C.set(this.pTo);WJ.sky={...WJ.sky,off:this.sky.byteOffset,bin:this.sky.buffer};WJ.env={...WJ.env,off:this.env.byteOffset,bin:this.env.buffer};return true}
 }
