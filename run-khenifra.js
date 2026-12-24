@@ -7,6 +7,8 @@ import {real,pictures,rival,par} from './real.js';
 const F=LINE.finish;
 import {weather} from './weather.js';
 export default{...weather,PLAN:true,SAT:true,WOODS:true,WEATHER:{from:285,odds:{clear:2,rain:4,wind:2,storm:1},first:'rain',gale:.85},LUSH:[[['gA','gB','gD'],32,4.45,17,.7,1.5,58],[['gE'],2.2,5,17,.6,1.15,70],[['shrub4','shrub5','shrub6'],.75,6,38,.6,1.35,110],[['shrub1','shrub2','shrub3'],.22,8,44,.6,1.5,150]],
+// mountain grass, broom and young holm oak on the slopes (wild.js)
+MAP_:[1500,1650,2700],WILD:[[['gA','gB','gD'],24,.8,1.7,110,0,85],[['gE'],2.4,.6,1.15,115,0,100],[['shrub4','shrub5','shrub6'],2.4,.6,1.5,240,0,240],[['shrub1','shrub2','shrub3'],1.3,.6,1.6,240,0,240]],
 name:'khenifra',title:'Ridgeline',dir:'assets-khenifra/',own:/^(world|probes|p\d\d[._]|sky\.jpg|shore\.png|plan\.png|sat_|t[an]_6\.)/,sheets:7,LINE,
 START:[40,18,-.3],ENTRY:'tuck',OPENING:{up:1.04,back:3.0,level:.6,room:.45},PULL:1.9,
 ...STAGE,PACE,
@@ -15,5 +17,5 @@ MIDDLE:[1500,1500],PLACES:[60,150,230,300,370,430],SURVEY:[0,150,280,430],TEST:[
 // for an endless ride the road goes under a hill behind the finish and comes out again at the top
 LOOP:{in:F+82,from:F+95,tail:[[13,0,0.08],[24,-1/220,0.08]],lead:[[190,-.010,0.08],[22,0,0.08],[16,0,0.08]],x:[0],cape:true},
 NICO:rival(PACE,40,F),PAR:par(PACE),
-shaders:pictures({sat:[1473,1627,7200],far:16000,skyline:'khenifra',needle:.30,plan:[1500,1650,2700],low:1010,ridges:[2.2,3.4,4.6],earth:['.300,.165,.095','.215,.125,.075'],grass:['.200,.192,.092','.146,.152,.070'],bush:['.034,.046,.022','.060,.072,.034','.085,.092,.050','.105,.088,.048'],rockA:'.225,.185,.145',rockB:'.150,.112,.086',tint:'.98,.98,.72',leaf:'1.0,1.05,.86',straw:'.98,1.10,.46',bank:'1.75,.86,.50',walls:['.62,.50,.36','.66,.44,.34','.70,.64,.54','.60,.47,.34','.72,.69,.62','.58,.36,.27'],trim:['.045,.15,.26','.07,.20,.17','.17,.095,.050','.05,.13,.22']}),
+shaders:pictures({olive:.4,sat:[1473,1627,7200],far:16000,skyline:'khenifra',needle:.30,plan:[1500,1650,2700],low:1010,ridges:[2.2,3.4,4.6],earth:['.300,.165,.095','.215,.125,.075'],grass:['.200,.192,.092','.146,.152,.070'],bush:['.034,.046,.022','.060,.072,.034','.085,.092,.050','.105,.088,.048'],rockA:'.225,.185,.145',rockB:'.150,.112,.086',tint:'.98,.98,.72',leaf:'1.0,1.05,.86',straw:'.98,1.10,.46',bank:'1.75,.86,.50',walls:['.62,.50,.36','.66,.44,.34','.70,.64,.54','.60,.47,.34','.72,.69,.62','.58,.36,.27'],trim:['.045,.15,.26','.07,.20,.17','.17,.095,.050','.05,.13,.22']}),
 make:real(LINE,{calm:()=>0,bank:1.5})};
