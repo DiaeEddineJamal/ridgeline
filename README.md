@@ -42,19 +42,24 @@ Ride as Nico, as Aicha or as your own rider, and choose the colours of the shirt
 | Tuck, to go faster | ↑ | Left trigger |
 | Slide | Space | A |
 | Spend Flow | Shift | LB |
-| In the air: Indy grab, or Method grab | ↑, or Space + ↑ | Y, or RB + Y |
-| In the air: 360 shove-it, or kickflip | ←, or Space + ← | X, or RB + X |
-| In the air: 360 spin, or cork 360 | →, or Space + → | B, or RB + B |
-| In the air: backflip, or front flip | ↓, or Space + ↓ | A, or RB + A |
+| In the air: Indy grab, Method grab, Stalefish | ↑, Space + ↑, Shift + ↑ | Y, RB + Y, LB + Y |
+| In the air: Nosegrab, Airwalk, Tailgrab | the same key again while he holds that grab | the same button again |
+| In the air: 360 shove-it, kickflip, 360 flip | ←, Space + ←, Shift + ← | X, RB + X, LB + X |
+| In the air: backside 360, cork 360, frontside 360 | →, Space + →, Shift + → | B, RB + B, LB + B |
+| In the air: backflip, front flip, rodeo | ↓, Space + ↓, Shift + ↓ | A, RB + A, LB + A |
 | Start over | R | |
 | Pause | Esc | Start |
 | Film a clip | C | |
 
 Tap the slide to tighten your line, hold it to slow down.
 
-There are six kinds of jump, from a bump across the road that lasts under a second to a mega ramp that gives nearly two and a half. An orange ramp stands behind a car that has broken down: take it and you fly over the car. The keys of the tricks are shown at the bottom of the picture before every ramp and in the air (Settings, Controls turns that off), and all eight are listed under Tricks in the pause menu.
+There are six kinds of jump, from a bump across the road that lasts under a second to a mega ramp that gives nearly two and a half. An orange ramp stands behind a car that has broken down: take it and you fly over the car. The keys of the tricks are shown at the bottom of the picture before every ramp and in the air (Settings, Controls turns that off), and all fifteen are listed under Tricks in the pause menu.
 
-Hold a grab to earn more. A second press of a spin or a flip adds another turn. Come down in the middle of one and you fall. On a phone, four buttons with the names of the tricks come up while you are in the air; push the steering ring to a side for the second trick of each.
+Hold a grab to earn more. Press its key again while you hold it, with Space or Shift still down if you used one, and the hand goes over to another place: Indy to Nosegrab, Method to Airwalk, Stalefish to Tailgrab. A second press of a spin or a flip adds another turn. Come down in the middle of one and you fall.
+
+Tricks go together: hold a grab during a spin or a flip, or press the next trick before the first is over and it follows. A grab waits until the board is caught. Different tricks in one jump pay more. On a ramp and in the air Shift and LB only choose tricks and spend no Flow.
+
+On a phone, four buttons with the names of the tricks come up while you are in the air; push the steering ring to the left for the second trick of each, to the right for the third.
 
 ## How it is made
 

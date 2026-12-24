@@ -1,6 +1,6 @@
 // How the riders' bodies move on top of the stored clips. Feel is what a body does from moment to moment: it follows the ride with springs, so that hips lead, shoulders come after and arms swing last.
 // Figure puts that on the bones: feet stay on the board, a hand that is down stays on the road, hands in the tuck stay on the back. Neither knows of the graphics card, both run in Node (test/motion.mjs).
-import {aim,PARTS,SPRING} from './stunt.js';
+import {aim,PARTS,SPRING,LANDING} from './stunt.js';
 import {clamp,mix,sst,cross,nrm,sub,add,mul,dot,place,crown} from './world.js';
 import {Skeleton} from './skeleton.js';
 const {sin,cos,abs,min,max,sqrt,atan2,exp,floor,PI}=Math,G=9.81;
@@ -19,9 +19,9 @@ const hump=(a,b,c,x)=>x<b?sst(a,b,x):1-sst(b,c,x);
 // a number that follows another as a weight on a spring does. f: swings a second, z: how soon it is still, 1 without swinging past. kick: speed that a knock gives it, over a twentieth of a second and not all at once
 class Spring{constructor(){this.x=0;this.v=0;this.kick=0}to(goal,f,z,dt){const w=6.2832*f,k=this.kick*min(1,dt*28);this.kick-=k;this.v+=k+(w*w*(goal-this.x)-2*z*w*this.v)*dt;this.x+=this.v*dt;return this.x}}
 // the number of each part of him in the air (stunt.js), and how much of the ground's pose there still is
-const IX=Object.fromEntries(PARTS.map((k,i)=>[k,i])),six=l=>['x','y','z','p','r','t'].map(k=>IX[l+k]),BOARD=six('b'),FEET=[six('L'),six('R')];
+const IX=Object.fromEntries(PARTS.map((k,i)=>[k,i])),six=l=>['x','y','z','p','r','t'].map(k=>IX[l+k]),BOARD=six('b'),FEET=[six('L'),six('R')],WHOLE=['wp','wr','wt'].map(k=>IX[k]);
 export class Feel{
-  constructor(style=STYLES.rider){this.k=style;const t0=this.t=style.seed*37.7;this.n=style.seed*7919;for(const s of['bank','side','touch','turn','dip','stay','high','lift','hang','quick','start','late','hip','top','z','nod','x','y','yaw','roll','board','up','back','bend','chin','eye','elbow','pre'])this[s]=new Spring();this.fly=PARTS.map(()=>new Spring());this.goal=new Float64Array(PARTS.length);
+  constructor(style=STYLES.rider){this.k=style;const t0=this.t=style.seed*37.7;this.n=style.seed*7919;for(const s of['bank','side','touch','turn','dip','stay','high','lift','hang','quick','start','late','hip','top','z','nod','x','y','yaw','roll','board','up','back','bend','chin','eye','elbow','pre'])this[s]=new Spring();this.fly=PARTS.map(()=>new Spring());this.goal=new Float64Array(PARTS.length);this.since=9;this.hard=0;this.bow=0;this.bend_=0;this.short=0;this.way=[0,1,0];this.wayTo=[0,1,0];
     this.bump=this.t+.4;this.grip=0;this.move=this.t;this.to=[0,0];this.push=0;this.was='tuck';this.held=0;this.free=-9;this.eager=0;this.tk=0;this.tall=0;this.sg=1;this.side.x=1;this.want=[0,0,0,0,0,0];this.next=[0,0,0,0,0,0];this.look=t0;this.eyes=[0,0];this.lean=[.5,-.5,.5,-.5,.5];this.due=[0,.2,.4,.6,.8].map(x=>x+t0)}
   // each of these numbers goes over to the other side in its own time, after lo to hi seconds: never still, and no beat either
   turns(l,due,t,lo,hi){for(let i=0;i<l.length;i++)if(t>due[i]){l[i]=(l[i]>0?-1:1)*(.40+.60*this.any());due[i]=t+mix(lo,hi,this.any())}}
@@ -32,12 +32,14 @@ export class Feel{
     this.shake=(this.shake||0)+(g.strain-(this.shake||0))*min(1,dt*(g.strain>(this.shake||0)?14:6));
     // off a ramp his legs push him up, and where he comes down they give way
     const A=g.air,J=S.fly,kick=(k,x)=>{J[IX[k]].kick+=x};
-    if(!!A!==!!S.flew){S.flew=!!A;if(A)S.z.kick+=A.big?.7:.3}if(S.thump){const h=S.thump;S.z.kick-=.46*h;S.nod.kick-=.34*h;S.up.kick+=.05*h;S.roll.kick+=(this.any()-.5)*.25*h;for(const k of['Aa','Ba'])kick(k,-.55*h);for(const k of['Ae','Be'])kick(k,.30*h);S.thump=0}
+    if(!!A!==!!S.flew){S.flew=!!A;if(A)S.z.kick+=.25;S.since=9}S.since+=dt;if(S.thump){const h=S.thump;S.z.kick-=.22*h;S.nod.kick-=.16*h;S.roll.kick+=(this.any()-.5)*.25*h;kick('Aa',-.22*h);kick('Ba',-.30*h);S.since=0;S.hard=clamp(h/6.4,0,1.2);S.thump=0}
     // the board comes back up against his soles: the knees give, the arms drop
     if(A?.met){A.met=false;S.z.kick-=.75;S.nod.kick-=.5;kick('Aa',-2.2);kick('Ba',-1.8);kick('bz',-.8);kick('br',(this.any()-.5)*1.6);kick('bp',(this.any()-.5)*1.4)}
-    aim(A,t,S.goal);for(let i=0;i<J.length;i++)J[i].to(S.goal[i],SPRING[i][0],SPRING[i][1],dt);
+    aim(A,t,S.goal,S.since,S.hard);for(let i=0;i<J.length;i++)J[i].to(S.goal[i],SPRING[i][0],SPRING[i][1],dt);
+    // how far he bends down to the board in his hand: as fast as a person does, and back up by himself when he lets go
+    {const h=A?.hold,want=h?.firm?clamp(S.short*20*h.w,-2.0,3.6):-2.6;S.bend_+=(want-S.bend_)*min(1,dt*16);S.bow=clamp(S.bow+S.bend_*dt,0,1.2);if(S.bow===0)S.bend_=max(0,S.bend_);const k=S.bow<.05?1:min(1,dt*9);for(let i=0;i<3;i++)S.way[i]+=(S.wayTo[i]-S.way[i])*k}
     // before a ramp he goes down, to have something to push off with
-    {const q=!A&&!g.crash?g.ramps?.list.find(q=>q.s+q.len>g.s&&q.s-g.s<30&&abs(g.u-q.u)<q.w):null,w=q?(q.s+q.len-g.s)/max(6,g.v):9;S.pre.to(1-sst(.12,.62,w),4.2,.8,dt)}
+    {const q=!A&&!g.crash?g.ramps?.list.find(q=>q.s+q.len>g.s&&q.s-g.s<30&&abs(g.u-q.u)<q.w):null,w=q?(q.s+q.len-g.s)/max(6,g.v):9;S.pre.to(1-sst(.10,.66,w),3.4,.85,dt)}
     // which way the bend pushes, a moment before the board and the body have followed
     const push=clamp(atan2(g.acc,G),-.55,.55)*(1-sst(0,.85,d)),load=abs(push)/.55,sg=this.sg=m.state==='tuck'?this.sg:m.clip?-1:1,mt=m.t,into=m.state==='in',out=m.state==='out';
     if(m.state!==this.was){
@@ -60,7 +62,7 @@ export class Feel{
     if(t>this.look){const up=this.eyes[0]<.5;this.eyes=[up?.6+.4*this.any():.3*this.any(),this.any()*2-1];this.look=t+(up?mix(.5,1.1,this.any()):mix(.6,1.4,this.any()))}S.chin.to(this.eyes[0],1.5,.75,dt);S.eye.to(this.eyes[1],1.2,.75,dt);
     const wind=into?hump(1.18,1.46,1.86,mt):0,thrown=into?hump(1.72,2.12,2.6,mt):0,rise=out?hump(3.55,4.00,4.50,mt):0,land=out?hump(4.25,4.60,5.05,mt):0,n=(f,i)=>drift(t*f,i),D=d*k.slide;
     // how far the whole of him leans, board and all: he can't be tipped over any faster than his weight goes, and on the way into a slide he only ever goes to the side of the hand
-    this.push+=clamp(((into?sg*max(0,sg*push):push)-this.push)*min(1,dt*20),-3.2*dt,3.2*dt);S.side.to(sg,2.4,1,dt);S.bank.to(this.push,1.8,.9,dt);S.hip.to(this.push*k.lean,2.1,.72,dt);S.top.to(S.bank.x*k.lean,1.5,.60,dt);
+    this.push+=clamp(((into?sg*max(0,sg*push):push)-this.push)*min(1,dt*20),-3.2*dt,3.2*dt);S.side.to(sg,2.4,1,dt);S.bank.to(this.push,1.8,.9,dt);S.hip.to(this.push*k.lean,2.1,.72,dt);S.top.to(S.bank.x*k.lean,1.55,.68,dt);
     // into a slide he looks round first. then the shoulder on that side goes down, so that the hand is on the road before the board swings. out of it he stays low, and the hand stays down until the wheels roll again
     S.turn.to(into?-sg*.38*(1-sst(1.70,2.25,mt)):0,2.5,.9,dt);S.dip.to((into?hump(1.15,1.68,2.25,mt)*(sg>0?1.15:1.5):out?hump(3.15,3.70,4.45,mt):0)*k.slide,2.4,.85,dt);S.stay.to(out?sst(3.30,3.72,mt)*(1-.45*sst(4.15,5.00,mt)):m.state==='tuck'&&t<this.free-.35?.55*(1-sst(.05,.5,m.up)):0,t<this.free?1.6:2.2,.95,dt);S.touch.to(m.show*(into?sst(1.27,1.70,mt):out?1-sst(sg>0?3.76:3.86,sg>0?4.08:4.16,mt):m.state==='hold'?1:0),3.2,1,dt);
     // when the wheels roll again both arms hang down beside the shins and take their time to the back. whoever presses the key for the tuck only then doesn't wait for that
@@ -70,31 +72,33 @@ export class Feel{
     S.hang.to((out?sst(3.40,3.85,mt):m.state==='tuck'?1:0)*(1-sst(0,.35,t-this.free))*(1-sst(.35,.85,m.up*(1-m.show))),t<this.free?2.0:1.5,.95,dt);
     // down into the bend, up between two bends. in the slide down at first, then he works his way up over the board
     const W=min(1,this.held*2.5)*D;
-    S.z.to(w*mix(.022,.012,fold)*ri+still*(-load*k.sink*(fold*.016+stand*.070)-k.crouch*(1-d)+.034*stand*min(1,abs(S.hip.v)/2.2))+D*(-.022+.040*far)+S.high.x*.080+S.lift.x*.035+W*.062*hz+.050*wind-.032*thrown+.060*rise-.045*land,1.45+.40*fold,.42-.08*fold,dt);
+    S.z.to(w*mix(.022,.012,fold)*ri+still*(-load*k.sink*(fold*.016+stand*.070)-k.crouch*(1-d)+.034*stand*min(1,abs(S.hip.v)/2.2))+D*(-.022+.040*far)+S.high.x*.080+S.lift.x*.035+W*.062*hz+.050*wind-.032*thrown+.060*rise-.045*land,1.55+.40*fold,.56-.06*fold,dt);
     S.high.to(m.state==='hold'&&sg>0?sst(0,.6,this.held)*k.slide:0,1.4,.8,dt);
     S.lift.to(sg>0?(m.state==='hold'?.72*sst(-.08,.38,this.held)+.28*sst(.3,1.8,this.held):0)*TRUNK:0,1.9,.85,dt);
-    S.nod.to(w*(.054-.034*fold)*nd-.10*load*(1-d)-1.1*(S.z.x-.03*q*stand)*(1-d)-.05*stand+W*(.07*n(.75,2)-.05*hz)-.05*far*D-.10*thrown+.10*rise,1.15,.45,dt);
+    S.nod.to(w*(.054-.034*fold)*nd-.10*load*(1-d)-1.1*(S.z.x-.03*q*stand)*(1-d)-.05*stand+W*(.07*n(.75,2)-.05*hz)-.05*far*D-.10*thrown+.10*rise,1.25,.60,dt);
     S.x.to((1-d)*mix(.016,.030,stand)*this.to[0]*k.loose+D*sg*(-.018*far+.03*thrown)+W*sg*.040*hx,.70+.5*d,.80-.25*d,dt);
     S.y.to((1-d)*mix(.026,.036,stand)*this.to[1]*k.loose+D*.012*far+W*.040*hy+.050*rise,.65+.5*d,.80-.25*d,dt);
     // the shoulders turn away first, then with the throw, and open the longer it lasts
-    S.yaw.to(w*(.075+.03*fold)*ty+k.turn*(-.36*S.top.x+.24*(S.hip.x-S.top.x))+sg*(.24*wind-.17*thrown-.16*rise)+D*sg*mix(.10,.03,S.lift.x)*far+W*sg*mix(.17,.10,S.lift.x)*ch-.40*S.board.x,1.45,.46,dt);
-    S.roll.to(w*(.060+.035*fold)*rl+D*sg*-.03*far+W*sg*.085*hx,1.2,.5,dt);
-    S.board.to(D*sg*(.055-.130*far)+W*.115*bo,1.45,.40,dt);
+    S.yaw.to(w*(.075+.03*fold)*ty+k.turn*(-.36*S.top.x+.24*(S.hip.x-S.top.x))+sg*(.24*wind-.17*thrown-.16*rise)+D*sg*mix(.10,.03,S.lift.x)*far+W*sg*mix(.17,.10,S.lift.x)*ch-.40*S.board.x,1.50,.60,dt);
+    S.roll.to(w*(.060+.035*fold)*rl+D*sg*-.03*far+W*sg*.085*hx,1.25,.62,dt);
+    S.board.to(D*sg*(.055-.130*far)+W*.115*bo,1.50,.52,dt);
     // the free arm: drawn in, flung up as the board comes round, right hand down more than left, and down again at once. from there it works along at the height of the shoulder and below
-    const toe=sg>0?1:0,peak=into?sst(1.80,2.10,mt):m.state==='hold'?1-sst(.04,.36,this.held):0;S.up.to(peak*mix(-.05,.34,toe)*k.arms+D*(1-peak)*(mix(-.22,-.42,toe)+.17*ar)-.14*wind,1.5,.6,dt);S.back.to(D*(.05+.16*far)+peak*.30*toe+W*(1-peak)*.26*(.6*ch+.4*ar)-.22*wind,1.15,.5,dt);S.elbow.to(w*mix(.22,.09,fold)*el,1.1,.6,dt);S.bend.to(W*(1-peak)*(.26*n(.8,11)-.12*ar)+.22*wind-.40*peak*toe,1.4,.6,dt)}
+    const toe=sg>0?1:0,peak=into?sst(1.80,2.10,mt):m.state==='hold'?1-sst(.04,.36,this.held):0;S.up.to(peak*mix(-.05,.34,toe)*k.arms+D*(1-peak)*(mix(-.22,-.42,toe)+.17*ar)-.14*wind,1.5,.68,dt);S.back.to(D*(.05+.16*far)+peak*.30*toe+W*(1-peak)*.26*(.6*ch+.4*ar)-.22*wind,1.2,.62,dt);S.elbow.to(w*mix(.22,.09,fold)*el,1.1,.6,dt);S.bend.to(W*(1-peak)*(.26*n(.8,11)-.12*ar)+.22*wind-.40*peak*toe,1.4,.6,dt)}
+  // how all of him is tipped in the air, board and all: nose up, over his toes, to the left. gone before the wheels are down. left: seconds until then
+  whole(air,left){const f=air*air*(3-2*air)*sst(.03,.26,left);return f>1e-3?WHOLE.map(i=>this.fly[i].x*f):null}
   // the body at this moment, for Figure. metres (right, ahead, up) and radians (nod back, lean to the right, turn to the left)
   life(g){const S=this,k=this.k,m=g.moves,t=this.t,d=g.slideW,q=sst(6,24,g.v),w=1-d,stand=m.up*(1-m.show),fold=(1-m.up)*(1-m.show),sg=S.side.x,n=(f,i)=>drift(t*f,i),L=S.bank.x,lead=(S.hip.x-L)*(1-.8*d),lag=(S.top.x-L)*(1-.6*d),dip=S.dip.x*(1-.85*clamp(sg*L/.45,0,1)),lift=S.lift.x,gaze=g.gaze,l=k.loose,bend=sst(.04,.30,abs(gaze));
     const gust=q*q*(.55+.45*n(.42,20))*stand,air=sin(t*2.7+k.seed+2.4*n(.35,58))*(.55+.45*n(.3,59)),z=clamp(S.z.x-stand*(.060+.030*q)*(g.done?.45:1)-.055*dip-.15*S.stay.x+w*l*mix(1,.45,fold)*(.024*n(.9,21)+q*(.016*n(2.1,22)+.0060*n(3.6,23)))+.003*air*w,-mix(.12,.26,max(m.up,S.stay.x)),.16);
     // in the air: knees up under him, arms out. small for a flip, and down to the board for a grab
-    const f0=m.air||0,F=f0*f0*(3-2*f0),A=g.air,fo=A?A.fold:0,small=fo>0&&A.turn.q.fold>.6?sst(.25,.8,fo):0,gg=A?.grab?sst(0,1,A.grab.w):0,gw=max(gg,small),ga=A?.grab?.q.arm??1,go=ga?1:-1,J=k=>S.fly[IX[k]].x*F,pre=S.pre.x*(1-F),dn=.05*gg+.03*fo-J('hz')+pre*mix(.05,.17,stand);   // small: turning over he holds on to the board and to a shin
-    const buzz=d*k.slide,sk=(this.shake||0)*w,wag=sk*(.8*sin(t*35.2)+.35*n(7.5,61)),hip=[.35*S.nod.x+w*.03*n(.8,24)+J('hp'),-mix(.14,.03,stand)*L+.40*lead+(.5*d-.45*w)*S.roll.x+sg*.10*dip-.12*lift+w*.03*n(.6,25)+J('hr'),J('ht')+clamp(-mix(.16,.26,m.up)*S.hip.x*k.turn+(.25*d-.15*w)*S.yaw.x+.35*S.board.x,-.35,.35)];
-    const body=[clamp(S.nod.x+w*l*mix(1,.4,fold)*(.055*n(.7,26)+q*.028*n(2.2,27))+mix(.014,.008,fold)*air+.075*gust+fold*.022*S.chin.x,-.36,.30)+.34*lift+.042*S.start.x+J('cp')-.06*gg-.12*fo-.16*pre*stand,J('cr')+clamp(-mix(.25,-.22,stand)*L*k.lean+.45*lag+S.roll.x+sg*(.30*dip+.16*S.high.x)+w*l*.065*n(.6,28)-.055*wag,-.50,.50)+mix(.17,.10,m.show)*S.quick.x*k.lean-lift*(.40-(z-.075)/.50)+go*.24*gg,-go*.22*gg+J('ct')+clamp(S.yaw.x-.07*wag-.18*gaze*w+w*l*.08*n(.5,29),-.45,.45)];
+    const f0=m.air||0,F=f0*f0*(3-2*f0),A=g.air,hold=A?.hold,gw=hold&&A.grab?hold.w:0,small=A?.ball||0,E=max(F,1-sst(LANDING,LANDING+.3,S.since)),J=k=>S.fly[IX[k]].x*E,pre=S.pre.x*(1-F),dn=-J('hz')+pre*mix(.05,.22,stand);   // hold: which hand has the board, where, and how firmly. small: turning over he holds on to a shin as well. E: what the landing asks of him goes on when the air is over
+    const buzz=d*k.slide,sk=(this.shake||0)*w,wag=sk*(.8*sin(t*35.2)+.35*n(7.5,61)),hip=[.35*S.nod.x+w*.03*n(.8,24)+J('hp')+.30*J('cp'),-mix(.14,.03,stand)*L+.40*lead+(.5*d-.45*w)*S.roll.x+sg*.10*dip-.12*lift+w*.03*n(.6,25)+J('hr')+.42*J('cr'),J('ht')+clamp(-mix(.16,.26,m.up)*S.hip.x*k.turn+(.25*d-.15*w)*S.yaw.x+.35*S.board.x,-.35,.35)];
+    const body=[clamp(S.nod.x+w*l*mix(1,.4,fold)*(.055*n(.7,26)+q*.028*n(2.2,27))+mix(.014,.008,fold)*air+.075*gust+fold*.022*S.chin.x,-.36,.30)+.34*lift+.042*S.start.x+J('cp')-.04*pre*stand,J('cr')+.24*pre*stand+clamp(-mix(.25,-.22,stand)*L*k.lean+.45*lag+S.roll.x+sg*(.30*dip+.16*S.high.x)+w*l*.065*n(.6,28)-.055*wag,-.50,.50)+mix(.17,.10,m.show)*S.quick.x*k.lean-lift*(.40-(z-.075)/.50),J('ct')+clamp(S.yaw.x-.07*wag-.18*gaze*w+w*l*.08*n(.5,29),-.45,.45)];
     // the head stays quieter than what carries it, and looks where the road goes
-    const head=[.30*body[0]+k.head+.12*lift+w*(.04*n(.55,30)+q*.016*n(2.4,31)+fold*(.20*S.chin.x+.12*bend))+.07*S.start.x+J('np')+.10*pre,.30*body[1]-.22*L,J('nt')+clamp(.22*body[2]-1.05*gaze*mix(1,.6,d)+(.14*w+.07*d)*S.eye.x+S.turn.x-.30*S.quick.x,-.75,.75)];
+    const head=[.30*body[0]+k.head+.12*lift+w*(.04*n(.55,30)+q*.016*n(2.4,31)+fold*(.20*S.chin.x+.12*bend))+.07*S.start.x+J('np')+.10*pre,.30*body[1]-.22*L,J('nt')*(J('nt')>0?.55:.85)+.6*min(0,J('ct'))+clamp(.22*body[2]-1.05*gaze*mix(1,.6,d)+(.14*w+.07*d)*S.eye.x+S.turn.x-.30*S.quick.x,-.75,.75)];
     // the arms balance: the one outside the bend goes up and back, the one inside reaches down and forward. a hand in the slide is on the road, the other one is free
-    const x=S.top.x-.05*S.top.v,a=stand*k.arms,arm=(o,i)=>{const s=o*x,free=clamp(.5+.5*o*sg,0,1),k=i?'B':'A',e=a*(1-.6*F);return[J(k+'a')-.45*pre*stand+e*((s>0?1.15:.62)*s+.13*n(.55,34+i)+.05*q*n(1.9,36+i)+.10*gust)+free*.80*Math.tanh(S.up.x/.80),J(k+'o')-.30*o*pre*stand+a*(.42*x+o*(.16*gust+.12*n(.5,38+i)))+free*o*S.back.x,J(k+'e')+a*(.24*abs(s)+.14*n(.6,40+i)+.07*gust*n(2.7,42+i)-.05)+free*S.bend.x,a*(.10*n(.9,44+i)+.09*gust*n(3.1,46+i)-.05*o*S.top.v)-free*.07*S.up.v]};
+    const x=S.top.x-.05*S.top.v,a=stand*k.arms,arm=(o,i)=>{const s=o*x,free=clamp(.5+.5*o*sg,0,1),k=i?'B':'A',e=a*(1-.6*F);return[J(k+'a')-.30*pre*stand+e*((s>0?1.15:.62)*s+.13*n(.55,34+i)+.05*q*n(1.9,36+i)+.10*gust)+free*.80*Math.tanh(S.up.x/.80),J(k+'o')+.50*o*pre*stand+a*(.42*x+o*(.16*gust+.12*n(.5,38+i)))+free*o*S.back.x,J(k+'e')+a*(.24*abs(s)+.14*n(.6,40+i)+.07*gust*n(2.7,42+i)-.05)+free*S.bend.x,a*(.10*n(.9,44+i)+.09*gust*n(3.1,46+i)-.05*o*S.top.v)-free*.07*S.up.v]};
     // rolling, board, shins and thighs lean as one piece, the knees stay where they are between hips and feet, and the body on top of them does the work
-    return{d:[lead*mix(mix(.20,.45,m.up),mix(.55,.80,m.up),m.show)+L*(.05+.025*stand-.04*fold)*k.lean+S.x.x+mix(.04,.17,m.show)*S.quick.x*k.lean,S.y.x-.02*gust+buzz*.004*n(3.1,51),z-dn+.007*sk*n(6.5,62)+.015*S.start.x+.12*max(0,S.late.x-m.up)*w+buzz*.006*n(3.7,50)],hip,body,head,deck:clamp(S.board.x+.014*n(3.8,52),-.28,.28)*d+.15*wag,one:(1-sst(0,.5,m.show))*(1-sst(0,.5,d)),knee:[[.9,48,1],[.8,49,-1]].map(([f,i,o])=>.03*w*n(f,i)+.30*S.hip.x*m.show+.35*S.board.x+o*d*sg*(.08+1.1*(S.z.x-.05))),low:.104,touch:clamp(S.touch.x,0,1)*(1-F),sky:F,board:A?.board,grab:gw>0?[ga,gw]:null,hug:small,tilt:F>0?BOARD.map((i,j)=>j===2?max(S.fly[i].x*F,-(g.y||0)):S.fly[i].x*F):null,step:F>0?FEET.map(l=>l.map(i=>S.fly[i].x*F)):null,side:this.sg,hand:[-.08*lift,.08*lift],arm:[arm(1,0),arm(-1,1)],flare:[S.elbow.x+q*.05*n(2.3,53),q*.05*n(2.1,54)-S.elbow.x],
+    return{d:[-.15*gw*F*(1-sst(.2,.6,S.fly[IX.br].x))+lead*mix(mix(.20,.45,m.up),mix(.55,.80,m.up),m.show)+L*(.05+.025*stand-.04*fold)*k.lean+S.x.x+mix(.04,.17,m.show)*S.quick.x*k.lean,S.y.x-.02*gust+buzz*.004*n(3.1,51),z-dn+.007*sk*n(6.5,62)+.015*S.start.x+.12*max(0,S.late.x-m.up)*w+buzz*.006*n(3.7,50)],hip,body,head,deck:clamp(S.board.x+.014*n(3.8,52),-.28,.28)*d+.15*wag,one:(1-sst(0,.5,m.show))*(1-sst(0,.5,d)),knee:[[.9,48,1],[.8,49,-1]].map(([f,i,o])=>.03*w*n(f,i)+.30*S.hip.x*m.show+.35*S.board.x+o*d*sg*(.08+1.1*(S.z.x-.05))),low:.104+max(0,S.fly[IX.bz].x*F)*(1-sst(.2,.6,abs(S.fly[IX.br].x)))*(1-sst(.12,.36,max(abs(S.fly[IX.Lx].x),abs(S.fly[IX.Rx].x)))),close:mix(.25,.39,F),arch:sst(.2,.6,S.fly[IX.br].x),over:F*mix(.34,.23,gw)*(1-.45*sst(.2,.6,abs(S.fly[IX.br].x))),touch:clamp(S.touch.x,0,1)*(1-F),sky:F,board:A?.board,grab:hold?[hold.arm,hold.w,hold.at]:null,also:A?.grab&&A.also?[A.also.arm,A.also.w,A.also.at]:null,hug:small,tilt:F>0?BOARD.map((i,j)=>j===2?max(S.fly[i].x*F,-(g.y||0)):S.fly[i].x*F):null,bow:{x:S.bow,way:S.way,tell:(e,way)=>{S.short=e;if(way)S.wayTo=way}},step:F>0?FEET.map(l=>l.map(i=>S.fly[i].x*F)):null,side:this.sg,hand:[-.08*lift,.08*lift],arm:[arm(1,0),arm(-1,1)],flare:[S.elbow.x+q*.05*n(2.3,53),q*.05*n(2.1,54)-S.elbow.x],
       // how firmly the hands lie on his back. on the way down they get there first, then the hips follow
       hang:clamp(S.hang.x,0,1)*(1-F),sway:[S.top.x-.12*S.top.v,.16*n(.7,55),.16*n(.8,56),.10*n(1.1,57)],rest:(1-sst(.15,1,m.up))*(1-sst(0,.35,m.show))*(1-clamp(S.hang.x,0,1))*(1-F)}}
 }
@@ -113,7 +117,7 @@ const hinged=(a,g,b,h)=>{a=nrm(a);b=nrm(b);const q=arc(a,b),c=part(rotv(q,g),b),
 const aloft=(r,path,p)=>{const m=r.m,P=[0,1,2].map(i=>m[i]*p[0]+m[4+i]*p[1]+m[8+i]*p[2]+m[12+i]);let s=r.s,u=r.u;for(let i=0;i<3;i++){const H=path.at(s).h,q=place(path,s,u,0),x=P[0]-q[0],y=P[1]-q[1];s+=x*sin(H)+y*cos(H);u+=x*cos(H)-y*sin(H)}return P[2]-place(path,s,u,crown(u))[2]};
 const NEAR=.526; // the shoulder is this far above the road at most while the hand is on it, else the hand comes off
 const TURN=[.663,.122,.6]; // the back turns freely this far, then ever less, and never by the second number more. what is left over: this share of it the hips turn along, the rest the shoulder blades
-const DROP=.05,EDGE_=.135;   // how far the board sinks while it turns by itself, and how far from its middle a hand takes hold of it
+const DROP=.05,EDGE_=.135,TIP=.40,SHRUG=.055,WRIST=1.35;   // how far the board sinks while it turns by itself, and how far from its middle a hand takes hold of it, at the side and at the ends. SHRUG: how much farther an arm reaches when the shoulder blade goes along. WRIST: how far a hand turns against the forearm, both ways together
 const PV=.118;   // the lean of a carve turns about the travel axis at this height, that of the deck
 export class Figure{
   // names, joints: from the rider's file. spots: the four wheels and the two pucks, each with its bone and its middle at rest
@@ -131,11 +135,15 @@ export class Figure{
   // all bones of the rider as he is in this view: v.lean, v.life, v.r (where he is on the road) and v.fall. path: the road under his hand
   pose(v,path){const Q=this.Q;for(let b=0;b<this.n;b++)this.leaned(v.lean,b,Q[b]);
     const sky=v.life?.sky||0;for(const a of this.arms){const z=v.r&&!v.fall?xf(this.leaned(0,a.hand,a.flat),a.puck)[2]:1;a.near=(1-sst(.02,.14,z))*(1-sky);a.touch=v.r&&!v.fall&&v.life?.side===-a.side?v.life.touch:0;a.down=max(a.near,a.touch);if(a.down>0){a.at=xf(Q[a.hand],a.puck);a.wrist=xf(Q[a.hand],a.W);if(a.touch>0)for(let i=0;i<2;i++){a.at[i]+=v.life.hand[i];a.wrist[i]+=v.life.hand[i]}const road=a.at[2]-aloft(v.r,path,a.at);a.wrist[2]+=road;a.foot=.05+road}}
-    this.flat=null;if(v.life?.tilt)this.air(Q,v.life);if(v.life)this.live(Q,v.life);
-    if(v.life?.board)this.under(Q,v.life.board);if(v.life?.grab)this.seize(Q,...v.life.grab);if(v.life?.hug>0)this.hug(Q,v.life.grab[0]?0:1,v.life.hug);
+    this.flat=null;if(v.life?.tilt)this.air(Q,v.life);if(v.life)v.life.bow&&!v.fall&&(v.life.grab?.[1]>0||v.life.bow.x>0)?this.stoop(Q,{...v.life,hip:v.life.hip.slice(),body:v.life.body.slice()}):this.live(Q,v.life);
+    if(v.life?.board)this.under(Q,v.life.board);if(v.life?.also)this.seize(Q,...v.life.also);if(v.life?.grab)this.seize(Q,...v.life.grab);if(v.life?.hug>0)this.hug(Q,v.life.grab?.[0]===0?1:0,v.life.hug);
     // a hand that the lean brings down to the road anyway stops there
     if(sky<.5)for(const a of this.arms)if(a.down>0||v.r&&!v.fall&&xf(Q[a.hand],a.puck)[2]<.2)this.plant(a,v,Q,path);return Q}
-  live(Q,{d,hip,body,head,deck,knee,one,low,arm,flare,rest,hang,sway}){
+  // with a hand on the board he bends as far as the arm is short of it, and no farther. which way depends on where the hand goes: forward for the edge under his toes, to the side of that hand for the others, and the shoulders turn along. arch: how far the board is behind him, then he doesn't fold
+  // most of it comes out of the hips and not out of the back. what the arm is short of is told to Feel, which lets him bend at the speed of a person (bow)
+  stoop(Q,life){const[arm,w,at]=life.grab||[0,0,null],{x,way:W,tell}=life.bow;if(x>0){const k=x/(len(W)||1);for(let i=0;i<3;i++){life.body[i]=clamp(life.body[i]+W[i]*k,-[.75,.6,.9][i],[.75,1.15,.9][i]);life.hip[i]+=W[i]*k*[.60,.62,.35][i]}}
+    this.live(Q,life);if(!(w>0)){tell(0);return}const[o]=at,s=arm?1:-1,a=this.arms[arm],c=1-.9*life.arch;tell(len(sub(this.holds(Q,arm,at)[0],xf(Q[a.up],a.S)))-a.A-a.B+.065-SHRUG,o>0?[.30*s,1,.30*s]:o<0?[.58*s,.78*c,-.45*s-.25*s*life.arch]:[.95*s,.55*c,0])}
+  live(Q,{d,hip,body,head,deck,knee,one,low,close=.25,over=0,arm,flare,rest,hang,sway}){
     if(deck){const D=Q[this.deck],c=[D[4],D[5],D[6]],R=spin(UPW,deck);for(const b of this.board)about(Q[b],R,c,c)}
     // hips and chest, and the back bent evenly between them. he can't go down any farther than his heels: the lower he sits already, the less room there is
     const at=this.back.map(([b,j])=>xf(Q[b],j)),R=[0,.35,.72,1].map(w=>turnBy(mix(hip[0],body[0],w),mix(hip[1],body[1],w),mix(hip[2],body[2],w))),room=max(.03,at[0][2]-.36),to=[add(at[0],[d[0],d[1],d[2]<0?d[2]/sqrt(1+(d[2]/room)**2):d[2]])],blades=R[3];
@@ -147,8 +155,9 @@ export class Figure{
     // no farther than legs and the arm on the road reach, and no deeper than knees fold
     const e=[0,0,0],hold=(p,q,lo,hi,k)=>{const v=sub(q,add(p,e)),l=len(v),o=l>hi?l-hi:l<lo?l-lo:0;if(o)for(let i=0;i<3;i++)e[i]+=v[i]/l*o*k},held=(p,q,hi)=>{const v=sub(q,p),l=len(v),x=max(0,l-hi+.03),o=x*x/(x+.03);return mul(v,.16*Math.tanh(o/.16)/l)},soft=(p,q,hi)=>{const l=len(sub(q,p)),x=l-hi+.04;return x>0?hi-.04*exp(-x/.04):hi},deep=(p,q,lo)=>{const x=lo+.05-len(sub(q,p));return x>0?lo+.05*exp(-x/.05):lo};
     const hips=leg.map(l=>go(0,l.S));
+    if(over){const up=over+(leg[0].W[2]+leg[1].W[2])/2-to[0][2]-e[2];if(up>-.05)e[2]+=up>.05?up:(up+.05)**2/.2}   // in the air his weight stays where it flies, and the board comes up under him
     for(const a of this.arms)if(a.down>0){const o=held(go(3,xf(Q[a.up],a.S)),[a.wrist[0],a.wrist[1],mix(a.wrist[2],min(a.wrist[2],a.foot),a.touch)],a.A+a.B-.012);for(let i=0;i<3;i++)e[i]+=o[i]*a.down}
-    const long=this.legs.map((g,j)=>soft(add(hips[j],e),leg[j].W,(g.A+g.B)*.985)),short=this.legs.map((g,j)=>deep(add(hips[j],e),leg[j].W,.25));for(let i=0;i<3;i++)this.legs.forEach((g,j)=>hold(hips[j],leg[j].W,short[j],long[j],1));
+    const long=this.legs.map((g,j)=>soft(add(hips[j],e),leg[j].W,(g.A+g.B)*.985)),short=this.legs.map((g,j)=>deep(add(hips[j],e),leg[j].W,close));for(let i=0;i<4;i++)this.legs.forEach((g,j)=>hold(hips[j],leg[j].W,short[j],long[j],1));
     for(const p of to)for(let i=0;i<3;i++)p[i]+=e[i];
     // the knees bend to suit, in the plane they were in, and are pushed to one side with the turn
     this.legs.forEach((g,j)=>{const{S,E,W,K,F}=leg[j],S1=add(hips[j],e),v=sub(W,S1),l=len(v),n=mul(v,1/l),D=min(l,g.A+g.B-.0015),c=clamp((g.A*g.A+D*D-g.B*g.B)/(2*g.A*D),-1,1),s=sqrt(1-c*c),n0=nrm(sub(W,S)),
@@ -164,12 +173,15 @@ export class Figure{
   // in the air his feet carry the board: up under him, nose up or down, an edge up. then each foot goes its own way off it, turned about the ankle. the legs follow from that
   air(Q,{tilt:[x,y,z,p,r,t],step}){const D=Q[this.deck],c=[D[4],D[5],D[6]],R=this.flat=qm(spin(UPW,t),qm(spin([1,0,0],p),spin([0,1,0],r))),to=[c[0]+x,c[1]+y,c[2]+z];for(const b of this.board)about(Q[b],R,c,to);
     this.legs.forEach((g,j)=>{const[x,y,z,p,r,t]=step[j],F=Q[g.ft],W=xf(F,g.W),k=xf(Q[g.ba],g.toe),d=nrm([k[0]-W[0],k[1]-W[1],0]),R=qm(spin(UPW,t),qm(spin([d[1],-d[0],0],p),spin(d,r))),to=add(W,[x,y,z]);about(F,R,W,to);about(Q[g.ba],R,W,to)})}
-  // the board turns by itself under his feet
-  under(Q,{yaw,roll,w}){const D=Q[this.deck],c=[D[4],D[5],D[6]],R=qm(spin(UPW,yaw),spin([0,1,0],roll)),to=[c[0],c[1],c[2]-DROP*w];for(const b of this.plank)about(Q[b],R,c,to)}
-  // a hand goes down to the edge of the board, between the feet, the fingers round under it
-  seize(Q,arm,w){const a=this.arms[arm],h=Q[a.hand],o=arm?1:-1,D=Q[this.deck],B=x=>this.flat?rotv(this.flat,x):x,r=qm(hinged(rotv(h,a.along),rotv(h,a.palm),nrm(B([-.35*o,.10,-1])),B([-o,0,.25])),h),W=xf(h,a.W),T=sub(add([D[4],D[5],D[6]],B([EDGE_*o,.02,.01])),rotv(r,sub(a.puck,a.W)));this.reach(Q,a,[0,1,2].map(i=>mix(W[i],T[i],w)),between(h,r,w),0)}
+  // the board turns by itself under his feet, rolling about its own length, however steep that stands
+  under(Q,{yaw,roll,w}){const D=Q[this.deck],c=[D[4],D[5],D[6]],R=qm(spin(UPW,yaw),spin(this.flat?rotv(this.flat,[0,1,0]):[0,1,0],roll)),to=[c[0],c[1],c[2]-DROP*w];for(const b of this.plank)about(Q[b],R,c,to)}
+  // a hand takes hold of the board, the fingers round under it. at: on which edge (1 under his toes, -1 under his heels) and how far ahead, or 0 and the nose (1) or the tail (-1). holds: where the wrist and the hand have to be for that
+  holds(Q,arm,[o,y]){const a=this.arms[arm],h=Q[a.hand],D=Q[this.deck],B=x=>this.flat?rotv(this.flat,x):x,r=qm(hinged(rotv(h,a.along),rotv(h,a.palm),nrm(B(o?[-.35*o,.10,-1]:[0,-.45*y,-1])),B(o?[-o,0,.25]:[0,-y,.25])),h);return[sub(add([D[4],D[5],D[6]],B(o?[EDGE_*o,y,.01]:[0,TIP*y,.03])),rotv(r,sub(a.puck,a.W))),r]}
+  seize(Q,arm,w,at){const a=this.arms[arm],h=Q[a.hand],[T,r]=this.holds(Q,arm,at);
+    {const C=xf(Q[a.cl],a.C),S=xf(Q[a.up],a.S),s=sub(S,C),u=sub(T,S),x=cross(s,u),l=len(x),short=min(SHRUG+.02,max(0,len(u)-a.A-a.B+.03));if(short>0&&l>1e-6){const R=spin(mul(x,1/l),short*w/len(s));for(const b of[a.cl,a.up,a.ut,a.lo,...a.lt.map(q=>q[0]),...a.fingers,a.hand])about(Q[b],R,C,C)}}
+    const W=xf(h,a.W);this.miss=max(0,len(sub(T,xf(Q[a.up],a.S)))-a.A-a.B)*(w>.98);this.reach(Q,a,[0,1,2].map(i=>mix(W[i],T[i],w)),r,0,w)}
   // the other hand holds the shin in front of him
-  hug(Q,arm,w){const a=this.arms[arm],g=this.legs[arm],h=Q[a.hand],o=arm?1:-1,K=xf(Q[g.ca],g.E),A=xf(Q[g.ca],g.W),H=xf(Q[g.th],g.S),n=nrm(sub(K,mul(add(A,H),.5))),s=nrm(sub(A,K)),P=add(add(K,mul(s,.15)),mul(n,.075)),r=qm(hinged(rotv(h,a.along),rotv(h,a.palm),nrm(cross(mul(n,o),s)),mul(n,-1)),h),W=xf(h,a.W),T=sub(P,rotv(r,sub(a.puck,a.W)));this.reach(Q,a,[0,1,2].map(i=>mix(W[i],T[i],w)),between(h,r,w),0)}
+  hug(Q,arm,w){const a=this.arms[arm],g=this.legs[arm],h=Q[a.hand],o=arm?1:-1,K=xf(Q[g.ca],g.E),A=xf(Q[g.ca],g.W),H=xf(Q[g.th],g.S),n=nrm(sub(K,mul(add(A,H),.5))),s=nrm(sub(A,K)),P=add(add(K,mul(s,.15)),mul(n,.075)),r=qm(hinged(rotv(h,a.along),rotv(h,a.palm),nrm(cross(mul(n,o),s)),mul(n,-1)),h),W=xf(h,a.W),T=sub(P,rotv(r,sub(a.puck,a.W)));this.reach(Q,a,[0,1,2].map(i=>mix(W[i],T[i],w)),r,0,w)}
   // an arm that is free: up, round (to the left, seen from above), bent at the elbow, and the hand after it. the shoulder blade comes along a little
   swing(Q,a,[up,round,bend,hand],w){const C=xf(Q[a.cl],a.C),S=xf(Q[a.up],a.S),E=xf(Q[a.up],a.E),W=xf(Q[a.hand],a.W),u=sub(E,S),f=sub(W,E),x=cross(u,UPW),ax=mul(x,1/max(len(x),.4*a.A)),k=len(ax),R=qm(spin(UPW,round*w),spin(mul(ax,1/(k||1)),up*w*k)),Rc=qm(spin(UPW,round*w*.18),spin(mul(ax,1/(k||1)),up*w*k*(up>0?.32:.08))),S1=add(C,rotv(Rc,sub(S,C))),E1=add(S1,rotv(R,u));
     const h=cross(u,f),l=len(h),now=atan2(l,dot(u,f)),g=clamp(now+bend*w,.16,2.3)-now,hx=rotv(R,mul(h,1/(l||1))),F=qm(spin(hx,g),R),W1=add(E1,rotv(F,f)),P=qm(spin(hx,clamp(hand*w,-.35,.35)),F);
@@ -178,8 +190,8 @@ export class Figure{
   hang(Q,a,w,[lean,,,nod],own){const h=Q[a.hand],S=xf(Q[a.up],a.S),E=xf(Q[a.up],a.E),W=xf(h,a.W),o=-a.side,u=sub(E,S),f=sub(W,E),x=cross(u,f),l=len(x),id=[1,0,0,0],hx=mul(x,1/(l||1)),
       R1=between(id,hinged(u,hx,[o*.30-.35*lean,.10+own,-1],[1,0,0]),w),E1=add(S,rotv(R1,u)),R2=qm(spin(rotv(R1,hx),(.42+nod-atan2(l,dot(u,f)))*w),R1),fd=rotv(R2,f),q=qm(R2,h),R3=qm(between(id,hinged(rotv(q,a.along),rotv(q,a.palm),fd,[-o,.25,0]),w),R2);this.turn(Q,a,S,E,W,R1,E1,R2,add(E1,fd),R3)}
   // brings the wrist to a place and the hand to a turn r: elbow and shoulder give way. flare: how far the elbow is turned up or down
-  reach(Q,a,wt,r,flare=0){const h=Q[a.hand],S=xf(Q[a.up],a.S),E=xf(Q[a.up],a.E),W=xf(h,a.W),A=a.A,B=a.B,v=sub(wt,S),d0=len(v),d=clamp(d0,abs(A-B)+.02,A+B-.0015),n=mul(v,1/d0),n0=nrm(sub(W,S)),end=add(S,mul(n,d)),e=part(rotv(qm(spin(n,flare),arc(n0,n)),part(sub(E,S),n0)),n),c=clamp((A*A+d*d-B*B)/(2*A*d),-1,1),E1=add(S,add(mul(n,A*c),mul(e,A*sqrt(1-c*c))));
-    const R1=arc(nrm(sub(E,S)),nrm(sub(E1,S))),w1=rotv(R1,sub(W,E)),R2=qm(arc(nrm(w1),nrm(sub(end,E1))),R1),R3=qm(r,[h[0],-h[1],-h[2],-h[3]]);
+  reach(Q,a,wt,r,flare=0,easy=0){const h=Q[a.hand],S=xf(Q[a.up],a.S),E=xf(Q[a.up],a.E),W=xf(h,a.W),A=a.A,B=a.B,v=sub(wt,S),d0=len(v),far=A+B-.055,d=easy&&d0>far?far+.05*(1-exp(-(d0-far)/.05)):clamp(d0,abs(A-B)+.02,A+B-.0015),n=mul(v,1/d0),n0=nrm(sub(W,S)),end=add(S,mul(n,d)),e=part(rotv(qm(spin(n,flare),arc(n0,n)),part(sub(E,S),n0)),n),c=clamp((A*A+d*d-B*B)/(2*A*d),-1,1),E1=add(S,add(mul(n,A*c),mul(e,A*sqrt(1-c*c))));
+    const R1=arc(nrm(sub(E,S)),nrm(sub(E1,S))),w1=rotv(R1,sub(W,E)),R2=qm(arc(nrm(w1),nrm(sub(end,E1))),R1);if(easy){const q=qm(R2,h),k=2*Math.acos(min(1,abs(q[0]*r[0]+q[1]*r[1]+q[2]*r[2]+q[3]*r[3])));r=between(q,r,easy*min(1,WRIST/max(k,.01))*sst(PI,PI*.72,k))}const R3=qm(r,[h[0],-h[1],-h[2],-h[3]]);
     this.turn(Q,a,S,E,W,R1,E1,R2,end,R3)}
   turn(Q,a,S,E,W,R1,E1,R2,end,R3){about(Q[a.up],R1,S,S);about(Q[a.ut],R1,S,S);about(Q[a.lo],R2,E,E1);
     // the forearm's skin turns with the hand, more and more towards the wrist (see bl/armshape.py)

@@ -76,6 +76,8 @@ const SPARE=[-.2,.65],PATIENCE=8;   // SPARE: how much slower than the best time
 const CHAIN=4.5;
 // how high over the wheels the middle is that he turns about in the air
 const WAIST=.72;
+// somebody tipped about the middle of his body, [nose up, over his toes, to the left], seen from himself
+const tipped=(q,[p,o,t])=>{const cp=cos(p),sp=sin(p),co=cos(o),so=sin(o),ct=cos(t),st=sin(t),go=([x,y,z])=>{const y1=y*cp-z*sp,z1=y*sp+z*cp,x2=x*co+z1*so,z2=z1*co-x*so;return add(add(mul(q.r,x2*ct-y1*st),mul(q.f,x2*st+y1*ct)),mul(q.up,z2))},R=go([1,0,0]),f=go([0,1,0]),up=go([0,0,1]),P=sub(add(q.P,mul(q.up,WAIST)),mul(up,WAIST));return{...q,P,r:R,f,up,m:new Float32Array([...R,0,...f,0,...up,0,...P,1])}};
 // the farthest the camera stays from someone who has fallen, in metres
 const REACH=6;
 // how far the camera turns toward the road ahead in a bend, 1 would be straight at it
@@ -344,12 +346,12 @@ export class Ride{
     const tilt=x=>clamp(Math.atan(x),-.42,.42);
     // slower than this nobody gets over the car behind it: such a ramp gives a push
     if(q?.kind==='over'&&this.v<14)this.v=min(14,this.v+18*dt);
-    if(!A){const free=this.y+this.vy*dt-FALL*dt*dt/2,was=R.on(s0,u0);
-      if(free>h+1e-3&&(this.vy>1.5||this.y-h>.07)){const big=!!was&&!was.little;A=this.air=new Jump(1,big);if(was)this.vy=min(this.vy,was.up);this.jumps++;if(!this.alone&&big)this.thuds.push(1.5);if(!this.alone)this.events.push(['jump',big])}
+    if(!A){const free=this.y+this.vy*dt-FALL*dt*dt/2,l=this.lip,was=R.on(s0,u0)||(l&&this.s>l.s&&this.s-l.s-l.len<1.6?l:undefined);if(q)this.lip=q;   // lip: the ramp he was on last. a friend is moved to where he says he is, which may be just past it
+      if(free>h+1e-3&&(this.vy>1.5||this.y-h>.07)){const big=!!was&&!was.little||!!this.flung;this.flung=false;A=this.air=new Jump(1,big,(this.jumps*1.93+this.feel.k.seed*2.1)%6.28);if(was)this.vy=min(this.vy,was.up);this.jumps++;if(!this.alone&&big)this.thuds.push(1.5);if(!this.alone)this.events.push(['jump',big])}
       else{const w=R.slope(this.s,this.u)*this.v;this.vy=q?w:0;this.y=h;this.pitch=ease(this.pitch,tilt(q?R.slope(this.s,this.u):0),30,dt);this.moves.air=max(0,(this.moves.air||0)-dt/.30);return false}}
     // the road falls away ever more steeply over a crest, and comes up in a dip
     const g=clamp((this.path.at(this.s+1).g-this.path.at(this.s-1).g)/2*this.v*this.v,-3,3)-FALL;this.vy+=g*dt;this.y+=this.vy*dt;A.top=max(A.top,this.y);
-    const left=(this.vy+sqrt(max(0,this.vy*this.vy+2*FALL*max(0,this.y))))/FALL;A.left=left;if(!A.t)A.T=left;if(inp.trick&&A.press(inp.trick,left))this.took=(this.took||0)+1;A.step(dt,left,!!inp.hold);{const x=A.grab?.w||0;this.moves.tight=max(.46*x*x*(3-2*x),.88*A.fold)}
+    const left=(this.vy+sqrt(max(0,this.vy*this.vy+2*FALL*max(0,this.y))))/FALL;A.left=left;if(!A.t)A.T=left;if(inp.trick&&A.press(inp.trick,left))this.took=(this.took||0)+1;A.step(dt,left,!!inp.hold);{const x=A.grab?.w||0;this.moves.tight=max(.30*x*x*(3-2*x),.88*A.fold)}
     this.moves.air=min(1,(this.moves.air||0)+dt/(A.big?.12:.24));this.pitch=ease(this.pitch,left>.35?.02:0,left>.35?1.3:7,dt);
     // head first into the road, before the wheels are anywhere near it
     const b=A.body,low=b?this.y+.72+.80*(1-(1-cos(b.a))*(1-b.axis[2]**2)):1;if(low<.12&&this.vy<0&&!this.alone){this.spill();return true}
@@ -450,7 +452,8 @@ export class Ride{
   // the three directions stand exactly at right angles. a fall keeps this frame while the body slides on, and half a degree off had put him 30 cm into the bank after 40 m
   root(){const p=this.path.at(this.s),P=place(this.path,this.s,this.u,crown(this.u)+this.y),h=p.h+this.slip,f=nrm([sin(h),cos(h),Math.tan(this.pitch)-p.g*cos(this.slip)]),up=nrm(cross(nrm([cos(h),-sin(h),p.g*sin(this.slip)]),f)),r=cross(f,up);return{P,r,f,up,s:this.s,u:this.u,m:this.fall?this.fall.root.m:new Float32Array([...r,0,...f,0,...up,0,...P,1])}}
   // the same with the turns he makes in the air: all of him and the board, about the middle of his body
-  turned(){const r=this.root(),b=this.air?.body;if(!b)return r;const x=mul(r.r,b.axis[0]),y=mul(r.f,b.axis[1]),z=mul(r.up,b.axis[2]),n=nrm(add(add(x,y),z)),c=cos(b.a),s=sin(b.a),go=v=>add(add(mul(v,c),mul(cross(n,v),s)),mul(n,dot(n,v)*(1-c))),M=add(r.P,mul(r.up,WAIST)),P=sub(M,go(mul(r.up,WAIST))),R=go(r.r),f=go(r.f),up=go(r.up);return{...r,P,r:R,f,up,m:new Float32Array([...R,0,...f,0,...up,0,...P,1])}}
+  turned(){const r=this.root(),b=this.air?.body,e=this.air?.big&&this.feel.whole(this.moves.air||0,this.air.left||0);return e?tipped(b?this.rolled(r,b):r,e):b?this.rolled(r,b):r}
+  rolled(r,b){const x=mul(r.r,b.axis[0]),y=mul(r.f,b.axis[1]),z=mul(r.up,b.axis[2]),n=nrm(add(add(x,y),z)),c=cos(b.a),s=sin(b.a),go=v=>add(add(mul(v,c),mul(cross(n,v),s)),mul(n,dot(n,v)*(1-c))),M=add(r.P,mul(r.up,WAIST)),P=sub(M,go(mul(r.up,WAIST))),R=go(r.r),f=go(r.f),up=go(r.up);return{...r,P,r:R,f,up,m:new Float32Array([...R,0,...f,0,...up,0,...P,1])}}
   // on a steep road a camera that looks at the rider looks down the hill, the horizon leaves the picture and the road seems flat. it is turned back up by most of the slope,
   // so that the rider stands low in the picture and the road falls away under the horizon
   level(){const g=this.path.at(this.s).g,w=.27;return OPENING.level*g*(this.cam.back*(1-w)+(this.cam.back+7)*w)*this.cam.lv}

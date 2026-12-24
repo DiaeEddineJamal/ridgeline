@@ -60,17 +60,19 @@ export class Room extends DurableObject {
     const no = why => { theirs.accept(); theirs.send(JSON.stringify({ k: 'no', why })); theirs.close(4000, why); return new Response(null, { status: 101, webSocket: mine }); };
     if (!r) return no('none');
     const m = mapOf(new URL(req.url)); if ((r.m || 1) !== m) return no(other(m));
-    // whoever comes back from loading another road takes the seat they had, and with it who is host. SEATS: for so long it is kept for them
-    const n = manyOf(new URL(req.url)), most = this.room_(n), ids = Array.from({ length: most }, (_, i) => i + 1), used = this.all.map(([, a]) => a.id), kept = Date.now() < (r.moved?.until || 0) ? r.moved.seats : {}, seat = +new URL(req.url).searchParams.get('seat'), id = kept[seat] && !used.includes(seat) ? seat : ids.find(i => !used.includes(i) && !kept[i]) || ids.find(i => !used.includes(i));
-    if (used.length >= most || !id) return no(n > most ? 'mixed' : 'full');
+    // whoever comes back from loading another road takes the seat they had, and with it who is host. SEATS: for so long it is kept for them, and nobody else gets it: out are those who are still to come back. a room from before there were six has only a number for each seat
+    const n = manyOf(new URL(req.url)), used = this.all.map(([, a]) => a.id), kept = Object.fromEntries(Object.entries(Date.now() < (r.moved?.until || 0) ? r.moved.seats : {}).map(([i, q]) => [i, typeof q === 'number' ? { since: q, n: FEW } : q])), out = Object.keys(kept).map(Number).filter(i => !used.includes(i));
+    const seat = +new URL(req.url).searchParams.get('seat'), mine_ = out.includes(seat), room = out.reduce((k, i) => Math.min(k, kept[i].n), this.room_()), most = Math.min(n, room), taken = [...used, ...out], id = mine_ ? seat : Array.from({ length: most }, (_, i) => i + 1).find(i => !taken.includes(i));
+    // whoever knows only four is told to update where there would be room for one more otherwise
+    if (!mine_ && (taken.length >= most || !id)) return no(n > most ? 'mixed' : taken.length < room ? 'old' : 'full');
     this.ctx.acceptWebSocket(theirs);
-    theirs.serializeAttachment({ id, n, since: id === seat && kept[seat] || Date.now(), name: '', who: 'me', wear: {}, here: false, in: false, time: 0, best: 0, last: null });
+    theirs.serializeAttachment({ id, n, since: mine_ ? kept[seat].since : Date.now(), name: '', who: 'me', wear: {}, here: false, in: false, time: 0, best: 0, last: null });
     return new Response(null, { status: 101, webSocket: mine });
   }
   // everybody is told who is in the room and how it stands
   async tell() {
     const r = await this.ctx.storage.get('room'), l = this.all.filter(([, a]) => a.here), list = l.map(([, a]) => ({ id: a.id, name: a.name, who: a.who, wear: a.wear, v: a.v, in: a.in, time: a.time, best: a.best, last: a.last }));
-    for (const [w, a] of l) this.send(w, { k: 'room', you: a.id, host: list[0]?.id, road: r?.road, rounds: r?.rounds || 1, able: this.rounds(r, l), roads: this.roads(l), racing: this.racing(r), list });
+    for (const [w, a] of l) this.send(w, { k: 'room', you: a.id, host: list[0]?.id, road: r?.road, rounds: r?.rounds || 1, able: this.rounds(r, l), most: this.room_(), roads: this.roads(l), racing: this.racing(r), list });
   }
   send(w, o) { try { w.send(typeof o === 'string' || o instanceof ArrayBuffer ? o : JSON.stringify(o)); } catch (e) { } }
   async webSocketMessage(w, m) {
@@ -83,7 +85,7 @@ export class Room extends DurableObject {
     if (d.k === 'me') {
       a.name = String(d.name || '').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069]/g, '').trim().slice(0, 14) || 'Rider'; a.who = KINDS.includes(d.who) ? d.who : 'me'; a.wear = {};
       for (const k of ['shirt', 'sleeves', 'trousers', 'helmet', 'wheels']) if (Number.isInteger(d.wear?.[k]) && d.wear[k] >= 0 && d.wear[k] < 20) a.wear[k] = d.wear[k];
-      a.v = Number.isInteger(d.v) && d.v > 1 ? Math.min(d.v, 3) : 1; a.here = true; w.serializeAttachment(a); return this.tell();
+      a.v = Number.isInteger(d.v) && d.v > 1 ? Math.min(d.v, 4) : 1; a.here = true; w.serializeAttachment(a); return this.tell();
     }
     const r = await this.ctx.storage.get('room'); if (!r) return;
     if (d.k === 'rounds') {
@@ -93,7 +95,7 @@ export class Room extends DurableObject {
     // the first in the room picks another road for the next race. everybody is told, loads it and comes back to their seat
     if (d.k === 'road') {
       const l = this.all.filter(([, b]) => b.here); if (l[0]?.[1].id !== a.id || !ROADS.includes(d.road) || d.road === r.road || this.racing(r) || !this.roads(l)) return;
-      r.road = d.road; r.race = null; r.moved = { until: now + SEATS, seats: Object.fromEntries(l.map(([, b]) => [b.id, b.since])) };
+      r.road = d.road; r.race = null; r.moved = { until: now + SEATS, seats: Object.fromEntries(l.map(([, b]) => [b.id, { since: b.since, n: b.n || FEW }])) };
       for (const [o, b] of l) { b.in = false; b.time = b.best = 0; b.last = null; o.serializeAttachment(b); }
       await this.ctx.storage.put('room', r); return this.tell();
     }
