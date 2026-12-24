@@ -1,18 +1,21 @@
 // A race against friends. Each of them rides on their own computer; what is seen of them here is a rider who is given the same keys a moment later and is drawn gently to where they say they are.
 import {Ride,START} from './game.js';
 import {RHW,clamp,sst} from './world.js';
-import {pack} from './net.js';
+import {pack,packBump} from './net.js';
+import {touch,thrown} from './contact.js';
 import {FALL} from './ramps.js';
 const {abs,min,max,exp}=Math;
 export const PUSH=6,EVERY=1/15;   // PUSH: the speed everybody sets off with, m/s. EVERY: how often one says where one is, in seconds
 const QUIET=4;   // seconds without news after which a friend is no longer drawn: their line is down
+// SAME: two reports of a touch within so many seconds are about the same one. FELL: for so long somebody who was thrown by it here is believed to be down before they say so themselves
+const SAME=1.3,FELL=1;
 const GRID=[.35,-1.05,1.75,-2.4];   // where on the road the first to the fourth stand
 // how long each round took, from the seconds at which the line was crossed, and the quickest of them
 export const splits=l=>(l||[]).map((t,i)=>t-(i?l[i-1]:0)),best=l=>l?.length?min(...splits(l)):0;
 class Friend{
-  constructor(g,at,p,u){Object.assign(this,{g,at,id:p.id,name:p.name,who:p.who,wear:p.wear,q:null,time:0,best:0,gone:false,lost:false,ds:0,du:0});const r=this.r=new Ride(g.path,true);r.who=p.who;r.party={friends:[]};r.rounds=g.rounds;r.traffic={list:[],step(){},clear(){}};r.ramps=g.ramps;r.camera=()=>{};r.tumble=()=>{r.u=clamp(r.u,-RHW-.15,RHW+.15);r.vu*=.3};this.base=60*at;this.put(START[0]+.01,0,u)}
+  constructor(g,at,p,u){Object.assign(this,{g,at,id:p.id,name:p.name,who:p.who,wear:p.wear,q:null,time:0,best:0,gone:false,lost:false,ds:0,du:0});const r=this.r=new Ride(g.path,true);r.who=p.who;r.party={friends:[]};r.rounds=g.rounds;r.traffic={list:[],step(){},clear(){}};r.ramps=g.ramps;r.camera=()=>{};r.tumble=()=>{r.u=clamp(r.u,-RHW-.15,RHW+.15);r.vu*=.3};r.toss=()=>{};this.touched=-9;this.felled=-9;this.base=60*at;this.put(START[0]+.01,0,u)}
   // a new beginning somewhere on the road. the rounds ridden so far stay
-  put(s,v,u){const r=this.r,{laps,lines,done}=r;r.reset(s,v,u);r.stand();if(lines)Object.assign(r,{laps,lines,done})}
+  put(s,v,u){const r=this.r,{laps,lines,done}=r;const up=!!r.crash;r.reset(s,v,u);r.stand();if(up)r.safe=1.5;if(lines)Object.assign(r,{laps,lines,done})}
   // the metres they say they have ridden, as a place on the road: the one closest to the player, since on a closed road each place comes again every round (L metres)
   near(q){const r=this.r,e=r.path.ring;if(!e)return q.s;const n=Math.round((q.s-this.g.s)/e.L);if(n!==r.laps){r.s+=(r.laps-n)*e.L;r.laps=n;r.ps=r.s;if(r.crash)this.lost=true}return q.s-n*e.L}
   // the player has come round to the beginning of the road (Ride.wrap). somebody lying in the road just then is not drawn until they are up again
@@ -22,6 +25,7 @@ class Friend{
   // t: second of the race
   step(dt,t){const r=this.r,q=this.q;if(t<=0||!q){r.wait(dt);return}this.still=t-q.t;if(r.v<1)r.v=PUSH;const at=this.near(q);
     if(q.down){if(!r.crash){Object.assign(r,{s:at,u:q.u,v:q.v,vu:q.vu});Ride.prototype.tumble.call(r)}r.step(dt,q);r.events.length=0;return}
+    if(r.crash&&t-this.felled<FELL&&t>=this.felled){r.step(dt,q);r.events.length=0;return}
     if(r.crash||abs(at-r.s)>45){this.base+=r.time+1;this.lost=false;this.put(r.path.ring?at:max(at,START[0]+.01),q.v,q.u);r.vu=q.vu;this.ds=this.du=0}
     // where they are by now, if they went on as they last said
     const old=clamp(t-q.t,0,.7),s=at+q.v*old,u=clamp(q.u+q.vu*min(old,.25),-RHW-.15,RHW+.15);r.v+=(q.v-r.v)*(1-exp(-dt*7));r.vu+=(q.vu-r.vu)*(1-exp(-dt*5));this.fly(q,old,dt);r.step(dt,{...q,trick:this.ask,hold:q.trick===this.on});r.events.length=0;
@@ -32,7 +36,7 @@ class Friend{
     if(!r.air&&old<.3&&!r.ramps.on(r.s,r.u)){const b=r.ramps.list.find(b=>{const d=r.s-b.s-b.len;return !b.little&&d>0&&d<60});if(b){const t=(r.s-b.s-b.len)/max(8,r.v),vy=min(b.up,r.ramps.slope(b.s+b.len-.05,b.u)*r.v),y=b.h+vy*t-FALL*t*t/2;if(y>.4){r.y=y;r.vy=vy-FALL*t}}}
     const busy=r.air?.turn||r.air?.grab;if(busy||q.trick!==this.on)this.rest=0;else this.rest+=dt;
     if(r.air&&q.trick&&!busy&&(q.trick!==this.on||this.rest>.15)){this.ask=q.trick;this.on=q.trick}}
-  view(){const r=this.r,f=r.fall;return{at:this.at,who:this.who,wear:this.wear,t:this.base+r.time,r:f?r.root():r.turned(),cur:f?f.cur:r.moves.cursors(),life:f?f.life:r.life(),lean:f?f.lean:r.feel.bank.x,fall:f,v:r.v,s:r.s,grit:f?0:sst(2.45,2.95,r.u)*r.slideW,depth:r.slideW,side:r.moves.clip?-1:1}}
+  view(){const r=this.r,f=r.fall;return{at:this.at,who:this.who,wear:this.wear,t:this.base+r.time,r:f?r.root():r.turned(),cur:f?f.cur:r.moves.cursors(),life:f?f.life:r.life(),lean:f?f.lean:r.tilt,fall:f,v:r.v,s:r.s,grit:f?0:sst(2.45,2.95,r.u)*r.slideW,depth:r.slideW,side:r.moves.clip?-1:1}}
 }
 export class Room{
   // d: what the server said for the start, see worker.js
@@ -43,9 +47,15 @@ export class Room{
   news(l){for(const f of this.friends){const p=l.find(p=>p.id===f.id);f.gone=!p||!p.in&&!f.time;if(p?.time){f.time=p.time;f.best=p.best||0}}}
   place(id,q){const f=this.friends.find(f=>f.id===id);if(f&&(!f.q||q.t>=f.q.t))f.q=q}
   step(dt,t){const g=this.g;for(const f of this.friends){f.step(dt,t);
-      // shoulder to shoulder: each computer pushes its own rider aside, and it is felt
-      const e=f.gap,x=f.r.u-g.u;if(t>0&&!f.gone&&!g.crash&&!g.done&&!f.r.crash&&abs(e)<1.15&&abs(x)<.62&&abs(f.r.y-g.y)<1.2){const o=x<0?-1:1,k=.62-abs(x);g.vu-=o*k*30*dt;g.hit=max(g.hit||0,.22)}}
+      // shoulder to shoulder (contact.js). each computer moves its own rider, and tells the other one what push they got. who has hardly any news to go by is not touched
+      const c=t>0&&!f.gone&&!f.lost&&!(f.still>.6)&&!g.done&&touch(g,f.r,dt,true);if(c){g.felt(c,f.name);if(c.fresh||c.hard){f.touched=t;this.net.say(packBump(f.id,t,c))}if(c.hard){g.tumble(null,thrown(g,c.side,c.ahead));this.fell(f,c.side,c.ahead)}}}
     if(t>0){this.pass(0,g.way,t);for(const f of this.friends)this.pass(f.id,f.r.way,t)}}
+  // they go down here as well, at once, not only when they say so
+  fell(f,side,ahead){f.felled=this.t;Ride.prototype.tumble.call(f.r,null,thrown(f.r,-side,-ahead));f.r.events.length=0}
+  // somebody says that they have touched the player (q.to: whom). if it was seen here too, only a fall is still news: what threw one of them threw both. else the push comes now, a moment late
+  bump(id,q){const g=this.g,f=this.friends.find(f=>f.id===id);if(!f||q.to!==this.net.state.you||g.crash||g.done||g.safe>0||abs(this.t-q.t)>2.5)return;const known=abs(q.t-f.touched)<SAME;f.touched=max(f.touched,q.t);
+    if(!known){g.vu+=q.side;g.v=max(3,g.v+q.ahead);g.bal.push(q.side,q.ahead);if(!f.r.crash)f.r.bal.push(-q.side,-q.ahead);g.felt({dv:Math.hypot(q.side,q.ahead),fresh:true},f.name)}
+    if(q.hard){g.tumble(null,thrown(g,q.side,q.ahead));if(!f.r.crash)this.fell(f,q.side,q.ahead)}}
   send(a,now){if(now-this.sent<EVERY)return;this.sent=now;this.net.say(pack(this.g,a))}
   // at which second each of them came past every 10 m of the race, to tell how far apart they are
   pass(id,d,t){let l=this.trail.get(id);if(!l)this.trail.set(id,l={d,t,at:[]});if(d<=l.d)return;for(let i=Math.ceil(l.d/10);i*10<=d;i++)l.at[i]=l.t+(t-l.t)*(i*10-l.d)/(d-l.d);l.d=d;l.t=t}

@@ -47,7 +47,7 @@ const SHAPE={pelvis:[[[-.07,0,-.04],[.07,0,-.04],.102],[[-.07,0,.045],[.07,0,.04
 // how flesh between two of his parts gives: newton a metre, what it brakes (newton for a metre a second), how deep it can be pressed, metres (head and shins, bone under thin skin, half of it), and how fast what lies deeper goes apart, metres a second. estimates
 const OWN={k:4e4,dull:500},FAT=.010,PART=.3;
 // friction: cloth, skin and leather on asphalt .6 (sliding riders and people on foot are reckoned with .5 to .7), dry earth and grass more, as it gives way and holds; paint and glass less
-const RUB={road:.62,earth:1,car:.35,thing:.5};
+const RUB={road:.62,earth:1,car:.35,thing:.5,man:.4};
 // how far ahead of its middle a rolling part presses on what it lies on, metres: rolling friction. estimates
 const ROLL={road:.012,earth:.045};
 // how he turns over from his belly, pushed by the arm on one side (degrees: forward, out, turned in, elbow; then how hard, 0 to 1): first the hand comes under the shoulder (for so many seconds), then it pushes; the arm underneath; the leg that is drawn up with it and swings over, and the one that lies (forward, out, knee, how hard); the trunk (bend of each half, twist, how hard, sideways). what does not work in a second he tries another way, over the other side. the ways were found by a search over sixty bodies lying on their belly (each turns about six in ten)
@@ -81,7 +81,7 @@ export class Fall{
       // swings forward and sideways share one oval
       if(!j.hinge){const w=j.wide,o=j.own,p=j.x[0]/(j.x[0]>0?o[1]+w[1]:-o[0]-w[0]),q=j.x[1]/(j.x[1]>0?o[3]+w[3]:-o[2]-w[2]),f=Math.hypot(p,q)*1.01-1;if(f>0)for(let i=0;i<4;i++)w[i]+=f*(o[i]+w[i])}
       j.home=p.slice();j.first=Array.from(j.x);joins.push(j);return j};
-    const ball=(n,b,p,r,more)=>{const c={n,b:B[b],l:local(B[b],p),r,x:p.slice(),v:[0,0,0],s:at.s,u:at.u,on:0,free:9,soil:0,m:0,imp:0,off:F64(5),tk:F64(5).fill(-9),...more};C.push(c);return c};
+    const ball=(n,b,p,r,more)=>{const c={n,b:B[b],l:local(B[b],p),r,x:p.slice(),v:[0,0,0],s:at.s,u:at.u,on:0,free:9,soil:0,m:0,imp:0,off:F64(6),tk:F64(6).fill(-9),...more};C.push(c);return c};
     // trunk and head. the model stands with its left side at +x and looks toward -y
     const up=[0,0,1],right=[-1,0,0],tr=(n,b,c,mass)=>part(n,n,on(b,c),axes(along(b,up),along(b,right)),mass),pel=tr('pelvis','pelvis',[0,-.005,.976]),bel=tr('belly','spine_02',[0,0,1.165]),che=tr('chest','spine_03',[0,-.005,1.37]),hea=tr('head','head',[0,-.035,1.675]);
     join('waist','waist',pel,bel,on('spine_01',J.spine_01));join('back','back',bel,che,on('spine_03',add(J.spine_03,[0,0,.09])));join('neck','neck',che,hea,on('neck_01',J.neck_01));
@@ -119,7 +119,9 @@ export class Fall{
     // head-on the bumper takes the legs. within a hundredth of a second he has most of the car's speed, goes up, and tips over the bonnet head first, never quite straight
     if(this.head){const X=this.parts.pelvis.R,ax=[X[0],X[3],0],V1=mul(at.car,.74),up=r(2.9,3.4),pitch=-r(3,5),yaw=r(1.2,3)*this.o,c=this.parts.belly.x;for(const b of this.all){const d=[b.x[0]-c[0],b.x[1]-c[1],b.x[2]-c[2]],w=[ax[0]*pitch,ax[1]*pitch,yaw],u=cross(w,d);for(let i=0;i<3;i++){b.v[i]=V1[i]+u[i]+(i===2?up:0);b.w[i]=w[i]}}}
     // the board stops short and the feet are held back on it, one more than the other, until they come off. the soles hold as much as they are pressed down (grip about 1): twice his weight between them, as he stands against it
-    else this.hold={t:clamp(.03+.0022*s,0,.085)*(1-.3*(at.low||0)),f:{l:2*KG*G*a,r:2*KG*G*(1-a)},v:mul(V,.30)}}
+    else this.hold={t:clamp(.03+.0022*s,0,.085)*(1-.3*(at.low||0)),f:{l:2*KG*G*a,r:2*KG*G*(1-a)},v:mul(V,at.shove&&!at.shove.trip?.93:.30)};
+    // pushed by another rider: the board rolls on, the push has met him at the shoulder. some of it goes through all of him, the rest into chest, back and hips, and the joints pass it on from there. tip: how he was going over already, about the board
+    if(at.shove){const{dv,high,tip}=at.shove,foot=Math.min(this.parts['foot l'].x[2],this.parts['foot r'].x[2]),J=mul(dv,.45*KG),share={chest:.44,belly:.22,pelvis:.18,'thigh l':.05,'thigh r':.05,head:.06};for(const b of this.all){const z=clamp((b.x[2]-foot)/high,0,1.35);for(let i=0;i<3;i++)b.v[i]+=dv[i]*.55*z+tip[i]*z+(share[b.n]||0)*J[i]/b.m}}}
   // the three angles of a joint as it stands: into j.x. for a hinge only the first
   see(j){const a=j.a.q,b=j.b.q,w=a[0]*b[0]+a[1]*b[1]+a[2]*b[2]+a[3]*b[3],x=a[0]*b[1]-a[1]*b[0]-a[2]*b[3]+a[3]*b[2],y=a[0]*b[2]+a[1]*b[3]-a[2]*b[0]-a[3]*b[1],z=a[0]*b[3]-a[1]*b[2]+a[2]*b[1]-a[3]*b[0],X=j.x;j.rw=w;j.rx=x;j.ry=y;j.rz=z;
     if(j.hinge){let t=2*Math.atan2(x,w);if(t>Math.PI)t-=2*Math.PI;else if(t<-Math.PI)t+=2*Math.PI;X[0]=t;X[1]=X[2]=0;return}
@@ -158,7 +160,9 @@ export class Fall{
   // the ride knows a crash by the distance to the car, and by then he can be partly in it. the fall begins where he first touched it: back along the way he came, as the car sees it, for 4 hundredths of a second at most. what is still in its flank goes out sideways within .05 s, without any speed from it
   back(){this.where();const K=this.Car;if(!K)return;const all=[...this.all,this.board],v=[K.v[0]-this.V0v[0],K.v[1]-this.V0v[1]],deep=(tx,ty)=>{let m=0;for(const c of this.C){if(c.board)continue;const b=c.b,R=b.R,l=c.l,r=c.r,X=b.x[0]+R[0]*l[0]+R[1]*l[1]+R[2]*l[2]+tx-K.x,Y=b.x[1]+R[3]*l[0]+R[4]*l[1]+R[5]*l[2]+ty-K.y,z=b.x[2]+R[6]*l[0]+R[7]*l[1]+R[8]*l[2]-K.z,a=X*K.f[0]+Y*K.f[1],s=X*K.e[0]+Y*K.e[1];for(let i=0;i<2;i++)if(!i||z>BONNET)m=Math.max(m,Math.min((i?SCREEN:NOSE)+r-a,NOSE+r+a,HALF+r-Math.abs(s),(i?ROOF:BONNET)+r-z))}return m};
     let t=0;while(t<.04&&deep(v[0]*t,v[1]*t)>.015)t+=.002;const d=deep(v[0]*t,v[1]*t),p=this.parts.pelvis.x,s=(p[0]-K.x)*K.e[0]+(p[1]-K.y)*K.e[1],o=(s<0?-1:1)*Math.min(.3,d>.02?d:0);const z=q=>this.ground({x:[p[0]+v[0]*q,p[1]+v[1]*q,p[2]],s:this.at.s,u:this.at.u}).z,up=z(t)-z(0);for(const b of all){b.x[0]+=v[0]*t;b.x[1]+=v[1]*t;b.x[2]+=up}this.slip=o?[K.e[0]*o,K.e[1]*o]:null}
-  step(){const C=this.C,N=this.N,near=this.near;this.age+=STEP;
+  // who else is there: lists of balls {P, at: x y z r and speed, seven numbers each}, as they are now (main.js). a body that falls beside another one meets it
+  among(l){this.folk=l;this.told=this.age}
+  step(){const C=this.C,N=this.N,near=this.near;this.age+=STEP;{const t=this.age-(this.told||0);this.close=(this.folk||[]).filter(q=>Math.hypot(q.P[0]+q.V[0]*t-this.P[0],q.P[1]+q.V[1]*t-this.P[1],q.P[2]-this.P[2])<2.4);this.since=t}
     // trunks, poles and boulders: upright cylinders [x, y, radius, top]. only those close by are asked
     if(!near||(this.look=(this.look||0)+1)%12===0)this.near=(this.things||[]).filter(T=>Math.abs(T[0]-this.P[0])<T[2]+4&&Math.abs(T[1]-this.P[1])<T[2]+4);
     this.where();
@@ -225,7 +229,11 @@ export class Fall{
     const d=r-((x-c.x[0])*n[0]+(y-c.x[1])*n[1]+(z-g.z)*n[2]);if(d>0){const w=c.board;   // a steep bank is overgrown and holds more
       if(this.touch(c,0,n[0],n[1],n[2],d,w?(g.soft?.45:.14):g.soft?RUB.earth*(1+clamp((.93-n[2])/.18,0,1)):RUB.road,0,0,0))c.what=g.soft?'earth':'road'}
     if(g.far<90){const o=c.u<0?-1:1,e=g.e,u=c.u+(x-c.x[0])*e[0]+(y-c.x[1])*e[1],d=Math.abs(u)+r-g.far;if(d>0&&this.touch(c,1,-o*e[0],-o*e[1],0,d,RUB.thing,0,0,0)){c.what='rock';c.wall=1}}
+    // a low wall along the edge of the road (RUN.RAIL): it holds whoever slides against it, and whoever comes higher goes over it
+    if(this.rail&&Math.abs(c.u)<7&&!c.board){const o=c.u<0?-1:1,K=this.rail(c.s,o);if(K){const e=g.e,u=(c.u+(x-c.x[0])*e[0]+(y-c.x[1])*e[1])*o,[a,b,top]=K,H=z-g.z-top,m=(a+b)/2,q=(b-a)/2,s=u<m?-1:1,D=Math.abs(u-m)-q;if(D<r&&H<r){let nx=0,nz=0,d;if(D>0&&H>0){const l=Math.sqrt(D*D+H*H);d=r-l;nx=s*D/l;nz=H/l}else if(H>D){d=r-H;nz=1}else{d=r-D;nx=s}if(d>0&&this.touch(c,1,nx*o*e[0],nx*o*e[1],nz,d,RUB.road,0,0,0))c.what='wall'}}}
     for(const T of this.near){const X=x-T[0],Y=y-T[1],a=Math.sqrt(X*X+Y*Y);if(a>T[2]+r||z>T[3]+r)continue;let nx=X/(a||1),ny=Y/(a||1),nz=0,e;const side=a-T[2],top=z-T[3];if(side>0&&top>0){const q=Math.sqrt(side*side+top*top);nx*=side/q;ny*=side/q;nz=top/q;e=r-q}else if(top>0||top>side){nx=ny=0;nz=1;e=r-top}else e=r-side;if(e>0&&this.touch(c,2,nx,ny,nz,e,RUB.thing,0,0,0))c.what=T[5]||'rock'}
+    // another rider: the ball of theirs that this one is deepest in. both are as heavy, so where they meet both go on with half of what each had, and each gives way by half
+    for(const q of this.close){const A=q.at,t=this.since;let e=0,m=-1;for(let i=0;i<A.length;i+=7){const X=x-A[i]-A[i+4]*t,Y=y-A[i+1]-A[i+5]*t,Z=z-A[i+2]-A[i+6]*t,R=r+A[i+3],d=X*X+Y*Y+Z*Z;if(d<R*R){const u=R-Math.sqrt(d);if(u>e){e=u;m=i}}}if(m>=0){let X=x-A[m]-A[m+4]*t,Y=y-A[m+1]-A[m+5]*t,Z=z-A[m+2]-A[m+6]*t;const l=Math.hypot(X,Y,Z)||1e-6,v=c.v;if(this.touch(c,5,X/l,Y/l,Z/l,e*.55,RUB.man,(A[m+4]+v[0])*.5*h,(A[m+5]+v[1])*.5*h,(A[m+6]+v[2])*.5*h))c.what='man'}}
     // the car: a body with its bonnet, and a cabin on it. a part that has got into it leaves through the face it came in by. the first quarter of a second after a head-on blow the bumper has him already: he is on his way up over it
     const K=this.Car;if(K&&!(c.board&&z-c.g.z<.3)){const X=x-K.x,Y=y-K.y,a=X*K.f[0]+Y*K.f[1],s=X*K.e[0]+Y*K.e[1],t=z-g.z,sg=(c.sg||s)<0?-1:1,D2=HALF+r-s*sg,D1=NOSE+r+a;for(let i=0;i<2;i++){const D0=(i?SCREEN:NOSE)+r-a,D3=(i?ROOF:BONNET)+r-t,key=i?'f1':'f0';if(D0<=0||D1<=0||D2<=0||D3<=0||(i?t<BONNET:t>BONNET&&a<SCREEN)){c[key]=-1;if(c.f0<0&&c.f1<0)c.sg=0;continue}
         let F=c[key];if(!(F>=0)){c.sg=(HALF+r-Math.abs(s)>.15?(this.P[0]-K.x)*K.e[0]+(this.P[1]-K.y)*K.e[1]:s)<0?-1:1;F=2;let m=D2;if(D0<m){m=D0;F=0}if(D1<m){m=D1;F=1}if((i||a>SCREEN)&&D3<m)F=3;c[key]=F}const d=F===0?D0:F===1?D1:F===2?D2:D3,o=F===0?1:F===1?-1:0;
