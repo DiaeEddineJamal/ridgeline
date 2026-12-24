@@ -10,7 +10,7 @@ V, F, C = [], [], []
 def quad(p, q, w, up, c):  # a thin blade from p to q
     d = np.subtract(q, p); n = np.cross(d, up); n = n / (np.linalg.norm(n) + 1e-9) * w; k = len(V); V.extend([tuple(p - n), tuple(p + n), tuple(q + n * .35), tuple(q - n * .35)]); F.append((k, k + 1, k + 2, k + 3)); C.append(c)
 def rosette(p, r, shade):
-    for i in range(13):
+    for i in range(17):
         a = rng.uniform(0, 2 * pi); e = rng.uniform(-.1, 1.2); d = np.array([cos(a) * cos(e), sin(a) * cos(e), sin(e)]); g = shade * rng.uniform(.75, 1.25); quad(p, p + d * r * rng.uniform(.7, 1.1), r * .075, (0, 0, 1) if e < .9 else (0, 1, 0), (.085 * g, .125 * g, .070 * g, 1))
 def twig(p, a, L, lvl, w):
     n = max(3, int(L / .035)); p = np.array(p, float)
@@ -18,8 +18,8 @@ def twig(p, a, L, lvl, w):
         t = i / n; a += rng.normal(0, .05); q = p + np.array([cos(a), sin(a), rng.normal(-.05, .12)]) * L / n; quad(p, q, w * (1 - .6 * t), (0, 0, 1), (.085, .062, .045, 1))
         if lvl < 2 and i > 0 and (lvl > 0 or i % 1 == 0):
             for s in (-1, 1):
-                if rng.random() < .86: twig(q, a + s * rng.uniform(.65, 1.05), L * (.46 if lvl == 0 else .34) * (1 - .62 * t) * rng.uniform(.75, 1.15), lvl + 1, w * .5)
-        if lvl > 0: rosette(q + rng.normal(0, .004, 3), .021 * rng.uniform(.8, 1.2), .65 + .6 * t)
+                if rng.random() < .95: twig(q, a + s * rng.uniform(.65, 1.05), L * (.46 if lvl == 0 else .34) * (1 - .62 * t) * rng.uniform(.75, 1.15), lvl + 1, w * .5)
+        if lvl > 0: rosette(q + rng.normal(0, .006, 3), .020 * rng.uniform(.7, 1.3), .65 + .6 * t)
         p = q
 for k in range(4): twig((.02, .5 + k, 0), 0, .80, 0, .0065)
 d = bpy.data.meshes.new('m'); d.from_pydata(V, [], F); col = d.color_attributes.new('c', 'FLOAT_COLOR', 'CORNER'); col.data.foreach_set('color', np.repeat(np.array(C), 4, axis=0).ravel().astype('f')); o = bpy.data.objects.new('o', d); S.collection.objects.link(o)
