@@ -31,9 +31,12 @@ override WRAP:bool=true;
  for(var j=0;j<4;j++){for(var i=0;i<4;i++){let k=vec2i(b)+vec2i(i-1,j-1);let c=textureLoad(t,select(clamp(k,vec2i(0),n-1),(k+n)%n,WRAP),0);s+=c*x[i]*y[j];if(i>0&&i<3&&j>0&&j<3){lo=min(lo,c);hi=max(hi,c);}}}
  let r=(hi-lo)*.10;return clamp(s,max(lo-r,vec4f(0.)),min(hi+r,vec4f(1.)));}`;
 export const can=D=>D.features.has('texture-compression-bc');
+// how many dots a side a set of pictures gets. res: what the level asks for (High 2048, Ultra 4096), 0 on Low and Medium: as they are, or 1/tex of that. never more than twice what the finest of them really holds: beyond that it is only memory (at 4096 the 38 pictures of plants and stones alone took 810 MB, enlarged from 2048)
+const own=n=>/^(t[an]|c[dn])_/.test(n)?2048:1024,best=n=>{const h=HAVE[n];return h?.[2]?4096:h?.[1]?2048:own(n)};
+export const sizeOf=(names,res,tex=1)=>res?Math.min(res,Math.max(2048,...names.map(best))):Math.max(...names.map(own))/tex;
 // what loads instead of, or besides, the usual files: bytes, for the percentage on the screen
-export const more=(names,res)=>names.reduce((s,n)=>{const h=HAVE[n],k=h&&(res>2048?h[2]?2:1:1);return s+(h&&h[k]?h[k]-h[0]:0)},0);
-const from=(n,res)=>{const h=HAVE[n];return!h?n:res>2048&&h[2]?`assets-4k/${n.replace(/\.\w+$/,'')}.webp`:h[1]?`assets-2k/${n.replace(/\.\w+$/,'')}.webp`:n};
+export const more=(names,res)=>names.reduce((s,n)=>{const h=HAVE[n],k=h&&(res>2048?h[2]?2:1:1);return s+(res>=2048&&h&&h[k]?h[k]-h[0]:0)},0);
+const from=(n,res)=>{const h=HAVE[n];return!h||res<2048?n:res>2048&&h[2]?`assets-4k/${n.replace(/\.\w+$/,'')}.webp`:h[1]?`assets-2k/${n.replace(/\.\w+$/,'')}.webp`:n};
 export class Fine{
   // halve(from view, to view, format): the usual way to the next smaller size
   constructor(D,res,fetched,open,halve){Object.assign(this,{D,res,fetched,open,halve});const TU=GPUTextureUsage,BU=GPUBufferUsage,n=this.n=Math.log2(res)+1,m=D.createShaderModule({code:PACK}),g=D.createShaderModule({code:GROW});
@@ -46,7 +49,7 @@ export class Fine{
   // so many pictures open at once and no more: at 4096 each takes 64 MB
   async slot(f){if(this.free>0)this.free--;else await new Promise(r=>this.queue.push(r));try{return await f()}finally{const r=this.queue.shift();r?r():this.free++}}
   async tex(names,srgb,pre){const{D,res,n}=this,TU=GPUTextureUsage,t=D.createTexture({size:[res,res,names.length],mipLevelCount:n,format:srgb?'bc7-rgba-unorm-srgb':'bc7-rgba-unorm',usage:TU.TEXTURE_BINDING|TU.COPY_DST});
-    await Promise.all(names.map(async(name,z)=>{const file=await this.fetched(from(name,res));await this.slot(async()=>{const b=await this.open(file,pre);this.layer(b,t,z,srgb,pre,!/^(shore|plan|sat|print|t[an]_)/.test(name));b.close();await D.queue.onSubmittedWorkDone()})}));return t}
+    await Promise.all(names.map(async(name,z)=>{const file=await this.fetched(from(name,res));await this.slot(async()=>{let b=await this.open(file,pre);if(b.width>res){b.close();b=await this.open(file,pre,res)}this.layer(b,t,z,srgb,pre,!/^(shore|plan|sat|print|t[an]_)/.test(name));b.close();await D.queue.onSubmittedWorkDone()})}));return t}
   layer(b,t,z,srgb,pre,wrap){const{D,res,work,n}=this,TU=GPUTextureUsage;let src=null;
     if(b.width===res)D.queue.copyExternalImageToTexture({source:b},{texture:work,premultipliedAlpha:pre},[res,res]);
     else{src=D.createTexture({size:[b.width,b.height],format:'rgba8unorm',usage:TU.TEXTURE_BINDING|TU.COPY_DST|TU.RENDER_ATTACHMENT});D.queue.copyExternalImageToTexture({source:b},{texture:src,premultipliedAlpha:pre},[b.width,b.height]);

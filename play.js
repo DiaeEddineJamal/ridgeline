@@ -45,7 +45,10 @@ export async function play({level,frame,stats,D,cv,say,Q,setSize,cut,move,ts,lig
   // what was found the last time still holds for the same card, level, road and window, and saves some seconds of loading
   const FIT=[RUN.name,level.name,innerWidth,innerHeight].join(),known=kept.fit?.[FIT];cost=known>0?known:await survey();if(!known&&warm&&!fixed)keepQ({fit:{...kept.fit,[FIT]:+cost.toFixed(1)}});
   // from here on size and pace follow the ride (pace.js)
-  P.begin(cost);if(!fixed)resize();
+  P.begin(cost);
+  // a level the game picked itself has to bring about forty pictures a second on this screen. if it can't, the next lighter one is loaded at once, before anybody rides: whatever card it is, that is only known now
+  if(level.auto&&warm&&!fixed&&P.rate<39&&NAMES.indexOf(level.name)>0){let ok=false;try{const n=+(sessionStorage.getItem('low-sun-lighter')||0);sessionStorage.setItem('low-sun-lighter',n+1);ok=n<3&&sessionStorage.getItem('low-sun-lighter')===String(n+1)}catch(e){}if(ok){keepQ({most:NAMES[NAMES.indexOf(level.name)-1],when:Date.now()});say('Choosing a lighter picture for this computer');location.reload();await new Promise(()=>{})}}
+  if(!fixed)resize();
   // ---------- keys, gamepad, touch
   const down=new Set(),K={ArrowLeft:'l',KeyA:'l',ArrowRight:'r',KeyD:'r',ArrowUp:'u',KeyW:'u',Space:'s',ArrowDown:'d',KeyS:'d',ShiftLeft:'f',ShiftRight:'f',KeyE:'f'};let mine=false,steer=0,paused=false,rides=0,downs=0;   // rides: how often the person has already come to the end of one, down or in the gravel. downs: how often down
   // hurry: a fall is over at .9 s. the jump keys ask for that from the moment the fall can be seen, a steering key only later, since most of those are still an answer to the bend

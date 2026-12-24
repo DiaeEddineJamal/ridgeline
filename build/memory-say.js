@@ -1,0 +1,3 @@
+const{Ride,autopilot}=await import('./game.js'),g=new Ride(),G=window.GAME,M=window.MEM,mb=n=>+(n/2**20).toFixed(1);g.reset(700,20,0);for(let i=0;i<90;i++){g.step(1/60,autopilot(g));G.frame(g.view(),1/60,100+g.time)}await G.D.queue.onSubmittedWorkDone();
+const by={},kind={};for(const q of M.live.values()){const k=q.what+'  '+q.at;by[k]=(by[k]||0)+q.n;const c=q.what.split(' ').slice(0,q.what[0]==='b'&&q.what[1]==='u'?2:1).join(' ');kind[c]=(kind[c]||0)+q.n}
+return{level:G.level.name,now:mb(M.now),most:mb(M.most),heap:mb(performance.memory?.usedJSHeapSize||0),kinds:Object.fromEntries(Object.entries(kind).sort((a,b)=>b[1]-a[1]).map(([k,v])=>[k,mb(v)])),top:Object.entries(by).sort((a,b)=>b[1]-a[1]).slice(0,28).map(([k,v])=>mb(v)+'  '+k)}
