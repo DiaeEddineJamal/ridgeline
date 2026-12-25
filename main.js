@@ -493,7 +493,7 @@ async function boot(){
     {const q=cur.rush||0;put(188,[1.1+Math.min(.65,.65*q),.24-.15*Math.min(1.2,q),.52-.11*Math.min(1.2,q),.45*Math.min(1,q)])}   // how much longer things streak toward the edges of the picture, from where to where that grows, and how much longer everywhere
     for(const{i,Z,v}of all){const w=look.n+cast[i]+(v.wear?JSON.stringify(v.wear):'');if(w!==Z.dressed){Z.dressed=w;for(const b of[Z.f,Z.fs])D.queue.writeBuffer(b,SA,look.of(cast[i],v.wear))}}
     if(tracks)put(192,tracks.aim(c.c,c.F,cur.wx?.gust??.35));
-    if(deep)fA[206]=deep.aim(cur,c);
+    if(deep)deep.tell(cur,c,fA,192);
     if(sails){const l=all.filter(q=>q.v.wing?.sail).slice(0,2);put(360,ZERO.subarray(0,16));l.forEach(({v:{wing:c}},i)=>put(360+i*8,[...c.P,c.sail.off?0:Math.min(1,c.sail.now[2])*Math.min(1,c.sail.now[3]),...turnOf(c.r,c.f,c.up)]))}
     D.queue.writeBuffer(fB,0,fA);
     // every other rider's copy: his own board where the player's was, his part of the shade map first, his clothes
