@@ -53,7 +53,7 @@ export class Carve{
   // how far the board points away from where he goes. gone soon once he hangs under the wing
   aside(g){return near(this.yaw-this.way)*(g.wing?exp(-5*g.wing.t):1)}
   // whoever films him on snow stands a little inside of the bend, out of the spray, and tips no more than ten degrees. he follows with some weight, so that the mountain stays calm and the rider moves in the picture
-  film(g,c,dt){const n=this.lens=(this.lens||0)+(Math.tanh(g.lean*1.2)*(1-this.over)-(this.lens||0))*(1-exp(-2.4*dt)),on=c.lv*(1-(c.fly||0));this.cu??=c.u;const side=clamp(g.path.at(g.s+4).k*44,-1,1);this.cu+=(g.u*.93+g.vu*.075+.85*n-.5*side-this.cu)*(1-exp(-6*dt));c.u=mix(c.u,this.cu,on);c.roll=clamp(c.roll,-.17,.17);c.back+=.35*abs(n)*on*(1-exp(-2.6*dt))}
+  film(g,c,dt){const n=this.lens=(this.lens||0)+(Math.tanh(g.lean*1.2)*(1-this.over)-(this.lens||0))*(1-exp(-2.4*dt)),on=c.lv*(1-(c.fly||0));this.cu??=c.u;const side=clamp(g.path.at(g.s+4).k*44,-1,1);this.cu+=(g.u*.94+g.vu*.105+.7*n-.5*side-this.cu)*(1-exp(-6*dt));c.u=mix(c.u,this.cu,on);c.roll=clamp(c.roll,-.17,.17);c.back+=.35*abs(n)*on*(1-exp(-2.6*dt))}
   // the push off a ramp: folded up until just before the lip and then up, all at once. the later the better, but not after it. m/s more than the ramp gives, and only as much as leaves him snow to come down on
   push(g,up){if(this.let>.25||!up)return 0;const x=mix(1.5,1,this.let/.25),T=(up+x+sqrt((up+x)**2+2*8.6*1.4))/8.6,room=RUN.LIP&&g.s<RUN.LIP?RUN.LIP-12-g.s-g.v*T:9;return x*sst(0,8,room)}
 }
