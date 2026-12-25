@@ -129,9 +129,6 @@ export const numbers=(road,o={})=>{const L=merge(LEVELS[o.level||now.level]||LEV
 // for a road's file: shaders:over('agadir',what it had)
 export const over=(road,paint)=>(l,s)=>finish(l,paint(l,s),numbers(road));
 const PUT={relief,film,haze,sky,shade,low:lowcloud};
-// trees, grass, earth and water (nature.js): the last step on every level
-import {nature,NATURE} from './nature.js';
-PUT.nature=nature;for(const k in LEVELS){LEVELS[k].steps.push('nature');LEVELS[k].nature={level:k}}for(const k in ROADS)ROADS[k]={...ROADS[k],nature:NATURE[k]};
 export const finish=(label,text,n)=>{for(const k of n.steps)if(PUT[k])text=PUT[k](label,text,n[k]);return text};
 // the sun of a road for one time of day, stronger, and how exposure follows: norm, so that sunlit ground stays as bright as it was, and dull: how much of that is taken back under a closed sky, where the sun has no part in it
 export const strong=(road,W,time='day')=>{const q=ROADS[road].light,i=['day','morning','evening'].indexOf(time),r=q.r[i],was=W.sunE[1]*W.sun[2]+W.Es[1];if(!r)return{sunE:W.sunE,norm:was,dull:1};
@@ -143,4 +140,7 @@ export const lit=async(road,W,time,load,level)=>{if(level)now.level=level;if(!no
 const fresh=t=>!/evening|night/.test(t);
 export const FILES={coast:true,canyon:true,taghazout:true,agadir:true,khenifra:true};
 export const has=road=>!!ROADS[road];
+// trees, grass, earth and water (nature.js): the last step on every level
+import {nature,NATURE} from './nature.js';
+PUT.nature=nature;for(const k in LEVELS){LEVELS[k].steps.push('nature');LEVELS[k].nature={level:k}}for(const k in ROADS)ROADS[k]={...ROADS[k],nature:NATURE[k]};
 export const picture=(folder='')=>now.sky&&fresh(folder)?'clouds.jpg':'sky.jpg';
