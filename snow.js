@@ -88,9 +88,9 @@ fn snowAt(P:vec3f,G:vec3f,V:vec3f,su:vec2f,ins:f32,deep:f32,d:f32,j:f32,bl:f32,u
  let rise=max(dot(G,L),.025)/(max(G.z,.4)*max(length(L.xy),.1));let high=smoothstep(.4,.9,rise);let bite=1.+.95*high;
  let rough=max(wild,gr*(.13+.55*smoothstep(.46,.74,part.r*.55+slow.b*.45)));let stir=rough*min(((churn*.57+.41)*settled+worn*.42)*(heap.b*.46+.79),1.25)*bite*mix(.10,.42,smoothstep(.46,.66,slow.b*.55+part.r*.45))*(1.-.94*icy);let chopT=(chop.rg-.5)*3.4*stir;let heapT=bk_(heap.rg-.5)*1.42*stir;var grainT=bk_(tex.rg-.5)*mix(1.9,1.5*(1.-.9*icy),gr)*near*bite;grainT/=1.+4.*length(grainT);
  // round, calm forms from a stride to a room wide, and ripples in patches between them
- let calm_=sw_(p,9.4,.23,max(.30,foot));let calm2=sw_(p,31.,.61,max(.9,foot));let form=((calm_.rg-.5)*.62+(calm2.rg-.5)*1.05)*mid*(1.-icy);let ripT=ripple_(p,calm_,foot)*smoothstep(.44,.60,part.b*.5+calm2.b*.5)*mix(.085,.030,gr)*(1.-icy)*near;
+ let calm_=sw_(p,9.4,.23,max(.30,foot));var calm2=calm_;if(SNOWQ>0){calm2=sw_(p,31.,.61,max(.9,foot));}let form=((calm_.rg-.5)*.62+(calm2.rg-.5)*1.05)*mid*(1.-icy);var ripT=vec2f(0.);if(SNOWQ>0){ripT=ripple_(p,calm_,foot)*smoothstep(.44,.60,part.b*.5+calm2.b*.5)*mix(.085,.030,gr)*(1.-icy)*near;}
  // larger shapes: a slab here and there, and far off the wind's own relief, which the coarse land has not got
- let slab=sn_(1,tn_(p)/11.3+.19,ta/11.3,tb/11.3);var broad=bk_(slab.rg-.5)*mid*.12;var swell=.5;if(far>.01&&SNOWQ>0){let q=sn_(1,tn_(p)/83.+.61,ta/83.,tb/83.);swell=q.b;broad+=bk_(q.rg-.5)*far*.95;if(SNOWQ>1){broad+=(sn_(1,p/236.+.23,ga/236.,gb/236.).rg-.5)*far*.75;}}
+ var slab=vec3f(.5);if(SNOWQ>0){slab=sn_(1,tn_(p)/11.3+.19,ta/11.3,tb/11.3);}var broad=bk_(slab.rg-.5)*mid*.12;var swell=.5;if(far>.01&&SNOWQ>0){let q=sn_(1,tn_(p)/83.+.61,ta/83.,tb/83.);swell=q.b;broad+=bk_(q.rg-.5)*far*.95;if(SNOWQ>1){broad+=(sn_(1,p/236.+.23,ga/236.,gb/236.).rg-.5)*far*.75;}}
  if(SNOWQ>1&&wild*near>.02){broad+=bk_(sn_(1,tn_(hit)/3.7+.43,ta/3.7,tb/3.7).rg-.5)*wild*near*.4*(1.-.35*lose);}
  let cr_=normalize(uw.xy+vec2f(1e-6,0.));let ah_=vec2f(-cr_.y,cr_.x);var pil=vec2f(0.);if(lose>.01){pil=form*mix(.8,1.25,near)*smoothstep(520.,90.,d);broad=mix(broad,broad*.4+pil,lose);broad-=(cr_*K.z+ah_*K.w)*.17*smoothstep(-.3,.6,ins)*(1.-deep)*mix(1.,1.6,high);}
  broad+=form*(1.-lose)*mix(.95,.42,gr);
