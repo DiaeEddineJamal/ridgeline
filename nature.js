@@ -73,4 +73,6 @@ export const nature=(label,s,n)=>{if(label!=='world'||!n)return s;const fine=FIN
    swap(' o.a=a;return o;}',` if(ay>3.45){let w_=vn2(vec2f(q.x*1.3,sd*3.+9.))*.55+vn2(vec2f(q.x*5.1,sd*5.))*.45;let k_=ay-3.80-.30*(w_-.35);let e_=e.y+.02+.05*smoothstep(.2,1.,e.x);let li_=smoothstep(-.10-e_,-.02,k_)*(1.-smoothstep(.02,.09+e_,k_));let l_=lum3(a);a=mix(a,${v3(n.grit)}*clamp(l_/.20,.55,1.6),smoothstep(-.03,.10+e_,k_)*.80);a*=1.-.58*li_;o.p*=1.-li_;}\n o.a=a;return o;}`)}
   // ---------- 4. water. the sun is three times as strong as it was when the glitter was made: past the brightness of white foam in the sun it only grows slowly, and it keeps the sun's colour
   swap('+sunSpec(N,V,L,sqrt(sqrt(ms*2.)),vec3f(.02))*E*o.l.w*.9*sunny;','+naGlint(sunSpec(N,V,L,sqrt(sqrt(ms*2.)),vec3f(.02))*E*o.l.w*.9*sunny,E);');swap('+sunSpec(N,V,L,rf,vec3f(.02))*E*o.l.w*.9*sunny;','+naGlint(sunSpec(N,V,L,rf,vec3f(.02))*E*o.l.w*.9*sunny,E);');
-  return s+HELP.replace('OLIVE',f(n.olive)).replace('SHEET',v3(n.sheet||[1,1,1]))+'fn naGlint(c:vec3f,E:vec3f)->vec3f{return c/(1.+lum3(c)/max(1.5*lum3(E),1e-5));}\n'};
+  // Low and phones: a crown is only darker below, without the shade between its boughs
+  const help=fine?HELP:HELP.replace(/fn naBough.*\n/,'fn naBough(P:vec3f,n:vec3f)->f32{return .92*mix(.56,1.08,smoothstep(-.60,.50,n.z));}\n');
+  return s+help.replace('OLIVE',f(n.olive)).replace('SHEET',v3(n.sheet||[1,1,1]))+'fn naGlint(c:vec3f,E:vec3f)->vec3f{return c/(1.+lum3(c)/max(1.5*lum3(E),1e-5));}\n'};
