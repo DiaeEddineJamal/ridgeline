@@ -139,6 +139,7 @@ fn sunTo(P:vec3f,G:vec3f,o:VO,n:i32)->vec2f{let j=noiseT(o.p.xy);let un=under(P,
 const KICKER=`
 fn kicker(o:VO)->FO{let kd=i32(o.a.w*.1+.02);let f=o.a.w-f32(kd)*10.;var q=o;let s=F.brd.x*20.;let top=f<.5;q.a=select(vec4f(s+o.a.y+o.a.x*.7,o.a.z,5.,.8),vec4f(s+o.a.y,o.a.x,5.,2.5),top);let px=max(fwidth(o.a.y),1e-4);let py=max(fwidth(o.a.x),1e-4);var fo:FO;if(top){fo=snowy(q);
   let rim=max(fwidth(o.a.z),1e-4);let L=select(vec2f(6.,3.96),vec2f(7.,3.2),kd==3);let a=abs(o.a.x);let g=vn2(o.a.xy*vec2f(9.,9.))*.5+vn2(o.a.xy*31.)*.5;let line_=max(smoothstep(.05+px,.02,abs(o.a.y-(L.x-.22))-.05),smoothstep(.045+py,.02,abs(a-(L.y-.16))-.035)*step(1.2,o.a.y));fo.c=vec4f(fo.c.rgb*mix(vec3f(1.),vec3f(.10,.30,.92),line_*smoothstep(.18,.62,g+.18)),fo.c.a);}
+ else if(f>2.5){fo=snowy(q);}   // heaped up, no wall and no line
  else{fo=sawn(q);}return fo;}
 `;
 // what a fall leaves on him here is snow, not the dust of a road

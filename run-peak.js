@@ -33,7 +33,7 @@ const ground=(s,u)=>{const a=Math.abs(u),H=RHW+wider(s),t=a-H,base=(a<RHW?crown(
   return base+(1-k)*(u>0?rise(.42*x):-rise(.30*x))+k*rise((.36+.34*f)*x)+(3.2*fbm(s/46,u/46+(u>0?7:0),4))*smooth(3,26,t)};
 const shade=(s,u)=>{const a=Math.abs(u);if(s<GATE)return a<=RHW?.13:.34;return drop(s)>2&&a<RHW+wider(s)?.60:.72};
 const ARCHES=[.38,.58,.76].map((x,i)=>({at:LIP+LONG*x,u:[0,-5,5][i],w:9,y:0,hi:11}));
-const RAMPS=JUMPS;
+const RAMPS=JUMPS,CLOUDS=112;   // CLOUDS: how high the sea of clouds stands, just under the finish
 const made=async file=>{const baked=await file?.('alpsky.dat');const path=new Path(),blocks=[],box=(s,u,z,b,g,turn=0)=>{const p=place(path,s,u,0);blocks.push({c:[p[0],p[1],p[2]+z],b,h:path.at(s).h+turn,g})},frame=(s,u,w,lo,hi,t,g)=>{for(const o of[-1,1])box(s,u+o*(w+t),(lo+hi)/2,[t,t,(hi-lo)/2],g);box(s,u,hi+t,[w+2*t,t,t],g)};
   // gates: onto the snow, over the cliff, the finish. then the arches, from the floor of the valley up
   frame(GATE-7,0,4.5,-1,5,.28,.10);frame(LIP-1.5,0,9.6,-1,6,.35,.10);frame(FINISH,0,12.4,-1,7,.4,.10);for(const q of ARCHES)frame(q.at,q.u,q.w,-drop(q.at)-1,q.hi,.7,.10);
@@ -53,5 +53,5 @@ NICO:{FIRST:86,FASTEST:82,SLOWEST:89,NEAR:[82,90],TIGHT:[81,88],DEMO:86,OWN:[700
 slope,hold,FORK,GATES,BLOCKS,furnish(WJ,WB,path){furnish(this,WJ,WB,path)},
 BROW:DROP_,GATE,LIP,LAND,drop,wider,RAMPS,ARCHES,SAILS:true,gear:()=>[ski()],
 say(what,q,{pop,mine,snd,live}){if(what==='gate'){if(q==='wing'&&live)snd.gust?.();if(mine)q==='snow'?pop('Snow','same keys, less grip',1700,1):pop('Wing',matchMedia('(pointer:coarse)').matches?'Slide brakes, Tuck dives':'space brakes, up dives',2300,1);return true}if(what==='heads'){if(live)snd.pebble?.(.35);if(mine&&(q===3||q%6===0))pop(q+' gates in a row','',900);return true}if(what==='arch'){if(mine)pop('Through the arch','',900);return true}return false},
-shaders:(l,s)=>(GREY?(l,s)=>s:kickers)(l,snowy_(l,alpine(l,land(l,snowed(l,plain(l,air(l,l==='rider'?hollow(s):s,{})))))))+(l==='world'?SHAPE+LOOK+CORDS+CUT+SHADE:''),EV:.80,EYE:1,BLUR:.6,AIR:.15,GLOW:.02,LENS:.075,SNOW:GREY?[...SHEETS,'snow_piste.jpg','snow_trodden.jpg']:sheets_(SHEETS),own:/^(snow_|sky\.jpg|alpsky)/,dir:'assets-peak/',...(GREY?{made}:LAND_),CLOUDSEA:GREY?{}:{land:'assets-peak/clouds_land.dat'},
+shaders:(l,s)=>(GREY?(l,s)=>s:kickers)(l,snowy_(l,alpine(l,land(l,snowed(l,plain(l,air(l,l==='rider'?hollow(s):s,{})))))))+(l==='world'?SHAPE+LOOK+CORDS+CUT+SHADE:''),EV:.80,EYE:1,BLUR:.6,AIR:.15,GLOW:.02,LENS:.075,SNOW:GREY?[...SHEETS,'snow_piste.jpg','snow_trodden.jpg']:sheets_(SHEETS),own:/^(snow_|sky\.jpg|alpsky)/,dir:'assets-peak/',...(GREY?{made}:LAND_),CLOUDSEA:{top:CLOUDS,bottom:CLOUDS-106,...(GREY?{}:{land:'assets-peak/clouds_land.dat'})},
 make:()=>({COURSE,TOP:600+RISE,FINISH,PARK:null,JOINT:null,hillAt:()=>0,ledgeAt:()=>0,profile:GREY?ground:profile_(ground,{half:s=>RHW+wider(s),lip:LIP})})};

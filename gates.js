@@ -31,6 +31,6 @@ export const heads=(g,dt)=>{const s0=g.ps,s1=g.s;
     // the rival gives way at the last moment, as he does before everything else
     if(g.alone){g.u=b.u+(sign(x)||1)*r;g.v*=.97;continue}
     // full on, or only brushed: then it costs a quarter of the speed and pushes him off
-    if(a<r*.62&&g.v>5){g.was=x;g.tumble();if(g.fall)g.fall.rock={what:b.k==='t'?'into a tree':'into a rock'};return true}
+    if(a<r*.62&&g.v>5){g.was=x;g.tumble();if(g.fall)g.fall.rock={what:{t:'into a tree',r:'into a rock',s:'into the sign'}[b.k]};return true}
     if(g.brushed!==b){g.brushed=b;g.v*=.74;g.hit=max(g.hit||0,.6);g.events.push(['knock',.45])}g.u=b.u+(sign(x)||1)*r;g.vu=(sign(x)||1)*max(2.2,abs(g.vu)*.5)}
   return false};

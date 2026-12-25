@@ -26,7 +26,7 @@ const shown=(P,w,step)=>{const m=Math.ceil((w-1)/step),o=new Uint8Array(m*m),q=n
 const ins=(s,u)=>s<GATE&&abs(u)<=RHW?-1:s<GATE?-1-(abs(u)-RHW):half(s)-abs(u),kind=(s,u)=>drop(s)>2&&abs(u)<half(s)+6?5.2:5;
 // the strip, in two halves: up to the lip, and from its foot on
 if(!ONLY){
-for(const[name,s0,nt]of[['stripA',S0,17],['stripB',S1,14]]){const n=128,w=n+1,h=n*nt+1,P=new Float32Array(w*h*3),T=new Float32Array(w*h);for(let r=0;r<h;r++){const s=min(s0+r*DS,name==='stripA'?LIP:1e9),p=path.at(s),hw=half(s);for(let c=0;c<w;c++){
+for(const[name,s0,nt]of[['stripA',S0,17],['stripB',S1,17]]){const n=128,w=n+1,h=n*nt+1,P=new Float32Array(w*h*3),T=new Float32Array(w*h);for(let r=0;r<h;r++){const s=min(s0+r*DS,name==='stripA'?LIP:1e9),p=path.at(s),hw=half(s);for(let c=0;c<w;c++){
     // the columns lie on what matters: the edge of what one can ride has one of its own on each side
     let u=(c-64)*.5;const a=abs(u),near=Math.round(hw*2)/2;if(a>0&&a<EDGE_-.6)u=Math.sign(u)*(a<=near?a*hw/near:hw+(a-near)*(EDGE_-.5-hw)/(EDGE_-.5-near));const x=p.x+Math.cos(p.h)*u,y=p.y-Math.sin(p.h)*u,k=(r*w+c);
     const q=[s,u,p.z];let z=abs(u)<=hw?p.z-drop(s)+(abs(u)<RHW?W.crown(u):-.02):H(x,y,q);const e=abs(u)>hw+1?edge(x,y):null;if(e&&s>LIP&&s<LIP+90&&e[0]>0&&abs(u)<=hw)z=p.z-drop(s)-.02;P[k*3]=x;P[k*3+1]=y;P[k*3+2]=z-(c===0||c===n?.35:0);T[k]=u}}
@@ -34,7 +34,7 @@ for(const[name,s0,nt]of[['stripA',S0,17],['stripB',S1,14]]){const n=128,w=n+1,h=
   // where it is ridden, the edge of the piste has to be told exactly, and that wants points along the middle as well
   const pt=k=>{const r=floor(k/w),s=s0+r*DS,u=T[k];return[s,u,kind(s,u),cl(ins(s,u),-90,9),0,0]};add(name,P,w,m,pt)}
 // the land round about
-const inStrip=(s,u)=>s>S0+.6&&s<S1+14*64-.6&&abs(u)<EDGE_-.7;
+const inStrip=(s,u)=>s>S0+.6&&s<S1+17*64-.6&&abs(u)<EDGE_-.7;
 {const vis=shown(PA,wA,16);lap('what can be seen of it');const m=sheet({n:NA,P:PA,tol:k=>{const x=PA[k*3],y=PA[k*3+1],a=abs(UA[k])-EDGE_,d=dist(x,y);return(.05+.0019*max(0,min(d,UA[k]===999?1e9:max(0,a))))*(vis(k)?1:d<60?4:16)},keep:(a,b,c)=>!(inStrip(SA[a],UA[a])&&inStrip(SA[b],UA[b])&&inStrip(SA[c],UA[c]))});
  const pt=k=>{const s=SA[k],u=UA[k];return u===999?[0,999,5,-90,0,0]:[s,u,kind(s,u),cl(ins(s,u),-90,9),0,0]};pt.sink=k=>inStrip(SA[k],UA[k])?.4:0;add('landA',PA,wA,m,pt)}lap('strip and land near by');
 const far=k=>[0,999,6,-90,0,0],hole=(c,x0,y0,w,e)=>(x,y)=>x>x0+e&&y>y0+e&&x<x0+w-e&&y<y0+w-e;
