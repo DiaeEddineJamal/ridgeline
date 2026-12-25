@@ -21,7 +21,7 @@ export const portal=(w,hi,text='',air=false,up=.72)=>{const s=new Piece(),r=.17*
   return s.done};
 // the sign where the way parts: two boards on posts, an arrow and a word on each. left the big jump, right the quick line
 export const fork=()=>{const s=new Piece(),BLUE=[.012,.075,.42];for(const x of[-4.1,-.35,.35,4.1])s.tube([[x,.1,-.8],[x,.1,2],[x,.1,4.75]],[.13,.12,.10],8,k=>k<1?DARK:WOOD);for(const x of[-2.2,2.2])s.heap(x*1.8,.1,.7,.2,x,9);s.heap(0,.1,.8,.25,4,10);
-  for(const[o,col,t]of[[-1,BLUE,'AIR'],[1,[.93,.27,.018],'FAST']]){const m=o*2.25;s.beam([m-1.95,0,3.75],[m+1.95,0,3.75],.05,1.55,col);for(const z of[2.98,4.52])s.beam([m-2,-.02,z],[m+2,-.02,z],.07,.07,CREAM);write(s,t,m-o*.62,-.04,3.36,.80,CREAM,false);
+  for(const[o,col,t]of[[-1,BLUE,'AIR'],[1,[.93,.27,.018],'FAST']]){const m=o*2.25;s.beam([m-1.95,0,3.75],[m+1.95,0,3.75],.05,1.55,col);for(const z of[2.98,4.52])s.beam([m-2,-.02,z],[m+2,-.02,z],.07,.07,CREAM);write(s,t,m-o*.50,-.04,3.41,.68,CREAM,false);
     // the arrow, to the outside
     const a=m+o*1.15,b=m+o*1.78;s.beam([a-o*.05,-.045,3.75],[b,-.045,3.75],.02,.13,CREAM);for(const q of[-1,1])s.beam([b+o*.03,-.045,3.75],[b-o*.33,-.045,3.75+q*.34],.02,.13,CREAM);s.loaf([m-1.95,0,4.55],[m+1.95,0,4.55],.36,.17,7,m)}
   return s.done};
