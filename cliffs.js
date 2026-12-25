@@ -10,7 +10,7 @@ const ROCKS={
  coast:{a:[.275,.236,.180],b:[.335,.288,.220],soft:[.185,.152,.112],dust:[.33,.265,.165],stain:[.50,.48,.46],dip:[.26,.12],wave:4,out:.13,T:1.9,t:.40,from:[.36,.44],mild:.34,bounce:1,step:.32},
  agadir:{a:[.365,.305,.218],b:[.450,.402,.312],soft:[.290,.228,.150],dust:[.38,.30,.20],stain:[.56,.52,.48],dip:[.17,-.10],wave:5,out:.04,T:1.5,t:.34,from:[.27,.34],mild:.42,bounce:1,step:.30},
  taghazout:{a:[.350,.290,.210],b:[.430,.382,.298],soft:[.275,.215,.145],dust:[.37,.29,.19],stain:[.56,.52,.48],dip:[-.14,.12],wave:5,out:.04,T:1.6,t:.36,from:[.29,.36],mild:.40,bounce:1,step:.30},
- khenifra:{a:[.285,.212,.160],b:[.360,.315,.255],soft:[.232,.145,.102],dust:[.28,.225,.140],stain:[.50,.47,.44],dip:[.10,.16],wave:5,out:.04,T:1.7,t:.38,from:[.27,.34],mild:.46,bounce:1,step:.30}};
+ khenifra:{a:[.290,.198,.143],b:[.352,.300,.238],soft:[.245,.135,.090],dust:[.28,.225,.140],stain:[.50,.47,.44],dip:[.10,.16],wave:5,out:.04,T:1.7,t:.38,from:[.27,.34],mild:.46,bounce:1,step:.30}};
 const Q=typeof location==='undefined'?null:new URLSearchParams(location.search.slice(1)+'&'+location.hash.slice(1)).get('rock');
 // ---------- what paint and shape both count the beds by. whole numbers are stirred, so that both get the very same ones
 export const BEDS=c=>/*wgsl*/`
@@ -37,9 +37,10 @@ fn crag_(P:vec3f,G:vec3f,hor:f32,T:vec3f,a:vec2f,b:vec2f,px:f32,k:f32,ge:f32)->C
  let B=bed_(q,${f(c.T)},11);let n=i32(B.w);let soft=smoothstep(${f(c.mild+.03)},${f(c.mild-.03)},B.z);let s1=smoothstep(.9,.30,e);let s2=smoothstep(.16,.045,e);
  // blocks between joints, in soft beds only a hint of them
  let wj=${f(c.T)}*(.55+1.3*hi_(n,3));let hx=h/wj+hi_(n,5)*7.+.13*(iv_(vec2f(h*.9,q*1.7))-.5)+.05*(iv_(vec2f(h*5.,q*6.))-.5);let ci=floor(hx);let cf=hx-ci;let ed=min(cf,1.-cf)*wj;let id=i32(ci)*13+n*7;let k1=hi_(id,13)-.5;let k2=hi_(id,17)-.5;
- let open_=hi_(i32(select(ci,ci+1.,cf>.5))*13+n*7,19);let gap=.05*open_*open_*iv_(vec2f(h*1.7,q*2.3));let crk=(1.-smoothstep(gap,gap+.025+e*1.3,ed))*min(1.,2.*(gap+.012)/(e+.012))*(1.-.75*soft)*s1*(.25+.75*open_);
+ let open_=hi_(i32(select(ci,ci+1.,cf>.5))*13+n*7,19);let gap=.05*open_*open_*iv_(vec2f(h*1.7,q*2.3));let crk=(1.-smoothstep(gap,gap+.025+e*1.3,ed))*min(1.,2.*(gap+.012)/(e+.012))*(1.-.75*soft)*s1*(.18+.82*open_)*mix(.30,1.,ge);   // a wall that has its own ledges needs few drawn ones
+
  // thin beds inside the thick one, each with its foot in the shade and its rim in the light
- let b_=bed_(q+.30*(iv_(vec2f(h*.55,q*.6)+3.)-.5),${f(c.t)},29);let v=b_.x/b_.y;let lin=(1.-smoothstep(.01,.035+e*1.4,b_.x))*(.20+.80*b_.z)*smoothstep(.25,.65,iv_(vec2f(h*.8,b_.w*3.1)))*s2;
+ let b_=bed_(q+.30*(iv_(vec2f(h*.55,q*.6)+3.)-.5),${f(c.t)},29);let v=b_.x/b_.y;let lin=(1.-smoothstep(.01,.035+e*1.4,b_.x))*(.20+.80*b_.z)*smoothstep(.25,.65,iv_(vec2f(h*.8,b_.w*3.1)))*s2*mix(.55,1.,ge);
  // under a hard bed the soft one stands back: its upper part never sees the sky
  let hang=soft*exp(-(B.y-B.x)/.34)*s1;let foot_=(1.-smoothstep(.0,.16+e,B.x))*(1.-soft)*s1;
  let uv=vec2f(hor,-P.z)/k;let ua=a/k;let ub=b/k;
@@ -65,9 +66,9 @@ fn crags_(P:vec3f,G:vec3f,V:vec3f,l:vec4f,hor:f32,T:vec3f,a:vec2f,b:vec2f,d:f32,
  let open=sat(lum3(l.rgb)/up0());let li=lift(l.rgb,P);let dir=${looks>1?'clamp(lum3(env(N,0))/max(lum3(env(G,0)),1e-5),.45,1.8)':'(.80+.30*N.z)'};
  // what the sunny road and the slope across it throw back up at the wall, most at what leans over
  let back=E*max(L.z,0.)/PI*${v3([.27,.215,.150])}*(.50-.42*N.z)*(.25+.75*sqrt(open))*${f(c.bounce)}*(1.-.65*smoothstep(.01,.11,F.wx[3].y)*(1.-nt)-.97*nt);
- let oc=r.ao*ao*mix(un,1.,.72*s)*looAO(P,G);let am=alb*(mix(li,vec3f(lum3(li))*mix(vec3f(1.12,1.,.86),vec3f(.90,.98,1.12),nt),.62)*dir*mix(facing(N.z),vec3f(1.),nt)*(1.+.35*(1.-s))+back)*oc;
+ let oc=r.ao*ao*mix(un,1.,.72*s)*looAO(P,G);let am=alb*mix(1.,ao,.25)*(mix(li,vec3f(lum3(li))*mix(vec3f(1.12,1.,.86),vec3f(.90,.98,1.12),nt),.62)*dir*mix(facing(N.z),vec3f(1.),nt)*(1.+.35*(1.-s))+back)*oc;
  let nv=max(dot(N,V),.04);let rg=mix(.86,.42,wet);let ev=envR(reflect(-V,N),rg)*envB(vec3f(.035),rg,nv)*open*oc*.75;
- var o:array<vec3f,2>;o[1]=am+ev;o[0]=(alb/PI*sat(dot(N,L))${looks>1?'+sunSpec(N,V,L,rg,vec3f(.035))':''})*E*s*mix(1.,ao,.35)+o[1];return o;}
+ var o:array<vec3f,2>;o[1]=am+ev;o[0]=(alb/PI*sat(dot(N,L))${looks>1?'+sunSpec(N,V,L,rg,vec3f(.035))':''})*E*s*mix(1.,ao,.65)+o[1];return o;}
 `;
 const LOOKS={low:1,lean:1,medium:2,high:3,ultra:3};
 export const crag=(label,s,{road,lv}={})=>{const c=ROCKS[road];if(label!=='world'||!c||Q==='0')return s;const looks=LOOKS[lv]||3;
@@ -80,7 +81,7 @@ export const crag=(label,s,{road,lv}={})=>{const c=ROCKS[road];if(label!=='world
  {let ri_=${real?'rise':'step(0.,o.a.y)'};let st_=1.-G.z+(iv_(P1.xy/3.3+P1.z*.4)-.5)*.10+out_(P1.xy);let rub_=length(o.n)-1.;let sc_=smoothstep(.25,.45,rub_+(iv_(P1.xy*2.3)-.5)*.5+(iv_(P1.xy*7.1)-.5)*.3);let jj_=noiseT(o.p.xy+13.);let ck_=${wall?'select(1.,smoothstep(.10,.16,st_),!wall)*':''}ri_*smoothstep(.55,1.1,d+(iv_(P1.xy/.9)-.5)*.5)*${wall?`select(smoothstep(${f(c.from[0])},${f(c.from[1])},st_),1.,wall)`:`smoothstep(${f(c.from[0])},${f(c.from[1])},st_)`};
   if(max(ck_,sc_)>jj_){let vx=vec3f(bx)*F.cF.w;let vy=vec3f(by)*F.cF.w;let ex_=abs(G.y)<abs(G.x)*(.7+.6*jj_);${wall?'let along=wall;':'let along=false;'}var h_=select(P1.x,P1.y,ex_);var T_=select(vec3f(1.,0.,0.),vec3f(0.,1.,0.),ex_);var ha=select(vx.x,vx.y,ex_);var hb=select(vy.x,vy.y,ex_);
    if(along){h_=ru.x;ha=ux.x*F.cF.w;hb=uy.x*F.cF.w;T_=normalize(vec3f(-G.y,G.x,0.)+vec3f(1e-4));if(dot(vx,T_)*ha+dot(vy,T_)*hb<0.){T_=-T_;}}
-   let r_=crags_(P1,G,V,o.l,h_,T_,vec2f(max(max(abs(ha),abs(hb)),bl*.22),0.),vec2f(0.,max(max(abs(vx.z),abs(vy.z)),.0004)),distance(F.cam.xyz,P1),noiseT(o.p.xy),sat(length(o.n)),${wall?'select(.8,.45,wall)':'.8'},sc_*step(ck_,.5),uv,ga,gb);
+   let r_=crags_(P1,G,V,o.l,h_,T_,vec2f(max(max(abs(ha),abs(hb)),bl*.22),0.),vec2f(0.,max(max(abs(vx.z),abs(vy.z)),.0004)),distance(F.cam.xyz,P1),noiseT(o.p.xy),sat(length(o.n))${wall?'*select(1.,mix(.55,1.12,o.a.z),wall)':''},${wall?'select(.8,.45,wall)':'.8'},sc_*step(ck_,.5),uv,ga,gb);
    var fo:FO;fo.c=vec4f(fog(r_[0],P1),1.);fo.v=vec4f(vv.xy,vv.z*(1.-.5*close(P1)),shr(r_[1],r_[0]));return fo;}}`);
   // the land behind: where it is as steep as a wall, and the rocks in the sea
   swap('fn vn3(p:vec3f)->f32',BEDS(c)+PAINT(c,looks)+WALL(c,looks)+'fn vn3(p:vec3f)->f32');
@@ -102,7 +103,7 @@ export const shaped=(road,path)=>{const c=ROCKS[road];if(!c||Q==='0'||Q==='paint
         const x=V[p],y=V[p+1],z=V[p+2],dz=V[p1+2]-V[p0+2],du=(V[p1]-V[p0])*ax+(V[p1+1]-V[p0+1])*ay,q=layer(c,x,y,z),B=bed(q,c.T,11),t=B[0]/B[1],k=dz>.05?min(1.1,max(0,du/dz)):1.1;
         let u=B[2]>c.mild?k*(t-.5)*B[1]*.9+(hi(B[3],41)-.5)*c.step:-c.step*(.5+.6*sin(PI*t));
         const b=bed(q+.30*(iv((x+y)*.55,q*.6+3)-.5),c.t,29);u+=(b[2]-.5)*.12+(iv((x+y)*.55,z*.9)-.5)*c.step*.7+(iv((x-y)*1.3,z*1.7+4)-.5)*.16;
-        u=max(-.8,min(.6,u));if(u>0)u*=sst(1.7,2.6,z-z0);D[r*C+i]=u*w;any[r]=1}
+        u=max(-.5,min(.6,u));if(u>0)u*=sst(1.7,2.6,z-z0);D[r*C+i]=u*w;any[r]=1}
       // the foot of it: the first steep place with a wall of a metre and more above. what has fallen lies before it, thicker here and there
       for(let i=4;i<C-6;i++){if(steep[i]<.6)continue;let e=i;while(e<C-3&&steep[e+1]>.3)e++;if(V[o+e*K+2]-V[o+i*K+2]<1.1){i=e;continue}const uf=abs(V[o+i*K+7]);for(let j=3;j<=i+1;j++){const p=o+j*K,a=abs(V[p+7]);if(a<5||a<uf-1.5)continue;const n=iv(V[p]/2.7,V[p+1]/2.7+31)*.65+iv(V[p]*1.4,V[p+1]*1.4)*.35,k=sst(uf-1.5,uf-.5,a)*sst(.30,.60,n)*(rises(V,p));if(k>0)rub[r*C+j]=k}break}}
     for(let r=0;r<R;r++)if(any[r])for(let i=3;i<C-2;i++){const u=D[r*C+i];if(!u)continue;const p=(r*C+i)*K;V[p]-=dir[r*2]*u;V[p+1]-=dir[r*2+1]*u}
