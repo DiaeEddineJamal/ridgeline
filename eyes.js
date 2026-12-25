@@ -1,4 +1,4 @@
-// Through his own eyes: from the first jump onto the snow on, the picture is in the rider's head, all the way down, over every edge and under the wing. A fall and the finish are seen from outside. C puts a camera close behind him instead (near.js); which of the two it is, is kept (VIEW).
+// Through his own eyes: as long as he hangs under the wing the picture is in the rider's head, from just before the edge of a cliff or from the moment he opens it until he rides on the snow again. All the riding is seen from close behind him (near.js). With C one can have his eyes for the whole of the snow; which of the two it is, is kept (VIEW).
 // game.js says how far in it is (want) and what the ride does (gaze), main.js, which knows where his head is, puts the camera there (Eyes)
 // How he looks (the lens by speed, how much the horizon tips with him, the springs for load, landing, take-off and speed, the look into the turn) after Thin Air by Hridya Agrawal (github.com/hridaya423/thinair), used with permission. Our lens is narrower, and it shakes less
 import {RUN,clamp,mix,sst,cross,nrm,add,mul,dot,drop} from './world.js';
@@ -7,15 +7,17 @@ import {spin,spun,calmed} from './wing.js';
 import {Near} from './near.js';
 const {sin,cos,atan,atan2,asin,tan,tanh,max,min,abs,exp,PI}=Math,TAU=2*PI;
 // ---------- which of the two views it is
-const KEY='low-sun-view';// ?view=near: the same for test pictures
-export const VIEW={k:(()=>{try{return /[?&#]view=near/.test(location.search+location.hash)||localStorage.getItem(KEY)==='near'?'near':'eyes'}catch(e){return'eyes'}})(),set(k){this.k=k;try{localStorage.setItem(KEY,k)}catch(e){}},other(){this.set(this.k==='eyes'?'near':'eyes');return this.k}};
+const KEY='low-sun-snow-view';// 'wing': his eyes under the wing only. 'eyes': all the way down. ?view=eyes: the same for test pictures, ?view=near: never his eyes
+export const VIEW={k:(()=>{try{return /[?&#]view=(near|eyes)/.exec(location.search+location.hash)?.[1]||(localStorage.getItem(KEY)==='eyes'?'eyes':'wing')}catch(e){return'wing'}})(),set(k){this.k=k;try{localStorage.setItem(KEY,k)}catch(e){}},other(){this.set(this.k==='eyes'?'wing':'eyes');return this.k}};
 // a run where one rides on snow has both views, any other neither
 export const seen=()=>!!RUN.GATE;
-// seconds: how long the way in and the way out take, and out of a fall
-const IN=.60,OUT=.70,FELL=.30;
+// seconds: how long the way in and the way out take, and out of a fall. SOON: before the edge of a cliff the way in begins, STAY: so long he has been on the snow when the way out begins
+const IN=.60,OUT=.70,FELL=.30,SOON=.62,STAY=.2;
 const there=g=>!!RUN.GATE&&!g.crash&&!g.done&&(g.s>RUN.GATE||!!g.air?.big&&g.s>RUN.GATE-9);
+// is he flying? also while he has let go of the wing in the air, for it opens again before the ground
+const flying=g=>!!g.wing||!!g.air?.free||g.kite?.t<STAY||!g.air&&g.v>6&&tillLip(g.s,g.v)>-SOON;
 // how far in, 0 to 1. g: the ride. was: the same a moment ago, nothing after a cut: then it is there at once
-export const want=(g,was,dt)=>{const on=there(g)&&VIEW.k==='eyes';return was===undefined?+on:clamp(was+(on?dt/IN:-dt/(g.crash?FELL:OUT)),0,1)};
+export const want=(g,was,dt)=>{const on=there(g)&&(VIEW.k==='eyes'||VIEW.k==='wing'&&flying(g));return was===undefined?+on:clamp(was+(on?dt/IN:-dt/(g.crash?FELL:OUT)),0,1)};
 // and how much of the camera close behind him there is. it is worked out all the time on snow, so that nothing jumps when C is pressed
 export const close=(g,was,dt)=>{const on=there(g);return was===undefined?+on:clamp(was+(on?dt/.8:-dt/(g.crash?FELL:.9)),0,1)};
 // where he looks, up or down from the way he flies, seconds since the edge: over the edge, down into the valley, up at the wing while it opens, and out over the land
