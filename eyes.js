@@ -1,29 +1,65 @@
-// Through his own eyes: on a run with a cliff the picture moves into the rider's head just before the edge, stays there under the wing, and goes back out behind him once he rides on the snow again.
-// game.js says how far in it is (want), main.js, which knows where his head is, puts the camera there (Eyes)
-import {RUN,drop,clamp,mix,sst,cross,nrm,add,mul,dot} from './world.js';
-const {sin,cos,atan2,asin,max,min,abs,exp,PI}=Math;
-// seconds: before the edge it begins, how long the way in and the way out take, how long he rides on before the way out begins
-const SOON=.62,IN=.60,STAY=.55,OUT=1.15,WIDE=92;
-// how far in, 0 to 1. g: the ride. was: the same a moment ago
-export const want=(g,was,dt)=>{if(!RUN.LIP)return 0;const before=g.s<RUN.LIP&&!g.crash&&g.v>6&&(RUN.LIP-g.s)/g.v<SOON,on=!g.crash&&!g.done&&(before||g.wing||g.shed&&g.shed.t<STAY);return clamp(was+(on?dt/IN:-dt/(g.crash?.30:OUT)),0,1)};
+// Through his own eyes: from the first jump onto the snow on, the picture is in the rider's head, all the way down, over every edge and under the wing. A fall and the finish are seen from outside. C puts a camera close behind him instead (near.js); which of the two it is, is kept (VIEW).
+// game.js says how far in it is (want) and what the ride does (gaze), main.js, which knows where his head is, puts the camera there (Eyes)
+// How he looks (the lens by speed, how much the horizon tips with him, the springs for load, landing, take-off and speed, the look into the turn) after Thin Air by Hridya Agrawal (github.com/hridaya423/thinair), used with permission. Our lens is narrower, and it shakes less
+import {RUN,clamp,mix,sst,cross,nrm,add,mul,dot,drop} from './world.js';
+import {nextFlight,flightAt} from './flights.js';
+import {Near} from './near.js';
+const {sin,cos,atan,atan2,asin,tan,tanh,max,min,abs,exp,PI}=Math,TAU=2*PI;
+// ---------- which of the two views it is
+const KEY='low-sun-view';// ?view=near: the same for test pictures
+export const VIEW={k:(()=>{try{return /[?&#]view=near/.test(location.search+location.hash)||localStorage.getItem(KEY)==='near'?'near':'eyes'}catch(e){return'eyes'}})(),set(k){this.k=k;try{localStorage.setItem(KEY,k)}catch(e){}},other(){this.set(this.k==='eyes'?'near':'eyes');return this.k}};
+// a run where one rides on snow has both views, any other neither
+export const seen=()=>!!RUN.GATE;
+// seconds: how long the way in and the way out take, and out of a fall
+const IN=.60,OUT=.70,FELL=.30;
+const there=g=>!!RUN.GATE&&!g.crash&&!g.done&&(g.s>RUN.GATE||!!g.air?.big&&g.s>RUN.GATE-9);
+// how far in, 0 to 1. g: the ride. was: the same a moment ago, nothing after a cut: then it is there at once
+export const want=(g,was,dt)=>{const on=there(g)&&VIEW.k==='eyes';return was===undefined?+on:clamp(was+(on?dt/IN:-dt/(g.crash?FELL:OUT)),0,1)};
+// and how much of the camera close behind him there is. it is worked out all the time on snow, so that nothing jumps when C is pressed
+export const close=(g,was,dt)=>{const on=there(g);return was===undefined?+on:clamp(was+(on?dt/.8:-dt/(g.crash?FELL:.9)),0,1)};
 // where he looks, up or down from the way he flies, seconds since the edge: over the edge, down into the valley, up at the wing while it opens, and out over the land
 const LOOK=[[-.7,-.12],[-.1,-.30],[.35,-.62],[.75,-.50],[1.02,-.34],[1.30,.18],[1.58,.98],[1.86,.92],[2.30,-.05],[2.9,-.42]];
 const along=(l,t)=>{if(t<=l[0][0])return l[0][1];for(let i=1;i<l.length;i++)if(t<=l[i][0]){const x=(t-l[i-1][0])/(l[i][0]-l[i-1][0]);return mix(l[i-1][1],l[i][1],x*x*(3-2*x))}return l.at(-1)[1]};
-// what the ride tells about it, for the picture
-export const gaze=g=>{const F=g.wing,w=g.cam.eye;if(!w)return null;const t=F?F.t:g.s<RUN.LIP?(g.s-RUN.LIP)/max(6,g.v):9,off=g.shed?g.shed.t:9,near=F&&t>2.5?1-sst(1,9,g.y+drop(g.s)):0;
-  return{w:sst(0,1,w),nod:F||t<0?along(LOOK,t)+(F?(.05*F.brake-.13*F.dive)*sst(2,3,t)+.14*near:0):mix(-.19,-.12,sst(0,.6,off)),side:F?F.bank*sst(1.8,2.6,t):0,hit:g.cam.hit||0,t}};
+// what the ride tells about it, for the picture. h, z: which way he goes, over the ground and up. bank: how far he leans, the one spring of the ride (lean.js). load: how heavy he is, 1 standing still. up: how fast he rises, m/s
+export const gaze=g=>{const F=g.wing,w=g.cam.eye||0,near=g.cam.near||0;if(!w&&!near)return null;const p=g.path.at(g.s),v=max(g.v,1),up=F?F.w:(g.vy||0)-p.g*v*cos(g.slip),lip=nextFlight(g.s)?.lip,to=lip===undefined?-9:(g.s-lip)/max(6,g.v),t=F?F.t:to>-.7?to:9,off=g.shed?g.shed.t:9,low=F&&t>2.5?1-sst(1,9,g.y+drop(g.s)):0,air=!!g.air||!!F,body=F?F.body:g.air?.body;
+  const load=F?F.load??1:air?.1:clamp(1-(g.path.at(g.s+1.5).g-g.path.at(g.s-1.5).g)/3*v*v/9.81+.8*abs(g.lean),0,3);
+  return{w:sst(0,1,w),near:sst(0,1,near),h:p.h+g.slip,z:atan2(up,v),up,air,bank:F?F.bank:g.lean,load,v:g.v,tuck:g.tuck||0,over:g.edge?.over||0,aside:g.edge?clamp(g.edge.aside(g),-1,1):0,k:g.path.at(g.s+v*.7).k,wing:F?sst(.3,1.6,F.t):g.shed?1-sst(0,.8,off):0,strain:g.strain||0,
+    nod:(F||t<0?along(LOOK,t)+(F?(.05*F.brake-.13*F.dive)*sst(2,3,t)+.14*low:0):0),set:F?1:sst(-.7,-.1,t<0?t:-9),hit:g.cam.hit||0,t,body:body&&body.a?[body.axis,body.a]:null,flat:body&&body.a?g.root():null}};
+// a weight on a spring
+class Spring{constructor(k,d){this.k=k;this.d=d;this.x=this.v=0}step(to,dt){for(let n=Math.ceil(dt*200)||1,h=dt/n,i=0;i<n;i++){this.v+=((to-this.x)*this.k-this.v*this.d)*h;this.x+=this.v*h}return this.x}}
+// STILL to FAST: how wide he sees, degrees from left to right, standing and at 180 km/h. REST: how far below the way he goes he looks, on snow and in the air. LEVEL: the horizon never tips farther than this
+const STILL=98,SLOW=102,FAST=110,REST=[-.225,-.18],FOLLOW=[.66,.62],LEVEL=25*PI/180,near_=a=>a-TAU*Math.round(a/TAU);
+// two cameras in one, w: how much of the second. on the way from one to the other it goes over his head and not through his back
+const blend=(a,b,w,over=0)=>{if(w<=0)return a;if(w>=1)return b;const o=over*4*w*(1-w),c=a.c.map((x,i)=>mix(x,b.c[i],w)+(i===2?o:0)),F=nrm(a.F.map((x,i)=>mix(x,b.F[i],w))),U0=nrm(a.U.map((x,i)=>mix(x,b.U[i],w))),R=nrm(cross(F,U0));return{...a,c,F,R,U:cross(R,F),fov:2*atan(mix(tan(a.fov*PI/360),tan(b.fov*PI/360),w))*360/TAU}};
 export class Eyes{
-  constructor(){this.p=null;this.f=null;this.u=null}
-  // v: what is shown now. head: where his eyes are on him (right, ahead, up from his feet, in the metres of his body), as he was drawn last
-  see(v,head,dt,tall){const e=v.look;if(!e||!head){this.p=this.f=this.u=null;return v.c}const c=v.c,r=v.r,k=a=>1-exp(-a*max(dt,0));
+  constructor(){this.near=new Near();this.fresh()}
+  fresh(){this.p=null;this.on=false}
+  // v: what is shown now. head: where his eyes are on him (right, ahead, up from his feet, in the metres of his body), as he was drawn last. tall: how the window is shaped
+  see(v,head,dt,tall){const e=v.look;if(!e){if(this.on){this.fresh();this.near.fresh()}return v.c}this.on=true;let c=v.c;
+    if(e.near>0)c=blend(c,{...c,...this.near.see(v,e,dt,tall)},e.near);else this.near.fresh();
+    if(e.w>0&&head)c=blend(c,{...c,...this.inside(v,e,head,dt,tall)},e.w,.5);else this.p=null;return c}
+  inside(v,e,head,dt,tall){const r=v.r,k=a=>1-exp(-a*max(dt,0)),new_=!this.p;
+    if(new_){this.yaw=e.h;this.pitch=e.z*FOLLOW[0]+REST[0];this.lean=0;this.aloft=+e.air;this.pace=e.v;this.fov=SLOW;this.was=e;this.T=this.shock=0;this.p=head.slice();Object.assign(this,{fall:new Spring(95,14),dip:new Spring(80,13),gape:new Spring(26,7.5),lag:new Spring(120,17),squat:new Spring(60,14)})}
     // the neck takes the small shocks out of it
-    this.p=this.p?this.p.map((x,i)=>x+(head[i]-x)*k(i===2?16:20)):head.slice();const P=add(add(add(r.P,mul(r.r,this.p[0])),mul(r.f,this.p[1])),mul(r.up,this.p[2]));
-    // the way he flies, turned a little into the bend. he keeps his head a good part of the way upright while the wing leans, and hardly nods along with his swings
-    const h=atan2(r.f[0],r.f[1])+.30*e.side,z=.45*asin(clamp(r.f[2],-1,1))+e.nod+.02*e.hit*sin(e.t*41),F=[sin(h)*cos(z),cos(h)*cos(z),sin(z)],up=nrm(add(mul(r.up,.68),[0,0,.32]));
-    if(!this.f)this.f=F;else this.f=nrm(this.f.map((x,i)=>x+(F[i]-x)*k(11)));if(!this.u)this.u=up;else this.u=nrm(this.u.map((x,i)=>x+(up[i]-x)*k(9)));
-    const w=e.w,at=c.c.map((x,i)=>mix(x,P[i],w)),g=nrm(add(mul(c.F,1-w),mul(this.f,w))),U0=nrm(add(mul(c.U,1-w),mul(this.u,w))),R=nrm(cross(g,U0)),U=cross(R,g);
-    // as wide as a look through goggles. a narrow window shows less to the sides and not more above
-    const wide=2*Math.atan(Math.tan(WIDE*PI/360)*min(1,tall))*180/PI;return{...c,c:at,R,U,F:g,fov:2*Math.atan(mix(Math.tan(c.fov*PI/360),Math.tan(wide*PI/360),w))*180/PI}}
+    this.p=this.p.map((x,i)=>x+(head[i]-x)*k(i===2?16:20));this.T+=dt;const L=this.was;this.was=e;
+    // off the ground: the lens opens a little and he comes up. down again: knees and neck give way by how hard it was
+    if(e.air&&!L.air){this.fall.v+=.8;this.dip.v-=.40;this.gape.v+=14}else if(!e.air&&L.air){const x=clamp(e.up-L.up,0,11);this.fall.v-=x*.15;this.dip.v-=x*.065;this.shock=min(1,this.shock+x*.05)}
+    this.aloft+=(+e.air-this.aloft)*k(e.air?7:12);this.shock*=exp(-2.6*dt);const A=this.aloft,rush=sst(12,50,e.v),drive=1-e.set;
+    // where he looks: the way he goes and not the way the board points, turned into the bend he leans into, and a little to where the slope goes next
+    const to=e.h+e.bank*mix(.13,.30,e.wing)+(1-A)*(clamp(e.k*7,-.12,.12)+.16*e.aside*(1-e.over));this.yaw+=near_(to-this.yaw)*k(12);
+    const on=e.z*mix(FOLLOW[0],FOLLOW[1],A)+mix(REST[0],REST[1],A)+(1-A)*(abs(e.bank)*.05-.07*e.tuck),wing=.45*e.z+e.nod;this.pitch+=(clamp(mix(on,wing,e.set),-1.15,1.1)-this.pitch)*k(mix(mix(9,5.5,A),11,e.set));
+    const tip=e.bank*mix(.36,.52,A),flat=LEVEL*tanh(tip/LEVEL);this.lean+=(mix(flat,tip,.4*e.wing)-this.lean)*k(9);
+    // his weight: heavy in a dip and in a hard turn he sinks, light over a crest he comes up. thrown back while he gains speed
+    const fall=this.fall.step(clamp((1-e.load)*.045,-.08,.07),dt),dip=this.dip.step(clamp((e.load-1)*-.028,-.07,.05),dt),gain=dt>0?clamp((e.v-this.pace)/dt,-14,14):0;this.pace=e.v;const lag=this.lag.step(clamp(-gain*.0045,-.05,.05),dt),squat=this.squat.step(-(1-A)*(.11+.04*e.tuck),dt),gape=this.gape.step(0,dt);
+    // what comes up from the snow through his legs, and the wind. little, or it is felt in the stomach
+    const t=this.T,q=(f,i)=>sin(t*f+i*1.7)*.6+sin(t*f*1.618+i*2.9)*.4,j=(1-A)*rush*(.30+.25*abs(e.bank))+this.shock*this.shock*2.2+.5*e.hit+.6*e.strain,wind=A*rush*rush*.25;
+    const P=add(add(add(r.P,mul(r.r,this.p[0])),mul(r.f,this.p[1])),mul(r.up,this.p[2])),S=sin(this.yaw),C=cos(this.yaw),a=lag+.004*j*q(24,3),b=.008*j*q(26,1);P[0]+=S*a+C*b;P[1]+=C*a-S*b;P[2]+=fall+squat+.009*j*q(31,2)+.014*wind*q(5,4);
+    const h=this.yaw+.0035*j*q(9,5),z=this.pitch+dip+.0045*j*q(29,6)+.005*wind*q(3.3,7),o=this.lean+.0035*j*q(19,8);let F=[sin(h)*cos(z),cos(h)*cos(z),sin(z)],R=[cos(h),-sin(h),0],U=cross(R,F);{const c=cos(o),s=sin(o),R1=add(mul(R,c),mul(U,-s));U=add(mul(U,c),mul(R,s));R=R1}
+    // a turn in the air turns the world round him, all the way
+    if(e.body){const f=e.flat,[x,w]=e.body,n=nrm(add(add(mul(f.r,x[0]),mul(f.f,x[1])),mul(f.up,x[2]))),c=cos(w),s=sin(w),go=v=>add(add(mul(v,c),mul(cross(n,v),s)),mul(n,dot(n,v)*(1-c)));F=go(F);R=go(R);U=go(U)}
+    // as wide as a look through goggles, wider the faster he goes. a narrow window shows less to the sides and not more above
+    this.fov+=(mix(mix(STILL,SLOW,sst(0,15,e.v)),FAST,sst(8,50,e.v))-this.fov)*k(3.6);const wide=clamp(this.fov+gape,60,114);
+    return{c:P,F,R,U,fov:2*atan(tan(wide*PI/360)*min(1,tall))*360/TAU}}
 }
 // for the shaders of his body: what lies round the eye itself is not drawn, or one would look at the inside of his helmet
 export const hollow=s=>{const a='@fragment fn fs(o:VO,@builtin(front_facing) ff_:bool)->FO{';if(s.split(a).length!==2)throw new Error('eyes: the shader of his body has changed');return s.replace(a,()=>a+'let me_=distance(F.cam.xyz,o.w);if(me_<select(select(.17,.24,o.id==5u),.42,o.id==4u)){discard;}')};

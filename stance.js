@@ -17,6 +17,8 @@ const TOE=pose({hz:-.10,hr:-.20,cr:-.30,cp:.02,ht:-.06,ct:-.10,np:.06,sa:-.08,sb
   STOPT=pose({hz:-.05,hr:-.10,cr:-.08,ct:.34,ht:.16,np:.02,P:[.10,-.10,.28,-.35,-.1,-.2,0],Q:[.10,.06,.24,-.35,.0,-.2,0]}),
   STOPH=pose({hz:-.12,hr:.12,cr:.20,ct:-.16,ht:-.08,np:-.04,P:[.10,.10,.26,-.35,.1,-.2,0],Q:[.08,.18,.22,-.35,.1,-.2,0]}),
   SOFT=pose({hz:.03,cp:.10,hp:.05,np:-.03,P:[.03,.02,.10,0,0,0,0],Q:[.04,-.05,.12,0,0,0,0]});
+// what he sees of himself: through his own eyes the chest is open toward the way he goes and both hands are up in front of him, whatever the rest of him does, so that sleeves and gloves stand at the lower edge of the picture. BACK: and he sits a hand farther back, so that the nose of the board comes into view when he folds up, metres
+const SEEN=pose({ct:.52,ht:-.12,cp:.15,sf:.10,P:[.31,.49,-.18,.60,-.05,1.15,.85],Q:[.07,.54,-.13,.65,.05,1.15,.85]}),ARMS=ALL.map((k,i)=>/^[PQ]|^c[tpr]$|^ht$|^sf$/.test(k)?i:-1).filter(i=>i>=0),BACK=.31;
 const wave=(t,k)=>sin(t*(1.7+.37*k)+k*2.4)*.6+sin(t*(3.1-.21*k)+k*4.1)*.4;
 const spring=(o,goal,f,z,dt)=>{const w=2*PI*f;o.v+=(w*w*(goal-o.x)-2*z*w*o.v)*dt;o.x+=o.v*dt;return o.x},new_=()=>({x:0,v:0});
 // what of it all is wanted now. S: his Feel, where the springs of the lean are kept (S.snow). g: the ride. gives the poses, or nothing where he isn't on snow
@@ -31,6 +33,7 @@ export const aimRide=(S,g,t,dt)=>{const C=g.edge,B=S.snow??={tip:new_(),hip:new_
   // hips: into the bend before the shoulders, over the nose as it begins, over the tail as it ends and in deep snow
   spring(B.hip,(e>0?.085:.115)*e*(1-.55*across),2.0,.72,dt);spring(B.fore,.35*clamp(B.tip.v*sign(l)*.10,-.10,.12)-.07*soft*q-.03*across+.03*fold,1.7,.8,dt);spring(B.look,skew,3.4,1,dt);
   const E=toe?TOE:HEEL,X=toe?STOPT:STOPH;for(let i=0;i<N;i++)o[i]=EASY[i]+edge*E[i]+across*X[i]+fold*DOWN[i]+soft*SOFT[i];
+  {const w=g.alone?0:(g.cam?.eye||0)*(1-.8*across);if(w>0){for(const i of ARMS)o[i]+=(SEEN[i]-o[i])*.85*w;const tip=.26*l*w;o[at.Pz]-=tip;o[at.Qz]+=tip;if(g.air){o[at.Pz]+=.14*w;o[at.Qz]+=.14*w;o[at.bz]+=.26*w;o[at.by]+=.20*w;o[at.bp]+=.34*w}}}
   // never still: the snow comes up through the knees, the hands feel for the balance. on ice the edge chatters
   const w=(.35+.65*q)*(1-.4*turn),r=C.strain;o[at.hz]+=w*(.016*wave(t*2.1,1)+.010*soft*wave(t*1.2,2))+r*.012*sin(t*61);o[at.cr]+=w*.035*wave(t,3);o[at.ct]+=w*.05*wave(t*.8,4);o[at.Pz]+=w*.035*wave(t*1.3,5);o[at.Qz]+=w*.035*wave(t*1.3,6);o[at.Py]+=w*.025*wave(t,7);o[at.Qy]+=w*.025*wave(t,8);
   // between two bends he comes up, and the arms swing through
@@ -39,7 +42,9 @@ export const aimRide=(S,g,t,dt)=>{const C=g.edge,B=S.snow??={tip:new_(),hip:new_
 // the lean of all of him, board and body
 export const tipped=S=>S.snow?.on?S.snow.tip.x:S.bank.x;
 // what the poses have no number for: the hips to the side and ahead, the knees apart, the eyes down the hill however the board stands. l: life() of motion.js
-export const posed=(l,g)=>{const B=g.feel.snow,k=g.feel.mine*(1-(g.moves.air||0));if(!B||!(k>0))return l;l.d[0]+=B.hip.x*k;l.d[1]+=B.fore.x*k;const a=BOARD.knees*k;l.knee[0]+=a;l.knee[1]-=a;l.head[2]=clamp(l.head[2]+.62*B.look.x*k,-1.15,1.15);return l};
+export const posed=(l,g)=>{const B=g.feel.snow,k=g.feel.mine*(1-(g.moves.air||0));if(!B||!(k>0))return l;l.d[0]+=B.hip.x*k;l.d[1]+=(B.fore.x-(g.alone?0:BACK*(g.cam?.eye||0)*(1-B.stop.x)))*k;const a=BOARD.knees*k;l.knee[0]+=a;l.knee[1]-=a;l.head[2]=clamp(l.head[2]+.62*B.look.x*k,-1.15,1.15);return l};
 // ---------- for Figure: on snow board, feet and legs tip as one piece about the travel axis, and the board stands on its edge instead of on trucks. of: how much each bone joins in. rise: how far all of it comes up so that the lower edge lies in the snow and not half the board
 export const leans=names=>names.map(n=>n==='deck'||/foot|ball|wheel/.test(n)?1:/calf/.test(n)?.97:/thigh/.test(n)?.95:.93);
 export const rise=(lean,pv)=>{const s=abs(sin(lean));return max(0,(RUN.KIT?BOARD.wide:BOARD.half)*s-(pv-BOARD.sole)*(1-cos(lean))-BOARD.dig*s)};
+// a jump without a trick, seen through his own eyes: he keeps standing as he rides, hands up in front of him, so that one sees them against the sky
+export const quiet=(g,A)=>!g.alone&&(g.cam?.eye||0)>.5&&!A.turn&&!A.grab;

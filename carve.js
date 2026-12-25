@@ -11,7 +11,7 @@ const ACROSS=[1.50,.82],FAR=1.22;
 // SOFT: so many metres of deep snow lie beside the piste before it is a fall. NET, WALL: how fast one may come against them, m/s across, and still slide along
 export const SOFT=3.6;const NET=6.5,WALL=5;
 // AHEAD: while he goes over to the other edge the board is set into the turn a little before its time, so that the force comes with the lean and not a tenth of a second after it
-const TAP=.24,AHEAD=.55;
+const TAP=.24,AHEAD=.68;
 // is he on snow, with the board on it or right over it
 export const snowy=g=>!!RUN.GATE&&g.s>RUN.GATE&&!g.wing;
 // what lies beside the piste at s, on the side o: how many metres off its edge something stops him, and what it is. RUN.side belongs to the run (peak-side.js)
