@@ -50,7 +50,7 @@ const DIG=.016,edged=(Q,plank,D,{w,roll,nose,z})=>{const a=roll/2,b=nose/2,q=nl(
   for(const i of plank){const q=Q[i],n=qm(R,q),t=rotv(R,[q[4]-c[0],q[5]-c[1],q[6]-c[2]]);for(let k=0;k<4;k++)q[k]=n[k];for(let k=0;k<3;k++)q[4+k]=t[k]+to[k]}};
 export const strapOn=(F,names)=>{if(F.strap)return;const road=F.leanOf.slice(),snow=road.map((x,i)=>LEAN.find(([r])=>r.test(names[i]))?.[1]??x),live=F.live,holds=F.holds,pose=F.pose;
   F.strap=w=>{F.w=w;F.leanOf=w>0?road.map((x,i)=>mix(x,snow[i],w)):road};F.pose=function(v,path){F.tipped=v.lean*(F.leanOf[F.deck]||0);F.free=!!v.fall;return pose.call(this,v,path)};
-  F.live=function(Q,life){const w=F.w;if(w>0&&!F.free){const D=Q[F.deck],up=.5*WIDE*abs(sin(F.tipped))*w-DOWN*w;for(const q of Q)q[6]+=up;if(life.stand)edged(Q,F.plank,D,life.stand);
+  F.live=function(Q,life){const w=F.w;if(w>0&&!F.free){const D=Q[F.deck],up=.5*WIDE*abs(sin(F.tipped))*w-DOWN*w;for(const q of Q)q[6]+=up;if(life.stand?.w>0)edged(Q,F.plank,D,life.stand);
       F.legs.forEach((g,j)=>{const f=Q[g.ft],S=SEAT[j],to=qm(D,S),at=xf(D,[S[4],S[5],S[6]]),A=[j?-SOLE[0]:SOLE[0],SOLE[1],SOLE[2]],p0=xf(f,A),p1=xf([...to,...at],A),q=nl(f,to,w),p=p0.map((x,i)=>mix(x,p1[i],w)),r=rotv(q,A);for(const b of[g.ft,g.ba]){for(let i=0;i<4;i++)Q[b][i]=q[i];for(let i=0;i<3;i++)Q[b][4+i]=p[i]-r[i]}})}
     return live.call(this,Q,life)};
   // nose and tail are farther away than those of the longboard
