@@ -5,6 +5,7 @@
 // The way it is found is after "Screen Space Indirect Lighting with Visibility Bitmask" (Therrien, Levesque, Gilet 2023), as three.js does it (examples/jsm/tsl/display/SSGINode.js, MIT, itself after SSRT3 by Olivier Therrien, MIT).
 // contact shade, the light thrown on by pale things (rebound) and laying the half-size picture over the full one are after Thin Air by Hridya Agrawal (github.com/hridaya423/thinair), used with permission (engine/contact.ts, core/tsl.ts, engine/post.ts)
 // a level says: bounce:{slices, steps: looks to either side of a dot, light: whether colour is carried or only shade, touch: looks toward the sun for the fine shade, 0: none}
+import {calm} from './calm.js';
 // ---------- what a surface tells. the fourth value of the second picture held how much of its light is soft light, which corners may take away. now it holds twice a number from 1 to 15 besides: how much comes from the sun. 0: it does not say, and is left alone
 export const SUNS=14;
 export const packed=(soft,sunny)=>soft+2*Math.floor(1.5+SUNS*sunny),opened=w=>{const k=Math.floor(w/2);return{soft:w-2*k,sunny:k?(k-1)/SUNS:null}};
@@ -21,7 +22,7 @@ export function tells(c){
   // the clouds of the snow course ask the same number how much of the land's light their shade takes
   c=c.replace('var am=v.w;if(am<=.01)',`let k_=floor(v.w*.5);var am=select(v.w,1.-(k_-1.)/${SUNS}.,k_>.5);if(am<=.01)`);
   return c}
-export function packing(D,L){if(!L.bounce)return;const make=D.createShaderModule.bind(D);D.createShaderModule=o=>make({...o,code:tells(o.code)})}
+export function packing(D,L){if(!L.bounce)return;const make=D.createShaderModule.bind(D);D.createShaderModule=o=>make({...o,code:tells(L.calm?calm(o.code):o.code)})}
 // ---------- the passes
 const TEXT=({slices=1,steps=10,light=true,touch=10})=>/*wgsl*/`
 @group(1) @binding(0) var dep:texture_depth_2d;@group(1) @binding(1) var vlT:texture_2d<f32>;
