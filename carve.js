@@ -19,6 +19,8 @@ export const snowy=g=>!!RUN.GATE&&g.s>RUN.GATE&&!g.wing;
 const stop=(s,o)=>RUN.side?.(s,o)||null;
 // what stands on the land and is hard: trunks and boulders, [x, y, reach, top, r], as main.js finds them (RUN.found). kept in squares of 8 m
 let posts=new Map();export const stand=l=>{posts=new Map();for(const T of l||[]){const k=Math.floor(T[0]/8)*4096+Math.floor(T[1]/8);posts.has(k)?posts.get(k).push(T):posts.set(k,[T])}};
+// those within some eight metres of a place, for the camera (film.js)
+export const around=(x,y)=>{const l=[],a=Math.floor(x/8),b=Math.floor(y/8);if(posts.size)for(let i=a-1;i<=a+1;i++)for(let j=b-1;j<=b+1;j++)l.push(...posts.get(i*4096+j)||[]);return l};
 const against=(x,y,z)=>{if(!posts.size)return null;const a=Math.floor(x/8),b=Math.floor(y/8);for(let i=a-1;i<=a+1;i++)for(let j=b-1;j<=b+1;j++)for(const T of posts.get(i*4096+j)||[])if(Math.hypot(T[0]-x,T[1]-y)<min(T[4]??T[2],.9)+.18&&!(T[3]<z+.25))return T;return null};
 export class Carve{
   constructor(g){this.yaw=g.slip||0;this.way=asin(clamp(g.vu/max(g.v,1),-.98,.98));this.rate=0;this.a=0;this.drag=0;this.skid=0;this.side=1;this.over=0;this.strain=0;this.deep=0;this.load=0;this.let=9;this.was=false;this.kind=snowAt(g.s,g.u);this.hand=0;this.steer=0;this.stop=0;this.rough=0;this.tilt=new Lean();this.bank=0;this.old=g.lean||0}
