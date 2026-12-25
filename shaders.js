@@ -966,7 +966,7 @@ fn air(P:vec3f)->bool{return sin(P.x*2.1+1.6*sin(P.y*1.7+P.z*.6))*sin(P.z*2.3+1.
   let by=smoothstep(24.,10.,distance(F.cam.xyz,o.w));let c=(mix(alb,vec3f(lum3(alb)),.55*by)/PI*sat(dot(N,L))+sunSpec(N,V,L,.8,vec3f(.035)))*E*sh*(1.-.86*by)+am;fo.v=vel(o,1.,shr(am,c)*.8);fo.c=vec4f(fog(c,o.w),1.);return fo;}
  let ly=i32(o.a.z-9.5);let mo=smoothstep(1.5,9.,length((o.c.xy/o.c.w-o.q.xy/o.q.w)*F.res.xy)*.5);let gk=mix(.35,.80,mo); // what rushes past is never seen twice in one place, so its dots can't average out: there the leaf is drawn softer and cut cleaner
  let t=textureSampleGrad(tTree,sW,uv,ly,gx*gk,gy*gk);let mip=max(0.,.5*log2(max(dot(gx,gx),dot(gy,gy))*4194304.)); // farther off the picture shrinks and its cover thins: make up for it
- let q=textureSampleGrad(tTreeN,sW,uv,ly,gx*.45,gy*.45);let xy=q.xy*2.-1.;let U=M[0];let W=-M[1];var N=normalize(U*xy.x+W*xy.y+normalize(cross(U,W))*sqrt(max(1.-dot(xy,xy),.04)));if(dot(N,V)<0.){N=-N;}var own=1.;if(near1(gx,gy,mo,.35)&&t.g>t.r*.9){let l=leaf1(uv);if(l.x<9.){N=normalize(N+(U*l.y+W*l.z)*1.1);own=(.72+.56*l.w)*(1.+.35*smoothstep(.02,.0,abs(l.x+.27)));}}
+ let q=textureSampleGrad(tTreeN,sW,uv,ly,gx*.45,gy*.45);let xy=q.xy*2.-1.;let U=M[0];let W=-M[1];var N=normalize(U*xy.x+W*xy.y+normalize(cross(U,W))*sqrt(max(1.-dot(xy,xy),.04)));if(fract(o.a.z)>.1||(abs(o.a.z-16.)<.05&&o.a.x>.2505)){/* a tree of two crossed cards far off: both are lit as the one round crown they stand for, or a seam shows where they cross */let H_=normalize(vec3f(-V.y,V.x,1e-5));N=normalize(H_*select(-1.,1.,dot(U,H_)>0.)*xy.x+vec3f(0.,0.,xy.y)+normalize(vec3f(V.xy,1e-5))*sqrt(max(1.-dot(xy,xy),.04)));}if(dot(N,V)<0.){N=-N;}var own=1.;if(near1(gx,gy,mo,.35)&&t.g>t.r*.9){let l=leaf1(uv);if(l.x<9.){N=normalize(N+(U*l.y+W*l.z)*1.1);own=(.72+.56*l.w)*(1.+.35*smoothstep(.02,.0,abs(l.x+.27)));}}
  // far off one card is the whole tree: its light goes round the crown as round a ball, and with the sun behind it the middle is in its own shade
  let wh=smoothstep(60.,125.,distance(F.cam.xyz,o.w));let C=normalize(normalize(o.n)+V*.45*wh);let S=normalize(N*.62+C*.55);let self_=mix(1.,.30+.70*smoothstep(-.70,.40,dot(C,L)),wh);
  let lf=smoothstep(.84,.94,t.g/max(t.r,1e-4));let alb=leafy(t.rgb,uv,b,lf)*.92*own;let tr=alb*vec3f(.88,1.08,.50)*lf;let ao=clamp(q.z*1.35,.12,1.);
@@ -1249,9 +1249,9 @@ fn px(uv:vec2f)->vec3f{let e=1.5/vec2f(textureDimensions(a));return textureSampl
  let wd=textureSampleLevel(lo,s,uv,0.).rgb;let la=lum(wd)*.313*F.cam.w*o.sn.w;c*=clamp(pow(max(la,.01)/.24,-F.camP.w*.0062*mix(.72,.42,o.sn.z)),.75,1.45);
  // one white balance for what is near in sun, one for what is near in shade, one for the distance. which of them holds is read from the light round about, never from the paint of the single dot, or a yellow line in shade turns blue
  // where a near twig streaks across the sea, most of what shows is sea (the picture's fourth value past 1), whatever the depth says
- let zc_=zl(vec2i(uv*F.res.xy));let hue=(wd.b-wd.r)/max(max(wd.b,wd.r),1e-5);let near_=smoothstep(120.,45.,zc_)*(1.-select(0.,clamp(textureSampleLevel(a,s,uv,0.).a*1.5-1.5,0.,1.),F.rush.x>1.1));let shd=near_*smoothstep(-.45,.05,hue);
+ let zc_=zl(vec2i(uv*F.res.xy));let hue=(wd.b-wd.r)/max(max(wd.b,wd.r),1e-5);let near_=smoothstep(460.,70.,zc_)*(1.-select(0.,clamp(textureSampleLevel(a,s,uv,0.).a*1.5-1.5,0.,1.),F.rush.x>1.1));let shd=near_*smoothstep(-.45,.05,hue);
  c*=F.cam.w*o.sn.w*1.05*mix(1.,.84,o.sn.z)*(1.-.26*pow(r2/.95,1.35));
- // far away: blue air over sea and hills. what is blue already takes less of it, the sky all
+ // far away: blue air over sea and hills. it begins where things are far off indeed: the haze (fsV) has the colour of the air nearer by, and both together turned a wood across the road teal. what is blue already takes less of it, the sky all
  let sk=smoothstep(2000.,9000.,zc_);let cool=smoothstep(.30,-.10,(c.b-c.r)/max(c.b,1e-5));let tf=mix(vec3f(.97,1.,1.06),vec3f(.79,1.,1.35),smoothstep(.015,.30,lum(c))*mix(mix(.35,1.,cool),1.12,sk));
  c*=mix(tf,mix(vec3f(.925,1.,1.13),vec3f(1.045,1.,.96),shd),near_)*(1.+.10*shd);
  // contrast of a finished film: below middle grey everything falls faster, so that shade is dark and paint is rich
@@ -1260,6 +1260,8 @@ fn px(uv:vec2f)->vec3f{let e=1.5/vec2f(textureDimensions(a));return textureSampl
  let y=lum(g);let co=clamp((g.b-g.r)/(g.b+.001),0.,1.);let wb=(sk+.4*(1.-sk)*(1.-near_))*smoothstep(.02,.22,co); // open blue sky, and less so the sea under it, is a full blue without violet. white haze round the sun is not touched
  g=max(vec3f(y)+(g-y)*mix(.80,1.10,smoothstep(.004,.12,y))*mix(1.,.74,smoothstep(.60,.97,y))*(1.-.30*smoothstep(.35,.85,co)*(1.-.75*sk)+.10*sk)*(1.+.45*wb),vec3f(0.));
  g*=vec3f(1.-co*(.12*(1.-near_)+.25*wb),1.+.02*co*(1.-near_),1.);
+ // the loudest paint gives way a little, so that red earth in one country and pale rock in the next look like one film. what is blue is left alone: the sky
+ {let hi_=max(g.r,max(g.g,g.b));let ch=(hi_-min(g.r,min(g.g,g.b)))/max(hi_,1e-4);g=mix(g,vec3f(lum(g)),.24*smoothstep(.55,.95,ch)*(1.-smoothstep(.0,.35,co)));}
  let nz=wn(o.p.xy,F.t.w)+wn(o.p.xy+71.,F.t.w)-1.;g+=nz*.013*(1.-.6*y)*sqrt(y+.02);
  // a screen that can go past white (up to so many times): what was brighter than the film can hold gets its light back, the sun most, a wet glint a little
  let pk=abs(F.pR.w);if(pk>1.){g*=1.+(pk-1.)*(1.-exp(-max(lum(cl)-1.1,0.)/7.));if(F.pR.w<0.){g*=.28;}}
@@ -1272,12 +1274,27 @@ export const FX=/*wgsl*/`${WIDE}
 struct SO{@builtin(position) p:vec4f,@location(0) q:vec2f};
 @vertex fn vsV(@builtin(vertex_index) i:u32)->SO{var o:SO;o.q=vec2f(f32(i&1u)*4.-1.,f32(i>>1u)*4.-1.);o.p=vec4f(o.q,0.,1.);return o;}
 fn lz(p:vec2i)->f32{return .05/max(textureLoad(dep,clamp(p,vec2i(0),vec2i(F.res.xy)-1),0),1e-6);} // sky counts as 50 km, which a half float still holds
-@fragment fn fsV(o:SO)->@location(0) vec4f{let d0=F.cF.xyz+F.cR.xyz*o.q.x+F.cU.xyz*o.q.y;let l=length(d0);let dir=d0/l;let z=lz(vec2i(o.p.xy*4.));let tm=min(z*l,130.);let c=dot(dir,F.sun.xyz);let g=.74;let ph=(1.-g*g)/pow(1.+g*g-2.*g*c,1.5)/(4.*PI)+.02;var s=0.;let j=noiseT(o.p.xy);const LOOKS=14;const n=LOOKS;
- for(var i=0;i<n;i++){let t=(f32(i)+j)/f32(n);let d=tm*t*t;let P=F.cam.xyz+dir*d;let q=F.sunW*vec4f(P,1.);var v=1.;if(max(abs(q.x),abs(q.y))<.985&&q.z>0.&&q.z<1.){v=textureSampleCompareLevel(shW,sC,q.xy*vec2f(.5,-.5)+.5,q.z-.001);}s+=v*2.*t*exp(-d*.004-max(P.z-F.cam.z-6.,0.)*.03);}
+// the air itself: it lies thick in the hollows and thins out going up, so what is farther off is paler, and takes the colour of the sky there or, toward the sun, of the sun. AIRY: how much of it the level shows (quality.js)
+const AIRY=1.;const FAR_=130.;const THIN=55.;
+fn sig0()->f32{return AIRY*(6.6e-4+.55*F.wx[3].z+.30*F.wx[1].z);}
+// how much of it lies along the first d metres of a line of sight that climbs dz a metre
+fn tau(dz:f32,d:f32)->f32{let k=clamp(dz*d/THIN,-.55,40.)+1.3e-4;return sig0()*d*(1.-exp(-k))/k;}
+// how much of a thing d metres off still shows. far things never go under altogether
+fn seen_(dz:f32,d:f32)->f32{return .22+.78*exp(-tau(dz,d)*1.10);}
+fn hg(c:f32,g:f32)->f32{return(1.-g*g)/pow(1.+g*g-2.*g*c,1.5)/(4.*PI);}
+fn warm()->vec3f{return mix(F.sunE.rgb,dot(F.sunE.rgb,vec3f(.2126,.7152,.0722))*vec3f(1.05,1.,.90),.25);}
+@fragment fn fsV(o:SO)->@location(0) vec4f{let d0=F.cF.xyz+F.cR.xyz*o.q.x+F.cU.xyz*o.q.y;let l=length(d0);let dir=d0/l;let z=lz(vec2i(o.p.xy*4.));let tm=min(z*l,FAR_);let c=dot(dir,F.sun.xyz);var s=0.;let j=noiseT(o.p.xy);const LOOKS=14;const n=LOOKS;
+ for(var i=0;i<n;i++){let t=(f32(i)+j)/f32(n);let d=tm*t*t;let P=F.cam.xyz+dir*d;let q=F.sunW*vec4f(P,1.);var v=1.;if(max(abs(q.x),abs(q.y))<.985&&q.z>0.&&q.z<1.){v=textureSampleCompareLevel(shW,sC,q.xy*vec2f(.5,-.5)+.5,q.z-.001);}
+  // it hangs in drifts
+  let w=.62+.76*vn2(P.xy*.031+vec2f(F.t.x*.11,P.z*.05));s+=v*2.*t*w*exp(-clamp((P.z-F.cam.z)/THIN,-.55,9.)-tau(dir.z,d));}
  // close round the sun it glows; a hand's breadth away the air of the near hundred metres is clear, or trunks and shaded crowns go flat. dry haze scatters nearly white
- let gl=mix(.36,1.,smoothstep(.93,.996,c));
- return vec4f(mix(F.sunE.rgb,dot(F.sunE.rgb,vec3f(.2126,.7152,.0722))*vec3f(1.05,1.,.90),.25)*ph*gl*F.siz.w*s*tm/f32(n),z);}
-@fragment fn fsU(o:SO)->@location(0) vec4f{let z=lz(vec2i(o.p.xy));let q=o.p.xy*.25-.5;let b=vec2i(floor(q));let f=fract(q);let mx=vec2i(textureDimensions(vol))-1;var c=vec3f(0.);var w=1e-5;for(var i=0;i<4;i++){let k=vec2i(i&1,i>>1);let t=textureLoad(vol,clamp(b+k,vec2i(0),mx),0);let a=mix(1.-f,f,vec2f(k));let e=(a.x*a.y+.01)/(.04+abs(t.a-z)/max(z,.1));c+=t.rgb*e;w+=e;}return vec4f(c/w,0.);}
+ let gl=mix(.46,1.,smoothstep(.90,.996,c));
+ // beyond the reach of the beams, and for the light of the sky, no looking about is needed: how much air there is says all
+ let d=min(z*l,1700.);let T=seen_(dir.z,d);let T1=seen_(dir.z,min(d,FAR_));near_(F.brd.x,.5);let sk=env(normalize(vec3f(dir.xy,max(dir.z,.05))),4);
+ return vec4f(warm()*((hg(c,.74)+.024)*gl*sig0()*1.75*s*tm/f32(n)+(1.-.85*F.wx[1].x)*(hg(c,.58)*.55+.012)*(T1-T))+sk*(1.-T)*.92,z);}
+@fragment fn fsU(o:SO)->@location(0) vec4f{let z=lz(vec2i(o.p.xy));let q=o.p.xy*.25-.5;let b=vec2i(floor(q));let f=fract(q);let mx=vec2i(textureDimensions(vol))-1;var c=vec3f(0.);var w=1e-5;for(var i=0;i<4;i++){let k=vec2i(i&1,i>>1);let t=textureLoad(vol,clamp(b+k,vec2i(0),mx),0);let a=mix(1.-f,f,vec2f(k));let e=(a.x*a.y+.01)/(.04+abs(t.a-z)/max(z,.1));c+=t.rgb*e;w+=e;}
+ // what the air gives off is laid over the picture, and the picture shows through as far as there is little of it
+ let d0=F.cF.xyz+F.cR.xyz*o.q.x+F.cU.xyz*o.q.y;let l=length(d0);return vec4f(c/w,seen_(d0.z/l,min(z*l,1700.)));}
 // shade in corners and under things, found from the depth picture: how much each point's surroundings stand above its own surface. drawn at half size
 fn vp(p:vec2f,z:f32,tv:vec2f)->vec3f{let n=(p*F.res.zw*2.-1.)*vec2f(1.,-1.);return vec3f(n*tv*z,z);}
 @fragment fn fsA(o:SO)->@location(0) vec4f{let p=vec2i(o.p.xy)*2;let z=lz(p);if(z>1500.){return vec4f(1.,z,0.,1.);}let tv=vec2f(length(F.cR.xyz),length(F.cU.xyz));let f=vec2f(p)+.5;let P=vp(f,z,tv);

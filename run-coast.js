@@ -23,11 +23,13 @@
 //   PULL                           how much harder than on the coast the slope pulls. real roads are flatter than those the game began with: with this one is as fast on them and their heights stay true. left out: 1
 //   SHADE                          true: land and rocks on other legs of the road, the road itself and the far hills throw shade on riders, cars and ground as well. left out: only what stands along the stretch being ridden. for roads that wind back and forth or run between hills
 //   GLOOM                          how dark the traced light round a rider must be (probes.json, mean of twelve, .08 to .15) before he counts as deep in a gorge and is given more of it. left out: .084, darker than any place on the coast
+//   WOODS                          true: plants are chosen by how far they really are (woods.js). 'fine': only on High and Ultra on a computer, everywhere else the road is drawn as it always was. LUSH, GROVE, SCRUB: what is sown on the strip beside the road, its woods, and what is sown on the land behind (wild.js; SCRUB is called WILD on the real roads)
 //   WINDS                          true: the road runs back and forth, so that the leg above, long passed, is still in sight and has to be drawn
 //   LOOP                           how the road closes to a ring for an endless ride: through which tunnel, see close() in world.js. cape: a headland is raised over its first mouth. far: from here on the ground beside the road is left out then
 //   shaders(name, source)          may change parts of a shader and gives it back. a mark that is no longer there has to stop with an error
 import {LINING} from './lining.js';
 import {air} from './air.js';
+import {crowns} from './wild.js';
 import {weather} from './weather.js';
 import {lay} from './course.js';
 import {PACE} from './pace-coast.js';
@@ -71,12 +73,17 @@ RANGE:(x,y,T,h,fbm)=>{if(y>250)return null;const S=(a,b,t)=>{t=Math.min(1,Math.m
   else g=Z+(80+40*fbm(y*.004+3,1.5,3))*S(0,240,d)-.16*Math.max(0,d-240)+34*fbm(x*.006+20,y*.006,5)*S(40,200,d);
   return g+(h-g)*Math.max(S(430,1000,d),S(-260,10,y))},
 // where the old land may be drawn anew. d: metres to the old road
-WINDS:true,WILD_:(x,y)=>y<0||y<160&&x<-180,WILD:(x,y,d)=>y<0?d>60:y<160&&x<-50&&d>130,
+WINDS:true,
+// woods of pine, oak and olive with scrub and stones below them, on High and Ultra on a computer only (wild.js; WOODS 'fine': main.js). where the land falls to the sea they open now and then (gap)
+WOODS:'fine',LUSH:[[['shrub4','shrub5','shrub6'],1.8,6,40,.5,1.35,110,8,1],[['shrub1','shrub2','shrub3'],.9,6.5,44,.5,1.6,150,13,1],[['rockA','rockB'],.35,6,36,.45,1.4,90,16,1]],
+GROVE:{kinds:[['tree4',2.2,.62,1.3],['tree5',1.1,.45,.95],['tree1',1.5,.55,1.1],['tree2',.9,.6,1.15],['tree3',.5,.6,1.1]],cover:[.24,.38],step:5.7,steep:.63,lo:6.8,land:120,far:800,near:[20,68],gap:.16,edge:.97},
+SCRUB:[[['gA','gB','gD'],10,.8,1.6,100,0,70],[['shrub4','shrub5','shrub6'],3.6,.55,1.5,170,0,150,13],[['shrub1','shrub2','shrub3'],2.2,.6,1.9,240,0,190,20]],
+WILD_:(x,y)=>y<0||y<160&&x<-180,WILD:(x,y,d)=>y<0?d>60:y<160&&x<-50&&d>130,
 MIDDLE:[190,-580],HIDDEN:'lee.js',PLACES:[60,150,230,300,370,430],TWICE:[300],SURVEY:[0,150,280,430],TEST:[70,430,850,1300,1900,2250,...olds([70,330,600,1030])],STOP:old(1178),
 PAR:205,PACE,NICO:{FIRST:184,FASTEST:157,SLOWEST:204,NEAR:[158,173],TIGHT:[157,169],DEMO:180,OWN:[1650,2475],RISE:[60,420],TIRE:[2160,3620],MOST:260},
 // where the road goes on an endless ride (see close() in world.js): under the headland at its end, round a long bend to the left and out again above
 LOOP:{in:old(1196),from:old(1209),tail:[[13,0,.22],[24,-1/220,.12]],lead:[[132,-1/220,.10],[24,.005,.09],[14,.005,.09],[20,0,.10],[12,0,.12]],x:[1,2],cape:true},
-shaders:(name,s0,s=air(name,s0,{old:true,low:20,ridges:[4,6.5,9],land:[25,190]}))=>name==='world'?s+LINING:s,
+shaders(name,s0){const s=air(name,s0,{old:!this.WOODS,low:20,ridges:[4,6.5,9],land:[25,190]});return name==='world'?(this.WOODS?crowns(s):s)+LINING:s},
 make({RHW,clamp,mix,sst,noise,fbm}){
 // ---------- the course: [length, curvature at the end (1/m, + = right), grade at the end]
 const COURSE=[...UP.course,[34,0,.12],[28,0,.17],[16,1/44,.17],[50,1/44,.145],[22,0,.16],[46,0,.215],[24,-1/72,.20],[40,-1/72,.16],[22,0,.145],[34,0,.15],[78,0,.225],[18,-1/36,.18],[38,-1/36,.13],[20,0,.15],[34,0,.21],[20,1/38,.17],[80,1/38,.125],[24,0,.15],[40,0,.22],[20,-1/58,.19],[44,-1/58,.155],[22,0,.17],[30,0,.18],[18,-1/64,.165],[14,-1/64,.165],[20,0,.18],[30,0,.165],[62,0,.215],[22,1/70,.19],[4,1/70,.185],[24,0,.18],[60,0,.205],[72,0,.155],[30,0,.23],[70,0,.25]];

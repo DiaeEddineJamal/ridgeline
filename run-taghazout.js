@@ -6,7 +6,9 @@ import {PACE} from './pace-taghazout.js';
 import {real,pictures,rival,par} from './real.js';
 const F=LINE.finish;
 import {weather} from './weather.js';
-export default{...weather,PLAN:true,SAT:true,LAMPS:true,WOODS:true,WEATHER:{from:305,odds:{clear:3,wind:5,rain:1},first:'wind',gale:1,sand:true},LUSH:[[['gA','gB','gD'],13,4.5,16,.55,1.2,58],[['gE'],1.8,5,16,.5,.95,65],[['dome'],.30,6,42,.45,1.2,120],[['shrub4','shrub5','shrub6'],.42,6,42,.5,1.2,120]],REAL:{tree1:'tree7',tree2:'tree6'},MAP_:[650,-650,1500],WILD:[[['gA','gB','gD'],13,.7,1.5,105,0,80],[['gE'],2.2,.5,1.05,110,0,100],[['dome'],0.8,.45,1.25,230,0,230],[['shrub4','shrub5','shrub6'],1.3,.55,1.35,230,0,230],[['shrub1','shrub2','shrub3'],.45,.6,1.3,230,0,230]],
+export default{...weather,PLAN:true,SAT:true,LAMPS:true,WOODS:true,WEATHER:{from:305,odds:{clear:3,wind:5,rain:1},first:'wind',gale:1,sand:true},LUSH:[[['gA','gB','gD'],13,4.5,16,.55,1.2,58],[['gE'],1.8,5,16,.5,.95,65],[['dome'],1.3,6,42,.45,1.4,120,8],[['shrub4','shrub5','shrub6'],1.7,6,42,.5,1.4,120,7],[['shrub1','shrub2','shrub3'],.5,7,42,.5,1.5,140,13,1],[['rockA','rockB','boulA'],.45,6,40,.45,1.4,90,16,1]],
+// a wood of argan trees and olives, with tall pines here and there, over the hills behind the village, palms in groups near the shore, and in the village what fits between the houses (wild.js)
+GROVE:{kinds:[['tree6',1.3,.6,1.25],['tree4',1.2,.65,1.25],['tree7',1.2,.55,1.15],['tree8',.5,.6,1.05,[3900,9999]],['tree9',.6,.6,1.1,[3900,9999]]],cover:[.24,.38],step:5.7,steep:.64,lo:6.8,land:130,far:800,near:[15,64],gap:.3,edge:.9,town:.85,slim:'tree9'},REAL:{tree1:'tree7',tree2:'tree6'},MAP_:[650,-650,1500],WILD:[[['gA','gB','gD'],13,.7,1.5,105,0,80],[['gE'],2.2,.5,1.05,110,0,100],[['dome'],2.6,.45,1.5,230,0,230,12],[['shrub4','shrub5','shrub6'],3.6,.55,1.5,180,0,180,11],[['shrub1','shrub2','shrub3'],1.5,.6,1.8,250,0,230,19]],
 name:'taghazout',title:'Ridgeline',dir:'assets-taghazout/',own:/^(world|probes|p\d\d[._]|sky\.jpg|shore\.png|lamps\.json|plan\.png|sat_|t[an]_6\.)/,LINE,
 START:[40,18,-.3],ENTRY:'tuck',OPENING:{up:1.04,back:3.0,level:.6,room:.45},PULL:1.6,
 ...STAGE,PACE,

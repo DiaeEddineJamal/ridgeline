@@ -9,7 +9,7 @@
 //   lod, reach      how far off the detailed shapes are kept, and how far off small plants and stones are drawn at all, as a share of the usual distance. trees keep at least the usual one: their plainest shapes don't bear being seen close by
 //   body            the same for the riders' own shapes
 //   shirt           steps a second for the cloth, his own and the other rider's
-//   corners, haze   shade in corners; how many looks along each line of sight for the sunlit haze
+//   corners, haze   shade in corners; how many looks along each line of sight for the sunlit haze. air: how much of that haze there is
 //   taps            how many looks a soft edge of a rider's shade takes, near1: single leaves drawn right before the camera
 //   woods, lush     up to how many metres the woods on the slopes are real trees and not pictures of them, how much more grass and undergrowth stands beside the road, and wild: on the land beyond that (wild.js; runs with WOODS)
 //   rain, mirror    how many drops fall, and whether a wet road mirrors what stands beside it
@@ -17,10 +17,10 @@
 //   sea             water whose waves meet and break, with the clouds mirrored in it (shaders.js: seaHQ)
 import {phone,ios} from './phone.js';
 const DESK={
-  low:   {area:1280*720, min:.5, max:1,   out:0,    tex:2,shade:1024,rider:1024,fine:false,lod:.36,reach:.55,body:.3,shirt:[120,0],  corners:false,haze:7, taps:6, near1:false,woods:0,  lush:0,  rain:.3,lite:true},
-  medium:{area:1600*900, min:.6, max:1,   out:0,    tex:1,shade:2048,rider:1024,fine:true, lod:.62,reach:.8, body:.6,shirt:[240,120], corners:true, haze:10,taps:8, near1:true, woods:0,  lush:.4, rain:.6},
-  high:  {res:2048,area:1920*1080,min:.65,max:1,   out:5.4e6,tex:1,shade:2048,rider:2048,fine:true, lod:1,  reach:1,  body:1, shirt:[240,180],corners:true, haze:14,taps:12,near1:true,sea:true,woods:240,lush:1.8,wild:1.6,  rain:1,mirror:true},
-  ultra: {res:4096,area:1920*1080,min:.85,max:1.4, out:8.3e6,tex:1,shade:4096,rider:2048,fine:true, lod:1.9,reach:1.6,body:1.8,shirt:[240,240],corners:true, haze:20,taps:12,near1:true,sea:true,woods:380,lush:2.4,wild:2.2,  rain:1.6,mirror:true}};
+  low:   {area:1280*720, min:.5, max:1,   out:0,    tex:2,shade:1024,rider:1024,fine:false,lod:.36,reach:.55,body:.3,shirt:[120,0],  corners:false,haze:6, air:.55,taps:6, near1:false,woods:0,  lush:0,  rain:.3,lite:true},
+  medium:{area:1600*900, min:.6, max:1,   out:0,    tex:1,shade:2048,rider:1024,fine:true, lod:.62,reach:.8, body:.6,shirt:[240,120], corners:true, haze:10,air:.8, taps:8, near1:true, woods:0,  lush:.4, rain:.6},
+  high:  {res:2048,area:1920*1080,min:.65,max:1,   out:5.4e6,tex:1,shade:2048,rider:2048,fine:true, lod:1,  reach:1,  body:1, shirt:[240,180],corners:true, haze:14,air:1,  taps:12,near1:true,sea:true,woods:240,lush:1.8,wild:1.6,  rain:1,mirror:true},
+  ultra: {res:4096,area:1920*1080,min:.85,max:1.4, out:8.3e6,tex:1,shade:4096,rider:2048,fine:true, lod:1.9,reach:1.6,body:1.8,shirt:[240,240],corners:true, haze:20,air:1.1,taps:12,near1:true,sea:true,woods:380,lush:2.4,wild:2.2,  rain:1.6,mirror:true}};
 // a phone: a small screen with very fine dots, little memory, and a chip that gets warm. textures of trees, cliffs and props at half their width (all the screen can show), those of the road and the riders in full. the picture is built up to nearly the dots of the screen
 const PHONE={
   low:   {...DESK.low,   area:.56e6,min:.6, lod:.4, reach:.6},
