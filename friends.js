@@ -37,7 +37,7 @@ class Friend{
   fly(q,old,dt){const r=this.r;this.ask=0;const grab=TRICKS[q.trick]?.kind==='grab',turn=grab?0:q.trick,grip=this.grip=q.air?this.full?q.grip:grab?q.trick:0:0;if(!q.air){this.on=this.had=0;return}
     if(!r.air&&old<.3&&!r.ramps.on(r.s,r.u)){const b=r.ramps.list.find(b=>{const d=r.s-b.s-b.len;return !b.little&&d>0&&d<60});if(b){const t=(r.s-b.s-b.len)/max(8,r.v),vy=min(b.up,r.ramps.slope(b.s+b.len-.05,b.u)*r.v),y=b.h+vy*t-FALL*t*t/2;if(y>.4){r.y=y;r.vy=vy-FALL*t;r.flung=true}}}
     const A=r.air,at=A?.turn?.q.id||0,has=A?.grab?.held&&A.grab.q.id||0;if(!turn)this.on=0;if(!grip)this.had=0;this.rest=at||turn!==this.on?0:this.rest+dt;this.idle=has||grip!==this.had?0:this.idle+dt;if(!A)return;A.loose=true;if(turn&&at&&turn!==at&&A.next!==turn){A.follow(turn);this.on=turn;return}
-    if(turn&&!at&&!A.next&&(turn!==this.on||this.rest>.15)){this.ask=turn;this.on=turn}else if(turn&&turn===at&&this.full&&q.turns>A.turn.n)this.ask=turn;if(!this.ask&&grip&&grip!==has&&!A.next&&!(A.grab&&A.grab.to)&&(grip!==this.had||this.idle>.15)){this.ask=grip;this.had=grip}}
+    if(turn&&!at&&!A.next&&(turn!==this.on||this.rest>.21)){this.ask=turn;this.on=turn}else if(turn&&turn===at&&this.full&&q.turns>A.turn.n)this.ask=turn;if(!this.ask&&grip&&grip!==has&&!A.next&&!(A.grab&&A.grab.to)&&(grip!==this.had||this.idle>.15)){this.ask=grip;this.had=grip}}
   view(){const r=this.r,f=r.fall;return{at:this.at,who:this.who,wear:this.wear,t:this.base+r.time,r:f?r.root():r.turned(),cur:f?f.cur:r.moves.cursors(),life:f?f.life:r.life(),lean:f?f.lean:r.tilt,fall:f,v:r.v,s:r.s,grit:f?0:sst(2.45,2.95,r.u)*r.slideW,depth:r.slideW,side:r.moves.clip?-1:1}}
 }
 export class Room{

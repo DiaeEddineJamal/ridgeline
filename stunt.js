@@ -90,6 +90,8 @@ export const aim=(A,t,o,down=9,hard=0)=>{o.fill(0);if(!A){if(down<LANDING&&hard>
   if(g){const[x,y]=GRAB[g.q.id]||GRAB[1],h=gw*(1-Math.exp(-max(0,g.on)/.20))*(.86+.10*sin(g.on*2.6+s)+.04*sin(g.on*5.3+s*2)),whole=n?.q.kind==='body'?sst(0,.12,q)*(1-sst(n.n-.24,n.n,q)):0,turning=1-.45*whole;
     // while he turns over as well he leaves out part of the show, and all of him is tipped already
     for(let i=0;i<N;i++){const k=PARTS[i][0];o[i]+=x[i]*gw+y[i]*h*(k==='w'?1-whole:turning)}}
+  // a second arrow has made another trick of the one he was in: he goes over to that from how he is, and doesn't jump there
+  {const id=n?.q.id||0;if(A.last&&id&&A.was&&id!==A.was){A.gap??=new Float64Array(N);for(let i=0;i<N;i++)A.gap[i]=A.last[i]-o[i];A.gapAt=A.t}const k=A.gap?1-sst(0,.26,A.t-A.gapAt):0;if(k>0)for(let i=0;i<N;i++)o[i]+=A.gap[i]*k;A.last??=new Float64Array(N);A.last.set(o);A.was=id}
   // nobody bends any farther than this
   o[at.cr]=clamp(o[at.cr],-.45,.85);o[at.cp]=clamp(o[at.cp],-.55,.55);o[at.ct]=clamp(o[at.ct],-.65,.65);o[at.np]=clamp(o[at.np],-.45,.34-.14*gw);o[at.nt]=clamp(o[at.nt],-.62,.50);o[at.Ae]=clamp(o[at.Ae],-.3,1.5);o[at.Be]=clamp(o[at.Be],-.3,1.5);o[at.bz]=min(o[at.bz],n?.q.kind==='body'?mix(.41,.34,sst(0,.12,q)*(1-sst(n.n-.24,n.n,q))):.41);
   return o};
