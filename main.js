@@ -150,6 +150,7 @@ async function boot(){
   
   // ---------- the still world
   // what a falling body can run into beside the road: trunks, poles, boulders as upright cylinders [x, y, radius, top]
+  RUN.furnish?.(WJ,WB,new Path());
   const thingsOf=(I_,W_)=>{const o=[];for(const[k,[r,h,w]]of Object.entries({tree1:[.34,6],tree2:[.34,5],tree3:[.4,2],tree4:[.22,7],tree5:[.4,9],tree6:[.34,5],tree7:[.34,6],tree8:[.34,14],tree9:[.5,16],fir1:[.24,14],fir2:[.27,17],pole:[.15,8],signL:[.07,2.6,.55],signR:[.07,2.6,.55],chevL:[.07,1.5,.42],chevR:[.07,1.5,.42],boulA:[.72,.8],boulB:[.95,1.35],blockA:[.62,.75],blockB:[.8,1.1],blockC:[.62,.75],blockD:[.8,1.1]})){const q=I_[k];if(!q)continue;const f=new Float32Array(W_,q.off,q.n*7);for(let i=0;i<q.n;i++){const[x,y,z,c]=f.subarray(i*7,i*7+4);if(r*c>.12||r===.07)o.push([x,y,r*c,z+h*c,(w||r)*c,k])}}return o};WJ.things=thingsOf(WJ.inst,WB);
   // the coast and the canyon have woods, and what comes with choosing plants by how far they really are, on High and Ultra on a computer only ('fine'). everywhere else they are as they were. the flat pictures of their trees get the fraction by which the shaders know them (crowns, wild.js)
   if(RUN.WOODS==='fine'){RUN.WOODS=L.woods>0&&!phone&&Q.get('woods')!=='0';if(RUN.WOODS)for(const[k,m]of Object.entries(WJ.mesh))if(/^tree\d2$/.test(k)){const V=new Float32Array(WB,m.off,m.n*10);for(let i=8;i<V.length;i+=10)V[i]=Math.floor(V[i]+.01)+.2}}

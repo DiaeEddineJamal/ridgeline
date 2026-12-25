@@ -18,7 +18,7 @@ fn faceOf(o:VO,px:f32)->vec3f{let G=normalize(o.n);if(o.a.z<5.7){return G;}let m
 fn lightOf(o:VO,px:f32)->VO{var q=o;if(o.a.z<5.3){let m=mapN(o.w.xy,px);q.l=vec4f(o.l.rgb*mix(1.,min(m.y*.62+.42,1.),m.w),mix(o.l.w,m.x,m.w));}else if(o.a.z>5.7){let m=mapF(o.w.xy,1,px);q.l.w=mix(o.l.w,m.z,m.w);}return q;}
 fn lay_(l:i32,uv:vec2f,a:vec2f,b:vec2f)->vec4f{let c=gd(l,uv,a,b);return vec4f(c,lum3(c));}
 // which: 0 looks along y, 1 along x. a face takes one of the two, dot by dot, where it stands between them: that costs half of blending both
-fn rockAt(P:vec3f,G:vec3f,V:vec3f,kind:f32,d:f32,px:f32,j:f32,X:vec3f,Y:vec3f)->Rock{var o:Rock;o.n=G;o.ao=1.;o.k=0.;let far=kind>5.7;let fl=max(length(G.xy),1e-4);let sl=fl/max(G.z,.04);let start=select(.52,.44,far);if(sl<start*.86){return o;}
+fn rockAt(P:vec3f,G:vec3f,V:vec3f,kind:f32,d:f32,px:f32,j:f32,X:vec3f,Y:vec3f)->Rock{var o:Rock;o.n=G;o.ao=1.;o.k=0.;let far=kind>5.7;let fl=max(length(G.xy),1e-4);let sl=fl/max(G.z,.04);let start=select(select(.52,.70,kind<5.3),.44,far);if(sl<start*.86){return o;}
  let n1=textureSampleLevel(tGN,sW,P.xy/173.+.13,SNOW_+4,max(log2(px*6.),0.)).rg*2.-1.;let n2=textureSampleLevel(tGN,sW,(P.xy+P.z*vec2f(.31,.17))/41.+.57,SNOW_+4,max(log2(px*25.),0.)).rg*2.-1.;
  let ew=smoothstep(-.25,.25,(abs(G.x)-abs(G.y))/fl);let s=step(j*.98+.01,ew);let hor=mix(P.x,P.y,s)+5.*n1.x;let q=-(P.z+.055*P.x-.035*P.y+4.*n1.y);let ha=mix(X.x,X.y,s);let hb=mix(Y.x,Y.y,s);let qa=-(X.z+.055*X.x-.035*X.y);let qb=-(Y.z+.055*Y.x-.035*Y.y);
  let uv=vec2f(hor,q);let a=vec2f(ha,qa);let b=vec2f(hb,qb);

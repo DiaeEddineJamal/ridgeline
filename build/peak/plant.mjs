@@ -1,5 +1,5 @@
 // What stands on the land of the snow course: spruces, houses, stones, poles, nets, gates, the lift, the rocks one flies between, and the walls cut through the snow. Kept in build/cache/peak.   node build/peak/plant.mjs
-import {OUT,RUN,path,place,GATE,LIP,LAND,FINISH,drop,wider,half,RHW,ARCHES,Grid,lap,save,read,mix,cl,sst,fbm,vn,h2,min,max,abs,hypot,floor,exp,sin,cos,PI,round,ceil,atan2,dice,nrm,cross,sub} from './base.mjs';import {ground,su,edge,CLIFF,EDGE,HOUSES,CUTS,cut,wood,TOP} from './site.mjs';import {stack} from './cliffs.mjs';import {KIT} from './kit.mjs';import * as T_ from './things.mjs';import fs from 'node:fs';
+import {OUT,RUN,path,place,GATE,LIP,LAND,FINISH,drop,wider,half,RHW,ARCHES,Grid,lap,save,read,mix,cl,sst,fbm,vn,h2,min,max,abs,hypot,floor,exp,sin,cos,PI,round,ceil,atan2,dice,nrm,cross,sub} from './base.mjs';import {ground,su,edge,CLIFF,EDGE,HOUSES,CUTS,cut,wood,TOP} from './site.mjs';import {stack} from './cliffs.mjs';import {KIT} from './kit.mjs';import * as T_ from './things.mjs';import {flags} from '../../peak-course.js';import fs from 'node:fs';
 const A=new Grid(2049,1,-824,-24,read('A.f32')),B=new Grid(1025,4,-1848,-1048,read('B.f32')),Z=(x,y)=>A.has(x,y,2)?A.at(x,y):B.has(x,y,4)?B.at(x,y):-900,H=(a,b=0,c=0)=>{const v=sin(a*127.1+b*311.7+c*74.7)*43758.5453;return v-floor(v)};
 const slope=(x,y,e=1.5)=>hypot(Z(x+e,y)-Z(x-e,y),Z(x,y+e)-Z(x,y-e))/2/e,taken=new Map(),free=(x,y,r,k=.7,put=true)=>{const a=floor(x/8),b=floor(y/8);for(let i=a-1;i<=a+1;i++)for(let j=b-1;j<=b+1;j++)for(const q of taken.get(i*65536+j)||[])if(hypot(q[0]-x,q[1]-y)<(q[2]+r)*k)return false;if(put){const K=a*65536+b;(taken.get(K)||taken.set(K,[]).get(K)).push([x,y,r])}return true},block=(x,y,r)=>{const n=max(1,ceil(r/4));for(let i=-n;i<=n;i++)for(let j=-n;j<=n;j++)if(hypot(i,j)<=n)free(x+i*r/n,y+j*r/n,r/n*1.1,0)};
 const heading=s=>path.at(s).h,turnOf=h=>((-h/(2*PI))%1+1)%1,own=(s,u)=>{const p=place(path,s,u);return[p[0],p[1],p[2]-drop(s)+(abs(u)<RHW?RUN.make?0:0:0)]};
@@ -19,7 +19,7 @@ for(const[a,b,o]of[[150,206,-1],[352,396,-1],[676,700,1],[1010,1040,1]])for(let 
 // nets on the outside of the bends and along both sides before the lip
 for(let s=GATE+30;s<FINISH-10;s+=3){if(s>LIP-3&&s<LAND+20)continue;const b=heading(min(path.len-2,s+12))-heading(max(0,s-12));const before=s>LIP-42&&s<LIP;if(abs(b)<.16&&!before)continue;for(const o of before?[-1,1]:[b>0?-1:1])if(cut(s,o)<.4)put('netwires',s,o*(e_(s)+1.9),0,1,t(s),.5)}
 for(const s of[GATE+4,LIP-24,FINISH-6])for(const o of[-1,1])put('column',s,o*(e_(s)+1.7),0,1,t(s),.5);
-for(const s of[GATE+72,GATE+470,LAND+96])put('bunting',s,0,0,(e_(s)+1.5)/8.5,t(s),.5);
+for(const s of[GATE+72,GATE+470,FINISH-64])put('bunting',s,0,0,(e_(s)+1.5)/8.5,t(s),.5);
 put('logs',GATE+232,e_(GATE+232)+8,0,1,.2);put('logs',LAND+66,-(e_(LAND+66)+7),0,1,.7);put('logs',300,-9,0,1,.45);
 // the gates: onto the snow, over the edge, the finish
 for(const[k,s]of[['portalA',GATE-7],['portalB',LIP-1.6],['portalC',FINISH],['portalE',GATE+172]])put(k,s,0,0,1,t(s),.5);
@@ -27,6 +27,10 @@ for(const[k,s]of[['portalA',GATE-7],['portalB',LIP-1.6],['portalC',FINISH],['por
 const stone=(k,x,y,dz,size,s)=>(things[k]??=[]).push([x,y,Z(x,y)+dz,size,H(x,y),H(y,x)*.97,s]);
 for(let i=0;i<EDGE.length;i+=5){const c=CLIFF(i);if(c<.5)continue;const a=EDGE[max(0,i-4)],b=EDGE[min(EDGE.length-1,i+4)],l=hypot(b[0]-a[0],b[1]-a[1]),n=[(b[1]-a[1])/l,-(b[0]-a[0])/l];for(let q=0;q<2;q++){if(H(i,q,3)>.5)continue;const d=12+22*H(i,q)**1.5,x=EDGE[i][0]+n[0]*d,y=EDGE[i][1]+n[1]*d,k=su(x,y);if(!k||abs(k[1])<e_(k[0])+3||abs(k[1])>150)continue;if(!free(x,y,3))continue;stone(['boulA','boulB'][i%2],x,y,-.7,1.6+3.4*H(i,q,5)**2,k[0])}}
 for(let s=30,i=0;s<FINISH+80;s+=5,i++)for(const o of[-1,1]){if(H(i,o,5)>.34||s>LIP-10&&s<LIP+30||cut(s,o)>.3)continue;const a=2.8+30*H(i,o,6)**1.5,u=o*(e_(s)+a),n=1+floor(3*H(i,o,8)),p=place(path,s,u);if(!free(p[0],p[1],1.8))continue;for(let q=0;q<n;q++){const p=place(path,s+q*1.8,u+o*q*.9);stone(q?['rockA','rockB'][q%2]:['boulA','boulB'][floor(2*H(i,o,9))],p[0],p[1],-.16,q?mix(1.1,2.4,H(i,q)):mix(.8,2.1,H(i,o,4)),s)}}
+// the flags of the gates, the sign and the tall columns at the fork, and what stands in the way (peak-course.js). the game puts the flags where its table wants them (furnish), so here they only have to be as many
+for(const[k,s,u,o]of flags(RUN.GATES))put(k,s,u,0,1,t(s)+(o<0?.5:0),.5);
+{const F=RUN.FORK;put('fork',F.nose,0,0,1,t(F.nose),.5);for(const[s,a,b]of[[F.from+20,4.7,15.8],[F.to-14,4.9,15.2]])for(const o of[-1,1])for(const u of[a,b])put(o<0?'columnB':'columnO',s,o*u,0,1,t(s),.5)}
+const TREES_=[];for(const b of RUN.BLOCKS){const p=place(path,b.s,b.u),z=p[2]-.02;block(p[0],p[1],b.k==='t'?2*b.size:1.2*b.size);if(b.k==='r')(things.boulA??=[]).push([p[0],p[1],z-.16*b.size,b.size,H(b.s,b.u),.55+.3*H(b.u,b.s),b.s]);else if(b.k==='t')TREES_.push([0,p[0],p[1],z-.12,b.size,H(b.s,2),(.4+.5*H(b.s,5))*.97,b.s])}
 lap('furniture and stones');
 // ---------- the lift: from the village over the run up to the right
 const lift=[],ropes=[[],[]],up_=[[34,908],[360,372]],L=hypot(up_[1][0]-up_[0][0],up_[1][1]-up_[0][1]),hd=atan2(up_[1][0]-up_[0][0],up_[1][1]-up_[0][1]),spans=[0,74,148,205,262,340,418,500,580,L];
@@ -55,7 +59,7 @@ const cab=[[170,1090,Z(170,1090)+24],[470,1010,Z(470,1010)+60]];
    const row={pts,s};if(prev){}row.i=V.length/12;for(const q of pts)V.push(...q.P,0,0,0,s,q.up,5,q.c,0,0);if(prev){const m=prof.length;for(let i=0;i<m-1;i++){const A_=prev.i+i,B_=prev.i+i+1,C_=row.i+i,D_=row.i+i+1;o>0?I.push(A_,D_,C_,A_,B_,D_):I.push(A_,C_,D_,A_,D_,B_)}}prev=row}}
  const F=new Float32Array(V);for(let i=0;i<I.length;i+=3){const[a,b,c]=[I[i]*12,I[i+1]*12,I[i+2]*12],n=cross([F[b]-F[a],F[b+1]-F[a+1],F[b+2]-F[a+2]],[F[c]-F[a],F[c+1]-F[a+1],F[c+2]-F[a+2]]);for(const v of[a,b,c])for(let j=0;j<3;j++)F[v+3+j]+=n[j]}let up=0;for(let i=0;i<F.length;i+=12){const n=nrm([F[i+3],F[i+4],F[i+5]]);F.set(n,i+3);up+=n[2]>0?1:-1}if(up<0)for(let i=0;i<F.length;i+=12)for(let j=3;j<6;j++)F[i+j]*=-1;save('cut.v',F);save('cut.i',new Uint32Array(I));lap(`walls cut through the snow, ${I.length/3} triangles`)}
 // ---------- spruces. where the woods are: patches, thinner toward the tree line, ragged where a clearing begins, none where it is steeper than a tree can hold, none before a window or in the way of who flies
-const trees=[];
+const trees=[...TREES_];
 {const tryAt=(x,y,c,far_)=>{const z=Z(x,y);if(z<150)return;const q=su(x,y),u=q?abs(q[1]):1e9,s=q?q[0]:0,hw=q?e_(s):0;if(u<hw+3.2)return;if(q&&s>LIP-26&&s<LIP+16&&u<23)return;if(q&&s>LIP&&s<LAND&&u<hw+4.5)return;const E=edge(x,y);if(abs(E[0])<2.4&&CLIFF(E[1])>.2||E[0]<0&&E[0]>-13&&CLIFF(E[1])>.2)return;const sl=slope(x,y);if(sl>1.12)return;
    const w=wood(x,y,z,sl);let p=w*.80;
    // along the run there are always some, alone or a few together, so that one sees how fast one goes

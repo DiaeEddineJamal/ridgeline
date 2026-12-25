@@ -16,6 +16,7 @@ use(coast);
 export class Path{
   constructor(segs=COURSE,step=.5,tie=segs===COURSE&&JOINT){this.step=step;const X=[],Y=[],Z=[],H=[],K=[],G=[];let x=0,y=0,z=TOP,h=0,k0=0,g0=segs[0][2];
     for(const[len,k1,g1]of segs){const n=Math.round(len/step);for(let i=0;i<n;i++){const w=sst(0,1,(i+.5)/n),k=mix(k0,k1,w),g=mix(g0,g1,w);X.push(x);Y.push(y);Z.push(z);H.push(h);K.push(k);G.push(g);h+=k*step;x+=Math.sin(h)*step;y+=Math.cos(h)*step;z-=g*step}k0=k1;g0=g1}
+    if(RUN.slope&&segs===COURSE){let z=TOP;for(let i=0;i<Z.length;i++){Z[i]=z;G[i]=RUN.slope(i*step,G[i]);z-=G[i]*step}}   // the snow course has its rolls and brows from a table of its own (peak-course.js)
     if(tie){const i=Math.round(tie.at/step),a=tie.h-H[i],c=Math.cos(a),q=Math.sin(a),x0=X[i],y0=Y[i],z0=Z[i];for(let j=0;j<X.length;j++){const dx=X[j]-x0,dy=Y[j]-y0;X[j]=tie.x+dx*c+dy*q;Y[j]=tie.y-dx*q+dy*c;Z[j]+=tie.z-z0;H[j]+=a}}
     Object.assign(this,{X,Y,Z,H,K,G,n:X.length,len:X.length*step});this.ends=null;if(segs===COURSE&&RUN.LOOP)this.close(RUN.LOOP)}
   // ---------- a ride without an end. the road goes into a tunnel (in: at which metre), and in the middle of a long bend down there, where neither mouth can be seen, its end and its beginning are the same place: the tunnel that leads to metre 0 is

@@ -67,7 +67,7 @@ fn main(){let a:Vec<String>=env::args().collect();let rays:u32=a.get(4).and_then
   let t:Vec<Tri>=(0..n).map(|i|{let o=11+i*12;let a=v(o);let e1=sub(v(o+3),a);let e2=sub(v(o+6),a);Tri{a,e1,e2,n:nrm(cross(e1,e2)),al:v(o+9)}}).collect();let sky=(0..w*h).map(|i|v(11+n*12+i*3)).collect();
   let(id,b)=build(&t);let sc=Scene{t,id,b,sky,w,h,sun,se,sea};
   let q=fs::read(&a[2]).unwrap();let kind=u32::from_le_bytes(q[0..4].try_into().unwrap());let m=u32::from_le_bytes(q[4..8].try_into().unwrap()) as usize;let g=|i:usize|f32::from_le_bytes(q[8+i*4..12+i*4].try_into().unwrap());
-  let cores=thread::available_parallelism().map(|x|x.get()).unwrap_or(8).saturating_sub(2).max(1);let next=AtomicUsize::new(0);
+  let cores=std::env::var("THREADS").ok().and_then(|x|x.parse().ok()).unwrap_or_else(||thread::available_parallelism().map(|x|x.get()).unwrap_or(8).saturating_sub(2)).max(1usize);let next=AtomicUsize::new(0);
   if kind==3{let nt=sc.t.len().min(rays as usize);let step=256;let parts:Vec<Vec<(usize,u8)>>=thread::scope(|z|{let hs:Vec<_>=(0..cores).map(|_|z.spawn(||{let mut o=vec![];loop{let i=next.fetch_add(step,Ordering::Relaxed);if i>=nt{break}for k in i..(i+step).min(nt){let q=&sc.t[k];let mut hit=0u8;
         'e:for (a,b) in[(0.33,0.33),(0.05,0.05),(0.9,0.05),(0.05,0.9)]{let p=add(q.a,add(mul(q.e1,a),mul(q.e2,b)));for j in 0..m{let e=[g(j*3),g(j*3+1),g(j*3+2)];let d=sub(p,e);let l=dot(d,d).sqrt();let(x,t)=sc.hit(e,mul(d,1./l),l*1.001,false);if x as usize==k||t>l*0.985-0.5{hit=1;break 'e}}}
         o.push((k,hit))}}o})).collect();hs.into_iter().map(|h|h.join().unwrap()).collect()});let mut out=vec![0u8;nt];for p in parts{for(k,h)in p{out[k]=h}}fs::write(&a[3],out).unwrap();return}
