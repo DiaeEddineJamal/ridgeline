@@ -33,15 +33,15 @@ export const farther=(label,s,road,how)=>{if(label!=='world'||!FROM[road]||off()
   s=s.replace(/\{let e_=el\*57\.2958;if\(e_<[\d.-]+\)\{let z_=atan2/,m=>m.replace(/if\(e_<[\d.-]+\)/,'if(e_<-1.)'));
   const sat=s.includes('fn above(')&&/P\.xy|p-1500/.test(s),reach=+(/clamp\(\(p-1500\.\)\/([\d.]+)\+\.5/.exec(s)?.[1]||0)/2;
   if(how){swap('{let fr_=smoothstep(900.,2600.,d);',`{let rk_=smoothstep(170.,560.,d)*select(1.,0.,stk);if(rk_>0.){let rl_=ribs_(P.xy,px);N=normalize(mix(N,normalize(vec3f(-rl_.xy,1.)),rk_*rl_.w));alb*=mix(1.,mix(${f(1-L.deep)},${f(1+L.deep*.62)},rl_.z),rk_*rl_.w);${sat?'':`let fk_=smoothstep(1100.,4200.,d)*select(.8,0.,stk);if(fk_>0.){alb=mix(alb,land_(P,N,rl_.z,d),fk_);rock*=1.-fk_;}`}}}{let fr_=.20*smoothstep(900.,2600.,d);`)}
-  // Low: without the pictures, but coast and canyon, which have no colours from above, go over into the paint of what lies behind
-  else if(!sat)swap('{let fr_=smoothstep(900.,2600.,d);','{let fk_=smoothstep(1100.,4200.,d)*select(.8,0.,stk);if(fk_>0.){alb=mix(alb,land_(P,N,.5,d),fk_);rock*=1.-fk_;}}{let fr_=smoothstep(900.,2600.,d);');
+  // Low: without the pictures. the canyon goes over into the colour of what lies behind, in one step that costs nothing
+  else if(road==='canyon')swap('{let fr_=smoothstep(900.,2600.,d);','alb=mix(alb,vec3f(.300,.140,.070)+alb*.25,smoothstep(1300.,4200.,d)*.75);{let fr_=smoothstep(900.,2600.,d);');
   swap('let fg=fog(c,select(o.w,vec3f(o.w.xy,-150.),stk));','let fg=mix(c,fog(c,select(o.w,vec3f(o.w.xy,-150.),stk)),select(air_(d),1.,stk));');
   return s+`
 fn air_(d:f32)->f32{return mix(mix(mix(1.,${f(L.air[0])},smoothstep(900.,6000.,d)),${f(L.air[1])},smoothstep(6000.,20000.,d)),1.,F.wx[1].x);}
 // what the ground does between the points of its net, at p, for a dot px metres wide: xy its slope to the east and north, z how far it stands out, w how surely that is known
 ${how?`fn ribs_(p:vec2f,px:f32)->vec4f{let q=p-vec2f(${f(mx,1)},${f(my,1)});let n=f32(textureDimensions(tGN).x);let k=i32(textureNumLayers(tGN))-3;let e=max(abs(q.x),abs(q.y));var t=vec3f(.5);let l=log2(max(px*n,1.))-.4;if(e<4000.){t=textureSampleLevel(tGN,sL,q/8192.+.5,k,max(l-13.,0.)).rgb;}
  if(e>3500.){var u:vec3f;if(e<18200.){u=textureSampleLevel(tGN,sL,q/36864.+.5,k+1,max(l-15.17,0.)).rgb;}if(e>17300.){u=mix(u,textureSampleLevel(tGN,sL,clamp(q/147456.+.5,vec2f(0.),vec2f(1.)),k+2,max(l-17.17,0.)).rgb,smoothstep(17300.,18200.,e));}t=mix(t,u,smoothstep(3500.,4000.,e));}return vec4f((t.xy-.502)*${f(4*L.ribs)},t.z,1.);}`:''}
-fn land_(P:vec3f,N:vec3f,b:f32,d:f32)->vec3f{let n1=vn2(P.xy*.00125+7.)*.6+vn2(P.xy*.0041+3.)*.4;let n2=mix(.5,vn2(P.xy*.0125+11.),smoothstep(26000.,7000.,d));${how?PAINT[road]:PAINT[road].replace('let st=1.-N.z;',road==='canyon'?'let st=(1.-N.z)*2.4+.06;':'let st=(1.-N.z)*1.9;')/* few points, so gentler slopes */}}
+fn land_(P:vec3f,N:vec3f,b:f32,d:f32)->vec3f{let n1=${how?'vn2(P.xy*.00125+7.)*.6+vn2(P.xy*.0041+3.)*.4':'vn2(P.xy*.0021+7.)'};let n2=${how?'mix(.5,vn2(P.xy*.0125+11.),smoothstep(26000.,7000.,d))':'.5'};${how?PAINT[road]:PAINT[road].replace('let st=1.-N.z;',road==='canyon'?'let st=(1.-N.z)*2.4+.06;':'let st=(1.-N.z)*1.9;')/* few points, so gentler slopes */}}
 const FAR_S=array<vec2f,4>(${SUNS[road].map(q=>`vec2f(${q.map(x=>f(x)).join()})`).join()});
 @fragment fn fsFarther(o:VO)->FO{let V=normalize(F.cam.xyz-o.w);let L=F.sun.xyz;let E=F.sunE.rgb;let P=o.w;let d=distance(F.cam.xyz,P);let px=d*F.cR.w*F.cF.w;near_(F.brd.x,.5);var N=normalize(o.n);var b=.5;
  ${how?'let rl=ribs_(P.xy,px);N=normalize(vec3f(-rl.xy,1.));b=rl.z;':''}
