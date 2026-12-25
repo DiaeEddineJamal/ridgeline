@@ -1,7 +1,7 @@
 // How a snowboard rides on snow, on runs that have a gate onto it (RUN.GATE). The board points somewhere, the travel follows it, and the grip decides how fast: so a bend is steered and not pushed, a board that is turned faster than the edge holds skids, and skidding costs speed.
 // The plan (board angle and way of travel kept apart, a board thrown across as the brake, deep slow snow beside the piste) after Downhill by ethanplusai (github.com/ethanplusai/downhill), MIT. The numbers and the lines are our own: about 2 g on the edge where theirs holds more than 3
 import {RUN,RHW,extra,drop,dip,bed,profile as ground,clamp,mix,sst} from './world.js';
-import {snowAt} from './snowkind.js';
+import {snowAt,feel} from './snowkind.js';
 import {Lean,firm,reach} from './lean.js';
 import {toLip} from './flights.js';
 const {sin,cos,abs,sign,min,max,sqrt,asin,atan2,exp,PI}=Math,G=9.81,TAU=2*PI,near=a=>a-TAU*Math.round(a/TAU);
@@ -41,12 +41,12 @@ export class Carve{
     // both angles are counted from the way the piste goes, which turns away under him in a bend
     o.yaw+=(o.rate-k*go)*dt;skew=near(o.yaw-w);if(abs(skew)>1.54){skew=1.54*sign(skew);o.yaw=w+skew}
     // the edge holds square to the board: along the way he goes that brakes, across it it turns him
-    const c=cos(skew),z=abs(sin(skew)),N=firm(v*bite*z,hold*1.09),side=N*max(c,0)*sign(skew);
+    const c=cos(skew),z=abs(sin(skew)),deep=feel(g.s,g.u,v),N=firm(v*bite*z,hold*1.09)+deep.push*z*(1-floor),side=N*max(c,0)*sign(skew);
     o.a=side;o.strain=.55*sst(.86,1.05,v*bite*z/hold)*(.35+.65*ice)*(1-o.over)*sst(6,12,v);o.load=N;
     w=clamp(w+((side-hill*sin(w))/v-k*go)*dt,-1.3,1.3);o.way=w;
     o.skid=clamp(sst(.16,1.05,abs(skew))*sst(1.5,5,v),0,1);if(abs(skew)>.1)o.side=sign(skew);
-    // what slows him: the board askew, less of the slope when he goes across it, snow that gives way. ice hardly brakes at all
-    o.drag=min(N,brake)*z*mix(.5,1,sst(.10,.45,z))+hill*(1-cos(w))+loose*(1-beside)*(.35+.0011*v*v)*(1-floor)-.45*ice+beside*(2.2+.24*v)*sst(2.5,6,v);
+    // what slows him: the board askew, less of the slope when he goes across it, and the snow he has to push aside, the more the deeper he lies in it (snowkind.js, feel). it also gives a skidding board a wall to lean on. ice hardly brakes at all
+    o.drag=min(N,brake)*z*mix(.5,1,sst(.10,.45,z))+hill*(1-cos(w))+deep.drag*(1-floor)-.45*ice+beside*(1.4+.13*v)*sst(2.5,6,v);
     return (v*sin(w)-g.vu)/dt}
   // metres beyond what he may ride on, more than .2 is a fall. beside the piste there is deep snow first; what stands there stops him or throws him
   beside(g){this.into='';const o=sign(g.u),t=abs(g.u)-RHW-extra(g.s);if(t<=0){this.stop=0;return-1}const q=stop(g.s,o),out=g.vu*o;

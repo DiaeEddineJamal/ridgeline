@@ -18,7 +18,7 @@ const TOE=pose({hz:-.10,hr:-.20,cr:-.30,cp:.02,ht:-.06,ct:-.10,np:.06,sa:-.08,sb
   STOPH=pose({hz:-.12,hr:.12,cr:.20,ct:-.16,ht:-.08,np:-.04,P:[.10,.10,.26,-.35,.1,-.2,0],Q:[.08,.18,.22,-.35,.1,-.2,0]}),
   SOFT=pose({hz:.03,cp:.10,hp:.05,np:-.03,P:[.03,.02,.10,0,0,0,0],Q:[.04,-.05,.12,0,0,0,0]});
 // what he sees of himself: through his own eyes the chest is open toward the way he goes and both hands are up in front of him, whatever the rest of him does, so that sleeves and gloves stand at the lower edge of the picture. BACK: and he sits a hand farther back, so that the nose of the board comes into view when he folds up, metres
-const SEEN=pose({ct:.52,ht:-.12,cp:.15,sf:.10,P:[.31,.49,-.18,.60,-.05,1.15,.85],Q:[.07,.54,-.13,.65,.05,1.15,.85]}),ARMS=ALL.map((k,i)=>/^[PQ]|^c[tpr]$|^ht$|^sf$/.test(k)?i:-1).filter(i=>i>=0),BACK=.31;
+const SEEN=pose({ct:.52,ht:-.12,cp:.15,sf:.10,P:[.29,.49,-.16,.60,-.05,2,1.3],Q:[.08,.54,-.11,.65,.05,2,1.3]}),ARMS=ALL.map((k,i)=>/^[PQ]|^c[tpr]$|^ht$|^sf$/.test(k)?i:-1).filter(i=>i>=0),BACK=.31;
 const wave=(t,k)=>sin(t*(1.7+.37*k)+k*2.4)*.6+sin(t*(3.1-.21*k)+k*4.1)*.4;
 const spring=(o,goal,f,z,dt)=>{const w=2*PI*f;o.v+=(w*w*(goal-o.x)-2*z*w*o.v)*dt;o.x+=o.v*dt;return o.x},new_=()=>({x:0,v:0});
 // what of it all is wanted now. S: his Feel, where the springs of the lean are kept (S.snow). g: the ride. gives the poses, or nothing where he isn't on snow
