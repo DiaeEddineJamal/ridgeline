@@ -159,7 +159,7 @@ fn kitMat(o:KO,px:f32,ff:bool)->Mat{let r=o.r;let k=u32(o.k.x+.5);let n=fb2(r.xy
   else if(r.y>.18){let q=vec2f(r.x,r.z-1.245);let l=length(q);let d=smoothstep(.040+px,.040-px,l)*max(step(0.,q.y),step(.45,fract(q.y*95.)));m.alb=mix(m.alb,CREAM,d);}return m;}
  case 11u:{var m=shell(main_(),vec2f(r.x,r.z),px);let e=o.k.z;m.alb=mix(m.alb,CREAM,line(e-.10,.028,px*9.));m.alb=mix(m.alb,vec3f(.018),line(r.x,.0105,px)*step(.15,r.y));hgt+=.0012*line(r.x,.0105,px);return m;}
  default:{var m=nought(vec3f(.022,.023,.026)*(.7+.6*n),.7);hgt=.0002*sin(r.x*2300.)*smoothstep(.0014,.0006,px);return m;}}}
-@fragment fn fsK(o:KO,@builtin(front_facing) ff:bool)->FO{if(distance(F.cam.xyz,o.w)<.20){discard;}let V=normalize(F.cam.xyz-o.w);var N=normalize(o.n);if(dot(N,V)<0.&&!ff){N=-N;}let gn=N;let px=distance(F.cam.xyz,o.w)*F.cR.w;let S=KT[o.i];let k=u32(o.k.x+.5);
+@fragment fn fsK(o:KO,@builtin(front_facing) ff:bool)->FO{if(distance(F.cam.xyz,o.w)<.20||select(F.carC[2].x,F.carC[2].y,o.k.x<9.5)>noiseT(o.p.xy)){discard;}let V=normalize(F.cam.xyz-o.w);var N=normalize(o.n);if(dot(N,V)<0.&&!ff){N=-N;}let gn=N;let px=distance(F.cam.xyz,o.w)*F.cR.w;let S=KT[o.i];let k=u32(o.k.x+.5);
  var m=kitMat(o,px*F.cF.w*.7,ff);
  // snow: most on the top of the board, where nothing wipes it off but the boots, none on the base that runs on it
  var a=0.;if(k==0u){a=S.b.x*(.50+.34*smoothstep(.40,.62,abs(o.r.y))+.22*smoothstep(.34,.16,abs(abs(o.r.y)-.265)))-.10;}else if(k==3u){a=S.b.x*1.06;}else if(k==4u||k==5u||k==6u){a=S.b.x*.80;}else if(k>9u){a=S.b.y*.80+.06*S.b.x;}

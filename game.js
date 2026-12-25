@@ -13,6 +13,7 @@ import {start,pilot} from './glide.js';
 import {wings,soar,lip,open,spin,spun} from './wing.js';
 import {flightAt,back,tillLip} from './flights.js';
 import {want,gaze,close} from './eyes.js';
+import {fallen} from './film.js';
 import {Sail,lay,curve} from './sail.js';
 import {piped} from './peak-pipe.js';
 import {heads,lead,brow,falls,until,forkAt} from './gates.js';
@@ -397,9 +398,10 @@ export class Ride{
   // over the lip: from here on only the air holds him (wing.js)
   launch(){open(this,true)}
   // what is drawn of the wing: where its lines meet, between his shoulders, the way it hangs in the air and how far it is open. once he is down, or off, it floats away behind him
-  canopy(){const F=this.wing,q=this.shed,K=this.kite;if(F){const a=this.airy(F.bank*sst(.9,1.6,F.t),F.nose*sst(1,2,F.t)+lay(F.t));return spun({P:this.hold_(),r:a.r,f:a.f,up:a.up,sail:F.sail??=new Sail(this.feel.k.seed),t:F.t,open:max(.05,F.open0),size:F.size},spin(this))}
-    if(K){const a=this.airy(K.bank||0,mix(K.F.nose,.06,sst(0,.5,K.t)));return{P:this.hold_(),r:a.r,f:a.f,up:a.up,sail:K.F.sail??=new Sail(this.feel.k.seed),t:mix(1.95,1.75,sst(.1,.35,K.t)),open:1,size:K.F.size}}   // small over his head on the snow. its handles are back on the straps
-    return q?{P:q.P,r:q.r,f:q.f,up:q.up,sail:q.sail,size:q.size,floor:q.floor,fall:q.fall,t:9,open:max(.05,1-sst(.1,.9,q.t))}:null}
+  canopy(){const F=this.wing,q=this.shed,K=this.kite;   // thin: seen from behind the lines of a small wing end in nothing over the picture, so they go (sail.js)
+    if(F){const a=this.airy(F.bank*sst(.9,1.6,F.t),F.nose*sst(1,2,F.t)+lay(F.t));return spun({P:this.hold_(),r:a.r,f:a.f,up:a.up,sail:F.sail??=new Sail(this.feel.k.seed),t:F.t,open:max(.05,F.open0),size:F.size},spin(this))}
+    if(K){const a=this.airy(K.bank||0,mix(K.F.nose,.06,sst(0,.5,K.t)));return{P:this.hold_(),r:a.r,f:a.f,up:a.up,sail:K.F.sail??=new Sail(this.feel.k.seed),t:mix(1.95,1.75,sst(.1,.35,K.t)),open:1,size:K.F.size,thin:sst(.3,.9,K.t)}}   // small over his head on the snow. its handles are back on the straps
+    return q?{P:q.P,r:q.r,f:q.f,up:q.up,sail:q.sail,size:q.size,floor:q.floor,fall:q.fall,t:9,open:max(.05,1-sst(.1,.9,q.t)),thin:+!!q.plain}:null}
   // where its lines meet: over the place his feet are reckoned at. this point goes its even way, and he swings under it
   hold_(){const r=this.root();return[r.P[0],r.P[1],r.P[2]+HANG*(RIDERS[this.who]||RIDERS.me).size[2]]}
   // lets go of it
@@ -448,7 +450,7 @@ export class Ride{
     this.cam.near=close(this,this.cam.near,dt);
     // a fall is watched from the road beside it. the body slows and the camera does not at once, so it comes closer. when the body goes far down the bank the camera goes after it: never farther off than REACH,
     // high enough to see it over the ground, and zoomed so that it stays about the same size
-    if(this.crash){const c=this.cam,P=this.path,B=this.fall.P||this.root().P,V=this.fall.V||[0,0,0];c.lv=ease(c.lv,.3,3,dt);c.back=ease(c.back,this.fall.by?4.8:3.0,this.fall.by?6:2.6,dt);c.side=ease(c.side,0,2.6,dt);c.roll=ease(c.roll,0,2.5,dt);c.turn=ease(c.turn||0,0,4,dt);
+    if(this.crash){fallen(this,dt);const c=this.cam,P=this.path,B=this.fall.P||this.root().P,V=this.fall.V||[0,0,0];c.lv=ease(c.lv,.3,3,dt);c.back=ease(c.back,this.fall.by?4.8:3.0,this.fall.by?6:2.6,dt);c.side=ease(c.side,0,2.6,dt);c.roll=ease(c.roll,0,2.5,dt);c.turn=ease(c.turn||0,0,4,dt);
       if(!c.at){const e=RHW+.3+extra(c.s),a=place(P,c.s,clamp(c.u,-e,e),0);if(this.fall.wing)c.z=a[2]+(c.y||0);c.at=[a[0],a[1]];c.vel=[V[0],V[1]]}
       const q=P.at(this.s),S=sin(q.h),C=cos(q.h),lat=clamp(this.u*.62,-RHW+1,RHW-1)-this.u,o=[-S*c.back+C*lat,-C*c.back-S*lat],far=Math.hypot(...o),k=far>REACH?REACH/far:1,w=[0,0];
       for(let i=0;i<2;i++){c.vel[i]=ease(c.vel[i],V[i],8,dt);c.at[i]+=c.vel[i]*dt;c.at[i]=ease(c.at[i],B[i]+o[i]*k,2.8,dt)}
