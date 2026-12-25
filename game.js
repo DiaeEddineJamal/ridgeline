@@ -1,4 +1,5 @@
 // The ride: how the board moves, which way the rider throws it, and where the camera flies. Knows nothing about the graphics card.
+import {sinking} from './snowkind.js';
 import {RUN,Path,BORE,RHW,FINISH,PARK,profile,clamp,mix,sst,place,crown,cross,nrm,sub,add,mul,dot} from './world.js';
 import {Flow} from './flow.js';
 import {Rocks,Cones,dice} from './rocks.js';
@@ -541,3 +542,4 @@ export function autopilot(g){if(g.wing)return pilot(g);const P=g.path,v=g.v,W=(g
   // carried toward a car although it leans all it can: the board is thrown out
   if(!sl&&v>14&&abs(steer)>.85&&g.vu*steer<-.3&&g.traffic.list.some(q=>!q.parked&&!q.over&&q.s-g.s>-3&&q.s-g.s<(q.dir>0?34:60))){sl=sure=true;tuck=false;kk=steer}
   return{steer:sl?clamp(steer*.7+sign(kk)*.12,-1,1):steer,slide:sl,tuck,side:sign(kk),to:steer,line,need:v*v*soon,free,sure}}
+sinking(Ride);   // in powder he rides a few centimetres lower (snowkind.js)

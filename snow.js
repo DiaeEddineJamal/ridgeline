@@ -1,6 +1,8 @@
 // Snow as it looks from two metres and from two kilometres: one surface for the piste, the slopes beside it, banks and cut walls. SNOW is put into the shaders of the still world (shaders.js, WORLD), snowed() below does it.
 // after Thin Air by Hridya Agrawal (github.com/hridaya423/thinair), used with permission: src/world/terrain.ts, snowlight.ts, thaw.ts, course/banks.ts, from TSL to WGSL and to our light
 // sheets (tGN, from layer SNOW_ on): 0 crust 1 wind 2 chop 3 crumb 4 noise 5 wall. red, green: 0.5 + 0.5 * how the snow leans along x and y (minus the slope), blue: how high it stands
+import {KIND} from './snowkind.js';
+import {PUFFS} from './puffshade.js';
 export const SHEETS=['snow_crust.jpg','snow_wind.jpg','snow_chop.jpg','snow_crumb.jpg','snow_noise.jpg','snow_wall.jpg'];
 export const SNOW=/*wgsl*/`
 const SNOW_=9;        // the first of its sheets. main.js puts in where they really lie
@@ -23,13 +25,13 @@ fn trkIn(w:i32,p:vec2f)->f32{let f=F.free[w];return select(0.,smoothstep(.5*f.z,
 fn tracks_(p:vec2f,a:vec2f,b:vec2f)->vec4f{let i0=trkIn(0,p);if(i0>=1.){return trk(0,p,a,b);}let i1=trkIn(1,p);var c=vec4f(0.);if(i1<1.){c=trk(2,p,a,b);}if(i1>0.){c=mix(c,trk(1,p,a,b),i1);}if(i0>0.){c=mix(c,trk(0,p,a,b),i0);}return c;}
 fn bank_(p:vec2f,a:vec2f,b:vec2f)->f32{return trk(1,p,a,b).z;}
 // ---------- how high the snow stands at a place, metres: its grain, what is churned up, and the tracks. what it is made of here is set once a dot
-var<private> hL:i32=9;var<private> hT:f32=1.;var<private> hA:f32=0.;var<private> hC:f32=0.;var<private> hM:f32=0.;var<private> hN:f32=0.;var<private> hW:f32=0.;var<private> hK:f32=0.;
+var<private> hL:i32=9;var<private> hT:f32=1.;var<private> hA:f32=0.;var<private> hC:f32=0.;var<private> hM:f32=0.;var<private> hN:f32=0.;var<private> hW:f32=0.;var<private> hK:f32=0.;var<private> hU:f32=.07;var<private> hD:f32=.16; // hU, hD: how far over the ground, and through how much, one looks for it
 fn upAt(p:vec2f)->f32{var h=(textureSampleLevel(tGN,sW,tn_(p)/hT,hL,hM).b-.52)*hA;if(hC>.001){h+=(textureSampleLevel(tGN,sW,p/4.6,SNOW_+2,hN).b-.5)*hC;}
  if(hW>0.){let f=F.free[0];let q=(p-f.xy)/f.z;if(max(abs(q.x),abs(q.y))<.5){h+=textureSampleLevel(tSea,sW,q+.5,0,hK).z*hW;}}return h;}
 // follows the line of sight down into that relief, then looks toward the sun from there. xy: the place it meets, z: how high that is, w: how much sun it gets
-fn march(p:vec2f,V:vec3f,N:vec3f,k:f32,j:f32)->vec4f{let nv=dot(V,N);let go=(V-N*nv).xy/max(nv,.16)*k;let n=i32(select(6.,9.,SNOWQ>2)+select(9.,14.,SNOWQ>2)*(1.-nv));let dz=.16/f32(n);var z=.07-dz*j;var was=1.;var at=0.;
+fn march(p:vec2f,V:vec3f,N:vec3f,k:f32,j:f32)->vec4f{let nv=dot(V,N);let go=(V-N*nv).xy/max(nv,.16)*k;let n=i32(select(6.,9.,SNOWQ>2)+select(9.,14.,SNOWQ>2)*(1.-nv));let dz=hD/f32(n);var z=hU-dz*j;var was=1.;var at=0.;
  for(var i=0;i<n;i++){let b=z-dz;let g=upAt(p+go*b)-b;if(g>=0.){var t=b+dz*g/max(g+was,1e-5);let g2=upAt(p+go*t)-t;if(g2>=0.){t+=(z-t)*g2/max(g2+was,1e-5);}else{t-=(t-b)*(-g2)/max(g-g2,1e-5);}at=t;break;}was=-g;z=b;at=b;}
- let h=p+go*at;var o=0.;let ln=dot(F.sun.xyz,N);if(ln>.02){var to=(F.sun.xyz-N*ln).xy/ln;to/=max(length(to)/7.,1.);let rise=.07-at;let m=select(3,5,SNOWQ>2);for(var i=1;i<=m;i++){let f=f32(i)/f32(m);let d=rise*f*sqrt(f);o=max(o,(upAt(h+to*d)-at-d)/(.005+.0075*f));}}
+ let h=p+go*at;var o=0.;let ln=dot(F.sun.xyz,N);if(ln>.02){var to=(F.sun.xyz-N*ln).xy/ln;to/=max(length(to)/7.,1.);let rise=hU-at;let m=select(3,5,SNOWQ>2);for(var i=1;i<=m;i++){let f=f32(i)/f32(m);let d=rise*f*sqrt(f);o=max(o,(upAt(h+to*d)-at-d)/(.005+.0075*f));}}
  return vec4f(h,at,1.-sat(o)*k*mix(.62,1.,sat(o/9.)));}
 // ---------- ridges of the groomer along the piste: how they lean across it, and how dark their hollows are. u: metres across, w: what of u one dot covers
 fn ridges(u:f32,w:f32,left:f32,whole:f32)->vec2f{let keep=left*(.05+.95*whole)*smoothstep(TOOTH*.62,TOOTH*.16,w);let ph=u*6.2831853/TOOTH;
@@ -59,31 +61,36 @@ fn snowAt(P:vec3f,G:vec3f,V:vec3f,su:vec2f,ins:f32,deep:f32,d:f32,j:f32,bl:f32,u
  let ta=tn_(ga);let tb=tn_(gb);let near=smoothstep(120.,12.,d);let mid=smoothstep(700.,60.,d);let far=smoothstep(40.,260.,d)*smoothstep(5200.,1800.,d);let res=log2(f32(textureDimensions(tGN).x));
  // what lies here. patches of every size, so that nothing is seen to repeat
  let slow=nz_(p,61.,0.,ga,gb);let part=nz_(p,17.,.31,ga,gb);let fine=nz_(p,4.3,.73,ga,gb);let rag=(nz_(p,6.5,0.,ga,gb).r-.5)*1.1+(fine.g-.5)*.5;
- let gr=smoothstep(-.15,.9,ins+rag*.45)*(1.-deep);let wild=1.-gr;let crusted=smoothstep(.52,.58,slow.r+(part.r-.5)*.4);
- var scraped=0.;if(gr>.01){scraped=smoothstep(.60,.80,nz_(tn_(p)*vec2f(1.,2.55),23.,.57,ta*vec2f(1.,2.55),tb*vec2f(1.,2.55)).r+(fine.g-.5)*.3)*gr;}
- let settled=.65+.224*smoothstep(.35,.7,part.g+(fine.g-.5)*.3);let trod_=.14+.88*smoothstep(.3,.55,slow.g*.5+part.b*.35+fine.r*.15);let churn=trod_*(.35+.55*smoothstep(110.,6.,-ins))*max(wild,.45*gr)*(1.-.8*deep);let worn=smoothstep(1.72,.83,abs(ins)+rag*.3)*(1.-deep);
+ // ice and powder (snowkind.js): the very table the board rides by. torn rims, for nothing of this ends in a line. beside the piste all stays as it is
+ let K=kind_(su,foot);let icy=smoothstep(.34,.60,K.x+rag*.30)*smoothstep(0.,.9,ins)*(1.-deep);let lose=smoothstep(.22,.62,K.y+rag*.22)*smoothstep(-.9,.3,ins)*(1.-deep);
+ let gr=smoothstep(-.15,.9,ins+rag*.45)*(1.-deep)*(1.-lose);let wild=1.-gr;let crusted=smoothstep(.52,.58,slow.r+(part.r-.5)*.4);
+ var scraped=0.;if(gr>.01){scraped=smoothstep(.60,.80,nz_(tn_(p)*vec2f(1.,2.55),23.,.57,ta*vec2f(1.,2.55),tb*vec2f(1.,2.55)).r+(fine.g-.5)*.3)*gr*(1.-icy)*.40;}
+ let settled=.65+.224*smoothstep(.35,.7,part.g+(fine.g-.5)*.3);let trod_=.14+.88*smoothstep(.3,.55,slow.g*.5+part.b*.35+fine.r*.15);let churn=trod_*(.35+.55*smoothstep(110.,6.,-ins))*max(wild,.45*gr)*(1.-.8*deep)*(1.-.86*lose)*(1.-icy);let worn=smoothstep(1.72,.83,abs(ins)+rag*.3)*(1.-deep)*(1.-lose)*(1.-icy);
  // the grain under the feet: crumbs on the piste, wind-packed snow or crust beside it
- let onP=gr>.5;hL=SNOW_+select(select(1,0,crusted>.5),3,onP);hT=select(select(2.7,2.1,crusted>.5),1.6,onP);hA=mix(select(.036,.022,crusted>.5),.010,gr);hC=churn*.06;hM=max(log2(px/hT)+res,0.);hN=max(log2(px/4.6)+res,0.);hW=smoothstep(9.,6.5,d)*F.free[0].w;hK=max(log2(px/max(F.free[0].z,1.)*f32(textureDimensions(tSea).x)),0.);
+ let onP=gr>.5;let crust_=crusted>.5&&lose<.5;hL=SNOW_+select(select(1,0,crust_),3,onP);hT=select(select(2.7,2.1,crust_),1.6,onP);hA=mix(mix(select(.036,.022,crusted>.5),.040,lose),.010*(1.-.8*icy),gr);hU=.07+.05*lose;hD=.16+.14*lose;hC=churn*.06;hM=max(log2(px/hT)+res,0.);hN=max(log2(px/4.6)+res,0.);hW=smoothstep(9.,6.5,d)*F.free[0].w;hK=max(log2(px/max(F.free[0].z,1.)*f32(textureDimensions(tSea).x)),0.);
  var hit=p;var self_=1.;let reach=select(14.,24.,SNOWQ>2);let depth=smoothstep(reach,reach*.55,d)*smoothstep(.045,.012,px);if(SNOWQ>1&&depth>.01){let m=march(p,V,G,depth,j);hit=m.xy;self_=m.w;}
  let tr=tracks_(mix(p,hit,smoothstep(9.,6.5,d)),ga,gb);let used=smoothstep(.06,.67,tr.w);
  let gu=tn_(hit)/hT;let tex=textureSampleGrad(tGN,sW,gu,hL,ta/hT,tb/hT).rgb;var chop=vec3f(.5);var heap=vec3f(.5);if(SNOWQ>0||wild>.002){chop=sn_(2,hit/4.6,ga/4.6,gb/4.6);if(SNOWQ>0){heap=sn_(2,tn_(p)/9.7+.37,ta/9.7,tb/9.7);}}
  // how steeply the sun stands over this slope: what it takes to lie in shade
  let rise=max(dot(G,L),.025)/(max(G.z,.4)*max(length(L.xy),.1));let high=smoothstep(.4,.9,rise);let bite=1.+.95*high;
- let rough=max(wild,gr*(.20+.55*smoothstep(.42,.72,part.r*.55+slow.b*.45)));let stir=rough*min(((churn*.57+.41)*settled+worn*.42)*(heap.b*.46+.79),1.25)*bite*.85;let chopT=(chop.rg-.5)*3.4*stir;let heapT=bk_(heap.rg-.5)*1.42*stir;let grainT=bk_(tex.rg-.5)*2.*mix((1.08-.42*crusted)*settled,.62,gr)*near*bite;
+ let rough=max(wild,gr*(.20+.55*smoothstep(.42,.72,part.r*.55+slow.b*.45)));let stir=rough*min(((churn*.57+.41)*settled+worn*.42)*(heap.b*.46+.79),1.25)*bite*.85*(1.-.94*icy);let chopT=(chop.rg-.5)*3.4*stir;let heapT=bk_(heap.rg-.5)*1.42*stir;let grainT=bk_(tex.rg-.5)*2.*mix((1.08-.42*crusted)*settled,.62*(1.-.9*icy),gr)*near*bite*(1.-.58*lose);
  // larger shapes: a slab here and there, and far off the wind's own relief, which the coarse land has not got
  let slab=sn_(1,tn_(p)/11.3+.19,ta/11.3,tb/11.3);var broad=bk_(slab.rg-.5)*mid*.12;var swell=.5;if(far>.01&&SNOWQ>0){let q=sn_(1,tn_(p)/83.+.61,ta/83.,tb/83.);swell=q.b;broad+=bk_(q.rg-.5)*far*.95;if(SNOWQ>1){broad+=(sn_(1,p/236.+.23,ga/236.,gb/236.).rg-.5)*far*.75;}}
- if(SNOWQ>1&&wild*near>.02){broad+=bk_(sn_(1,tn_(hit)/3.7+.43,ta/3.7,tb/3.7).rg-.5)*wild*near*.4;}
+ if(SNOWQ>1&&wild*near>.02){broad+=bk_(sn_(1,tn_(hit)/3.7+.43,ta/3.7,tb/3.7).rg-.5)*wild*near*.4*(1.-.35*lose);}
+ let cr_=normalize(uw.xy+vec2f(1e-6,0.));let ah_=vec2f(-cr_.y,cr_.x);var pil=vec2f(0.);if(lose>.01){pil=(nz_(p,9.4,.23,ga,gb).rg-.5)*.85*smoothstep(400.,60.,d)+(fine.rb-.5)*.42*mid;broad=mix(broad,broad*.6+pil,lose);broad-=(cr_*K.z+ah_*K.w)*(.26+.14*rag)*smoothstep(-.3,.6,ins)*(1.-deep)*mix(1.,1.6,high);}
+ // ice: ground flat by many edges. it lies in long low swells and is scored along the way everybody goes
+ var ice_=vec2f(0.);var score=0.;if(icy>.01){let c=vec2f(1./7.5,1./.62);let q=vec2f(su.x+su.y*.23,su.y+.16*sin(su.x*.19))*c;let a2=vec2f(dot(ga,ah_),dot(ga,cr_))*c;let b2=vec2f(dot(gb,ah_),dot(gb,cr_))*c;let t1=textureSampleGrad(tGN,sW,q,SNOW_+4,a2,b2).rgb;score=smoothstep(.56,.74,t1.r)*smoothstep(.36,.60,t1.g*.6+part.b*.4)*smoothstep(150.,30.,d);ice_=cr_*(t1.b-.5)*.10*smoothstep(90.,10.,d)+(slow.rg-.5)*.10+(fine.rg-.5)*.035*near;}
  // ribs the wind has cut: longer along it than across
- var rib=vec2f(0.);var ribb=.5;if(SNOWQ>0&&wild*near>.02){let c=vec2f(1./3.1,1./1.15);let q=sn_(1,vec2f(dot(hit,WDIR),dot(hit,WSIDE))*c,vec2f(dot(ga,WDIR),dot(ga,WSIDE))*c,vec2f(dot(gb,WDIR),dot(gb,WSIDE))*c);ribb=q.b;rib=(WDIR*(q.r-.5)*.37+WSIDE*(q.g-.5))*wild*near*mix(.35+.5*smoothstep(.3,.7,part.r),1.35,deep);}
+ var rib=vec2f(0.);var ribb=.5;if(SNOWQ>0&&wild*near>.02){let c=vec2f(1./3.1,1./1.15);let q=sn_(1,vec2f(dot(hit,WDIR),dot(hit,WSIDE))*c,vec2f(dot(ga,WDIR),dot(ga,WSIDE))*c,vec2f(dot(gb,WDIR),dot(gb,WSIDE))*c);ribb=q.b;rib=(WDIR*(q.r-.5)*.37+WSIDE*(q.g-.5))*wild*near*mix(.35+.5*smoothstep(.3,.7,part.r),1.35,deep)*(1.-.78*lose);}
  // ridges of the groomer, as far as nothing has ridden them down
- let whole=smoothstep(.32,.64,slow.g*.64+part.r*.29+fine.b*.15);let gone=clamp(max(tr.w,smoothstep(.045,.28,length(tr.xy))),0.,1.);let left=gr*smoothstep(.14,1.05,ins)*(1.-gone)*(1.-.72*scraped);let cd=ridges(su.y+.35*sin(su.x*.021)+.12*sin(su.x*.057+2.),max(uw.z,1e-4),left,whole*smoothstep(38.,12.,d));let cordT=normalize(uw.xy+vec2f(1e-6,0.))*cd.x;
+ let whole=smoothstep(.32,.64,slow.g*.64+part.r*.29+fine.b*.15);let gone=clamp(max(tr.w,smoothstep(.045,.28,length(tr.xy))),0.,1.);let left=gr*smoothstep(.14,1.05,ins)*(1.-gone)*(1.-.72*scraped)*(1.-icy);let cd=ridges(su.y+.35*sin(su.x*.021)+.12*sin(su.x*.057+2.),max(uw.z,1e-4),left,whole*smoothstep(38.,12.,d));let cordT=normalize(uw.xy+vec2f(1e-6,0.))*cd.x;
  // the snow leans: wide is what the light inside it still sees, all is what the eye sees
- let trT=still_(tr.xy,.03,.17)*(1.+1.5*high);let wide=broad+heapT+chopT*.5+trT;let all_=wide+still_(chopT*.5+grainT+rib,.05,.24)+cordT;o.n=normalize(G+vec3f(all_,0.));o.soft=normalize(G+vec3f(wide+cordT*.39,0.));
+ let trT=still_(tr.xy,.03,.17)*(1.+1.5*high);let wide=broad*(1.-icy)+ice_*icy+heapT+chopT*.5+trT;let all_=wide+still_(chopT*.5+grainT+rib,.05,.24)+cordT;o.n=normalize(G+vec3f(all_,0.));o.soft=normalize(G+vec3f(wide+cordT*.39,0.));
  // relief too small for the shade maps: what leans to the sun is lighter, what lies behind a lump is darker, in the sun and in the shade
- let clear_=smoothstep(.16,.027,px);let raked=eased_((dot(chopT+grainT+rib+tr.xy*(.35+.65*wild),ld)*1.32+(chop.b-.47)*stir*.42+(tex.b-.43)*.16*wild)*clear_+dot(heapT,ld)*1.47*smoothstep(.26,.056,px),.72,.47)*(.67+.59*smoothstep(.276,.375,L.z));
- var shade=0.;let trench=clamp(-tr.z/.035,0.,1.);let hollow=smoothstep(.59,.10,chop.b*.7+heap.b*.3)*churn;
+ let clear_=smoothstep(.16,.027,px);let raked=eased_((dot(chopT+grainT+rib+tr.xy*(.35+.65*wild),ld)*1.32+(chop.b-.47)*stir*.42+(tex.b-.43)*.16*wild)*clear_+dot(heapT,ld)*1.47*smoothstep(.26,.056,px),.72,.47)*(.67+.59*smoothstep(.276,.375,L.z))*(1.-.42*lose);
+ var shade=0.;let trench=clamp(-tr.z/mix(.035,.085,lose),0.,1.);let hollow=smoothstep(.59,.10,chop.b*.7+heap.b*.3)*churn;
  if(SNOWQ>0){var b=0.;if(clear_>.01&&d<60.){for(var i=0;i<2;i++){let r=select(.03,.071,i==1);b=max(b,(sn_(2,(hit+ld*r)/4.6,ga/4.6,gb/4.6).b-chop.b)*stir*.14-rise*r*.66);}b=smoothstep(.001,.02,b)*clear_*(.35+.7*smoothstep(.08,.5,rise));}
-  if(SNOWQ>1&&px<.23){let q=sn_(2,tn_(p+ld*.127)/9.7+.37,ta/9.7,tb/9.7).b-heap.b-rise*.109;b=max(b,smoothstep(.012,.124,q)*smoothstep(3.,16.,d)*smoothstep(.08,.45,rise)*smoothstep(.23,.043,px)*min(stir+wild*.35,1.));}shade=b;}
+  if(SNOWQ>1&&px<.23){let q=sn_(2,tn_(p+ld*.127)/9.7+.37,ta/9.7,tb/9.7).b-heap.b-rise*.109;b=max(b,smoothstep(.012,.124,q)*smoothstep(3.,16.,d)*smoothstep(.08,.45,rise)*smoothstep(.23,.043,px)*min(stir+wild*.35,1.));}shade=b*(1.-.65*lose);}
  if(SNOWQ>0&&d<31.&&F.free[1].w>.5){var b=0.;for(var i=0;i<3;i++){let r=array<vec2f,3>(vec2f(.07,.014),vec2f(.16,.026),vec2f(.34,.048))[i];b=max(b,smoothstep(0.,r.y,bank_(p+ld*r.x,ga,gb)-tr.z-rise*r.x));}shade=max(shade,b*smoothstep(31.,19.,d)*(1.-.8*depth));}
  // the slopes beside the piste: long drifts, their overhanging crests drawn by the sun, wind-blown hollows with a shine
  var lit_=0.;var shine=0.;let hill=smoothstep(10.,21.,-ins+deep*30.)*smoothstep(2300.,1050.,d);if(hill>.01&&SNOWQ>0){let q=vec2f(dot(p,WDIR),dot(p,WSIDE))+slow.rb*3.4;let to=vec2f(dot(ld,WDIR),dot(ld,WSIDE));let r=min(foot*.92+.32,3.6);let lv=log2(max(foot*22.,6.))+res-10.;let c=vec2f(1./117.,1./37.);let h0=textureSampleLevel(tGN,sW,q*c,SNOW_+1,lv).b;let sl=(textureSampleLevel(tGN,sW,(q+to*r)*c,SNOW_+1,lv).b-h0)*.72/r*smoothstep(2.8,.16,foot)*(slow.r*.92+.39);
@@ -93,9 +100,11 @@ fn snowAt(P:vec3f,G:vec3f,V:vec3f,su:vec2f,ins:f32,deep:f32,d:f32,j:f32,bl:f32,u
  let turned_=1.+eased_(dot(mix(o.soft.xy,o.n.xy,.5+.5*gr)-G.xy*.75,ld),.46,.20)*mix(1.1,2.1,gr);let cave=(1.-trench*.55)*mix(1.,min(slab.b*.15+.9,1.),mid)*mix(1.,min(tex.b*.35+.8,1.),wild*near)*mix(1.,min(chop.b*.44+heap.b*.2+.69,1.08),churn);o.open=rebound_(cave)*turned_*(1.+raked*.8);
  // colour: hardly any. old snow is greyer than new, polished snow bluer
  let tint=slow.r*.6+part.r*.4;let pack=(smoothstep(.33,.68,slow.b+(part.r-.5)*.18)-.5)*.24*gr*mid*(1.-used);let glaze=(smoothstep(.18,.77,slow.g)*.32+.17+tr.w*.24)*gr*near;
- o.alb=mix(mix(OLDSNOW,NEWSNOW,tint*.6+.4),mix(mix(OLDSNOW,NEWSNOW,clamp((tint+(tex.b-.3)*.7)*.6,0.,1.)),vec3f(.735,.772,.802),scraped*.55),gr)*(1.+pack*.35)*mix(vec3f(1.),vec3f(.955,.974,.988),max(min(trench*.6+hollow*.3,1.),glaze*.6))*(1.+cd.y);
- let polish=max(max(max(scraped,-4.*pack),crusted*wild*.76)*(1.-.9*used),shine);o.rough=clamp(mix(mix(.80,.72,gr),.44,polish)+(tex.b-.4)*.3,.30,.95);
- o.glint=crystals(hit,V,o.n,px,d)*2.6*(1.-.6*scraped);return o;}
+ o.alb=mix(mix(OLDSNOW,NEWSNOW,tint*.6+.4),mix(mix(OLDSNOW,NEWSNOW,clamp((tint+(tex.b-.3)*.7)*.6,0.,1.)),vec3f(.735,.772,.802),scraped*.55),gr)*(1.+pack*.35*(1.-icy))*mix(vec3f(1.),vec3f(.955,.974,.988),max(min(trench*.6+hollow*.3,1.),glaze*.6))*(1.+cd.y);
+ // blue ice: the light goes in deep, only what the edges have ground to dust is white. darker than any snow, so that it is seen from far
+ let old_=smoothstep(.42,.72,part.g*.55+fine.r*.45);let dusty=clamp(score*.62+smoothstep(.50,.78,slow.b*.4+fine.b*.6)*.32*near+used*.30,0.,1.);o.alb=mix(o.alb,mix(mix(vec3f(.115,.270,.400),vec3f(.250,.425,.550),old_),vec3f(.68,.76,.83),dusty*.8),icy*.95);o.alb=mix(o.alb,vec3f(.955,.950,.945),lose*.8*(1.-used*.5))*(1.-.075*gr*(1.-icy));
+ let polish0=max(max(max(scraped,-4.*pack),crusted*wild*.76)*(1.-.9*used),shine);o.rough=clamp(mix(mix(.80,.72,gr),.44,polish0)+(tex.b-.4)*.3,.30,.95);o.rough=mix(o.rough,mix(.235,.55,dusty),icy);o.open=mix(o.open,1.,icy*.7);o.sun=mix(o.sun,max(o.sun,.92*self_),icy*.8);
+ o.glint=crystals(hit,V,o.n,px,d)*2.6*(1.-.6*scraped)*(1.-.93*icy)*(1.+1.5*lose);return o;}
 // snow that runs along the ground in the wind, in ribbons
 fn drifting(p:vec2f,V:vec3f,G:vec3f,d:f32,a:vec2f,b:vec2f)->f32{if(SNOWQ<2||F.free[3].x<.01){return 0.;}let q=vec2f(dot(p,WDIR),dot(p,WSIDE));let t=F.t.x;let bend=sin(q.x/31.-t*.21+sin(q.y/23.)*1.3)*1.5+sin(q.x/11.7+q.y/8.3-t*.5)*.42;let e=max(length(a),length(b));
  let n1=textureSampleLevel(tGN,sW,vec2f(q.x/46.-t*.34,(q.y+bend)/5.2),SNOW_+4,max(log2(e/5.2)+10.,0.)).r;let n2=textureSampleLevel(tGN,sW,vec2f(q.x/21.-t*.86,(q.y+bend)/1.7),SNOW_+4,max(log2(e/1.7)+10.,0.)).g;let gust=smoothstep(.42,.70,textureSampleLevel(tGN,sW,p/330.-WDIR*t*.021,SNOW_+4,2.).r);
@@ -142,9 +151,9 @@ fn kicker(o:VO)->FO{let kd=i32(o.a.w*.1+.02);let f=o.a.w-f32(kd)*10.;var q=o;let
  else{fo=sawn(q);}return fo;}
 `;
 // what a fall leaves on him here is snow, not the dust of a road
-export const snowy_=(l,s)=>{if(l!=='rider')return s;const a='select(vec3f(.245,.205,.158),vec3f(.128,.114,.097),o.id==1u)*(.62+.76*f)';if(s.split(a).length!==2)throw new Error('snow: the dust of a fall is another now');return s.replace(a,()=>'vec3f(.80,.83,.88)*(.80+.24*f)')};
+export const snowy_=(l,s)=>{if(l!=='rider')return s;const a='select(vec3f(.245,.205,.158),vec3f(.128,.114,.097),o.id==1u)*(.62+.76*f)';if(s.split(a).length!==2)throw new Error('snow: the dust of a fall is another now');const b='*carS(o.w);soft_=select(';if(s.split(b).length!==2)throw new Error('snow: his sunlight is another now');return s.replace(a,()=>'vec3f(.80,.83,.88)*(.80+.24*f)').replace(b,()=>'*carS(o.w)*puffS(o.w);soft_=select(')+PUFFS};
 export const kickers=(l,s)=>{if(l!=='world')return s;const swap=(a,b)=>{if(s.split(a).length!==2)throw new Error('snow: not there exactly once: '+a);s=s.replace(a,()=>b)};
   // what is an entry cannot be called from inside, so both get a part that can
   for(const[e,n]of[['fsSnow','snowy'],['fsCut','sawn']]){const v=s.match(new RegExp(`@fragment fn ${e}\\((\\w+):VO\\)->FO\\{`))?.[1];swap(`@fragment fn ${e}(${v}:VO)->FO{`,`@fragment fn ${e}(${v}:VO)->FO{return ${n}(${v});}\nfn ${n}(${v}:VO)->FO{`)}swap('return greyed(o,.34);','return kicker(o);');return 'diagnostic(off,derivative_uniformity);\n'+s.replace('\n// gulls: thirteen',()=>KICKER+'\n// gulls: thirteen')};   // a face of a ramp is one face all over a triangle, so its branches do no harm to how fast things change from dot to dot
 // puts it into the shaders of a run: shaders:(l,s)=>snowed(l,air(l,s,{})). first: the layer of its first sheet
-export const snowed=(l,s)=>l!=='world'?s:s.replace('\n// gulls: thirteen',()=>SNOW+'\n// gulls: thirteen');
+export const snowed=(l,s)=>l!=='world'?s:s.replace('\n// gulls: thirteen',()=>KIND()+SNOW+'\n// gulls: thirteen');

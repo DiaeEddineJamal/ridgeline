@@ -29,7 +29,7 @@ struct PMO{@builtin(position) p:vec4f,@location(0) q:vec2f,@location(1) @interpo
  let lim=sat((W_.now.z-r/z/T)/(W_.now.z*.45));tau*=lim*lim*(3.-2.*lim);if(W_.him.w>0.){let b=W_.him.xyz-F.cam.xyz;let L=length(b);let u=b/L;let al=dot(D,u);tau*=1.-.78*(1.-smoothstep(W_.him.w*.35,W_.him.w,length(D-u*al)))*(1.-smoothstep(L-.6,L+.1,al));}
  if(tau<.004){return o;}
  o.p=F.vp*vec4f(P+X*q.x*hl+Y*q.y*r,1.);o.q=q;let above=P.z-gz;let hi=mix(smoothstep(0.,.6,above),smoothstep(.3,1.,above+(k.z-.5)*.9),bulk);
- o.a=vec4f(tau,k.z,1.,hl/r);o.sun=vec4f(F.sunE.rgb*open_(vec3f(P.xy,gz+.1),j)*(on_(mu)*SUNP+SUNQ)*mix(mix(.72,.50,bulk),mix(1.,1.4,bulk),hi),bulk);o.sky=vec4f(up*mix(1.02,1.08,hi)+F.sunE.rgb*vec3f(.034,.040,.050),f);o.s=vec4f(dot(F.sun.xyz,X),dot(F.sun.xyz,Y),0.,r);return o;}
+ o.a=vec4f(tau,k.z,1.,hl/r);o.sun=vec4f(F.sunE.rgb*open_(vec3f(P.xy,gz+.1),j)*puffS(P)*(on_(mu)*SUNP+SUNQ)*mix(mix(.72,.50,bulk),mix(1.,1.4,bulk),hi),bulk);o.sky=vec4f(up*mix(1.02,1.08,hi)+F.sunE.rgb*vec3f(.034,.040,.050),f);o.s=vec4f(dot(F.sun.xyz,X),dot(F.sun.xyz,Y),0.,r);return o;}
 // threads drawn out along the way it flies. long: how much longer than wide the puff is
 fn wisp(q:vec2f,long:f32,s:f32,fine:bool)->f32{let r2=dot(q,q);let u=vec2f(q.x*long,q.y);let a=vn2(vec2f(u.x*1.15+s*61.,u.y*2.3+s*17.));var b=.5;if(fine){b=vn2(vec2f(u.x*3.1+s*23.,u.y*5.2+s*83.));}return smoothstep(.10,1.,a*.62+b*.46+(1.-r2)*.34-.2)*smoothstep(1.,0.,r2);}
 @fragment fn fsM_(o:PMO)->@location(0) vec4f{let r2=dot(o.q,o.q);if(r2>=1.){discard;}
