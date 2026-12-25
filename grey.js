@@ -24,8 +24,8 @@ export function grey({ground,kind,shade,rows,blocks=[],sun,sunE,Es,low=[.30,.30,
   return{WJ:{sun,sunE,Es,ns,mesh:{far:{off:off[0],n:F.length/12,stride:48,ioff:off[1],ni:X.length}},inst:{},sky:{off:off[2],w:SW,h:SH},env:{off:off[3],w:EW,h:EH,layers:ns*6}},WB:B.buffer,LJ:{ds:Math.ceil(path.len),n:2,u:[-3.6,3.6],h:[.22,1.25],light:btoa(t)}}}
 // ---------- one plain surface for land, boxes and ramps, with a line every two metres and a stronger one every twenty, to see speed and height by. under whoever flies lies a dark spot (F.mate[1]: where, how wide, how dark)
 export const plain=(l,s)=>{const swap=(a,b)=>{if(s.split(a).length!==2)throw new Error('grey: not in the shaders ('+l+'): '+a);s=s.replace(a,()=>b)};
-  // on snow the wheels and what holds them are gone (F.mate[0].x)
-  if(l==='rider'){swap('o.p.z*=o.p.w/(o.p.w+bk);return o;}','o.p.z*=o.p.w/(o.p.w+bk);if(F.mate[0].x>.5&&(o.id==7u||o.id==8u)){o.p=vec4f(0.,0.,2.,1.);}return o;}');swap('@vertex fn vsS(@builtin(vertex_index) i:u32)->@builtin(position) vec4f{','@vertex fn vsS(@builtin(vertex_index) i:u32)->@builtin(position) vec4f{let id_=u32(rst[i].w+.5);if(F.mate[0].x>.5&&(id_==7u||id_==8u)){return vec4f(0.,0.,2.,1.);}');return s}
+  // on snow the longboard is gone, and the pucks on his gloves (F.mate[0].x)
+  if(l==='rider'){swap('o.p.z*=o.p.w/(o.p.w+bk);return o;}','o.p.z*=o.p.w/(o.p.w+bk);if(F.mate[0].x>.5&&o.id>5u&&o.id<11u){o.p=vec4f(0.,0.,2.,1.);}return o;}');swap('@vertex fn vsS(@builtin(vertex_index) i:u32)->@builtin(position) vec4f{','@vertex fn vsS(@builtin(vertex_index) i:u32)->@builtin(position) vec4f{let id_=u32(rst[i].w+.5);if(F.mate[0].x>.5&&id_>5u&&id_<11u){return vec4f(0.,0.,2.,1.);}');return s}
   if(l!=='world')return s;const a=s.indexOf('@fragment fn fsFar(o:VO)->FO{'),b=s.indexOf('\n// gulls: thirteen',a);if(a<0||b<0)throw new Error('grey: no fsFar');
   s=s.slice(0,a)+`fn rule_(x:f32,e:f32,w:f32)->f32{let f=abs(fract(x-.5)-.5);return 1.-smoothstep(0.,1.,(f-w)/max(e,1e-4));}
 fn greyed(o:VO,g:f32)->FO{let L=F.sun.xyz;let E=F.sunE.rgb;let N=normalize(o.n);let P=o.w;let e=fwidth(o.a.xy)*F.cF.w;near_(F.brd.x,.5);
