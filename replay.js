@@ -88,12 +88,17 @@ export class Clip{
   at(T){const i=this.index(T),A=this.f[i],B=this.f[i+1],f=B&&B.T-A.T<.2?clamp((T-A.T)/(B.T-A.T),0,1):0;const a=this.raw(i),b=f?this.raw(i+1):undefined,o=blend(a,b,f);if(b?.down&&a.down){const p=a.down.sim.Q,q=b.down.sim.Q,r=o.down.sim.Q;for(let j=0;j<p.length;j+=7){let d=0,l=0;for(let k=0;k<4;k++)d+=p[j+k]*q[j+k];for(let k=0;k<4;k++){r[j+k]=p[j+k]+((d<0?-q[j+k]:q[j+k])-p[j+k])*f;l+=r[j+k]**2}l=Math.sqrt(l)||1;for(let k=0;k<4;k++)r[j+k]/=l}}return o}
 }
 
+const RAIL=4.78;   // how far out the low walls stand (RUN.RAIL)
 // ---------- the ground, for whoever stands about with a camera
 class Land{
-  // wall: how far off the rock beside the road is, every two metres. things: trunks and poles [x, y, , top, radius]. both from the world as it was built (main.js), ramps: of this ride
-  constructor(path,{wall,things=[],ramps=[]}={}){Object.assign(this,{path,wall,ramps});this.all=things;this.things=[]}
+  // wall: how far off the rock beside the road is, every two metres. things: trunks and poles [x, y, , top, radius]. town: the houses, as they are drawn. all from the world as it was built (main.js). ramps: of this ride
+  constructor(path,{wall,things=[],ramps=[],town}={}){Object.assign(this,{path,wall,ramps,town});this.houses=new Map();this.all=things;this.things=[]}
   // only what stands near this ride
-  around(P,far=120){this.things=this.all.filter(t=>P.some(p=>abs(t[0]-p[0])<far&&abs(t[1]-p[1])<far))}
+  around(P,far=120){this.things=this.all.filter(t=>P.some(p=>abs(t[0]-p[0])<far&&abs(t[1]-p[1])<far));
+    // the walls of the houses: which square metres they stand on, and from how high to how high. along the edges of every triangle is enough, since whoever looks into a house looks through its wall
+    const T=this.town,H=this.houses;if(!T||!P.length)return;const{V,I}=T,x0=min(...P.map(p=>p[0]))-75,x1=max(...P.map(p=>p[0]))+75,y0=min(...P.map(p=>p[1]))-75,y1=max(...P.map(p=>p[1]))+75;for(let t=0;t+2<I.length;t+=3){const a=I[t]*12;if(V[a]<x0||V[a]>x1||V[a+1]<y0||V[a+1]>y1)continue;for(let e=0;e<3;e++){const p=I[t+e]*12,q=I[t+(e+1)%3]*12,dx=V[q]-V[p],dy=V[q+1]-V[p+1],dz=V[q+2]-V[p+2],n=Math.ceil(hypot(dx,dy)/.6)||1;if(n>200)continue;for(let i=0;i<=n;i++){const f=i/n,k=floor(V[p]+dx*f)*1e5+floor(V[p+1]+dy*f),z=V[p+2]+dz*f,h=H.get(k);if(!h)H.set(k,[z,z]);else{if(z<h[0])h[0]=z;if(z>h[1])h[1]=z}}}}}
+  // something of a house there
+  built(x,y,z,low=.2){const h=this.houses.get(floor(x)*1e5+floor(y));return!!h&&h[1]-h[0]>.7&&z>h[0]-.3&&z<h[1]+low}
   // where a place is as seen from the road, s: a guess. the nearest leg of the road counts
   find(x,y,s){const P=this.path;let p;for(let i=0;i<3;i++){p=P.at(s);const d=(x-p.x)*sin(p.h)+(y-p.y)*cos(p.h);s+=clamp(d,-25,25)}p=P.at(s);return{s,u:(x-p.x)*cos(p.h)-(y-p.y)*sin(p.h),p}}
   high({s,u,p}){let z=p.z+(abs(u)<RHW?crown(u)-drop(s):profile(s,u));if(abs(u)<RHW+1)for(const q of this.ramps||[])if(s>q.s-.3&&s<q.s+q.len+.4&&abs(u-(q.u||0))<q.w+.4)z+=q.h*clamp((s-q.s)/q.len+.25,0,1);return z}
@@ -101,10 +106,14 @@ class Land{
   room(s,o){if(this.path.under(s)>0)return BORE-1.1;const l=this.wall?.[o>0?'R':'L'],i=clamp(s/2|0,0,(l?.length||1)-1);return l?min(l[i],l[max(0,i-1)],l[min(l.length-1,i+1)])-.9:99}
   half(s){return RHW+extra(s)}
   // 0: a good place for a camera. low: how high over the ground it has to be
-  stand(at,s,low=.3){const q=this.find(at[0],at[1],s),g=this.high(q);let bad=0;if(at[2]<g+low)bad+=1+(g+low-at[2]);if(abs(q.u)>this.room(q.s,q.u))bad+=2+abs(q.u)-this.room(q.s,q.u);if(this.path.under(q.s)>0&&at[2]>q.p.z+3.6)bad+=3;for(const t of this.things)if(at[2]<t[3]+1.2){const d=hypot(at[0]-t[0],at[1]-t[1]);if(d<t[4]+1.5)bad+=t[4]+1.5-d+.5}return bad}
+  stand(at,s,low=.3){const q=this.find(at[0],at[1],s),g=this.high(q);let bad=0;if(at[2]<g+low)bad+=1+(g+low-at[2]);if(abs(q.u)>this.room(q.s,q.u))bad+=2+abs(q.u)-this.room(q.s,q.u);if(this.path.under(q.s)>0&&at[2]>q.p.z+3.6)bad+=3;for(const t of this.things)if(at[2]<t[3]+1.2){const d=hypot(at[0]-t[0],at[1]-t[1]);if(d<t[4]+1.5)bad+=t[4]+1.5-d+.5}if(this.houses.size)for(const[i,j]of[[0,0],[1,0],[-1,0],[0,1],[0,-1]])if(this.built(at[0]+i,at[1]+j,at[2],.6))bad+=1;
+    // the arches one flies through: under them, and not into them
+    for(const c of RUN.ARCHES||[])if(abs(q.s-c.at)<2.6&&(abs(q.u-c.u)>c.w-1&&abs(q.u-c.u)<c.w+3||at[2]-q.p.z>c.hi-1)&&at[2]-q.p.z<c.hi+3)bad+=3;return bad}
   // how much of the way from the camera to him is shut: 0 to 1
-  shut(at,to,s0,s1,cars=[]){const n=12,L=hypot(to[0]-at[0],to[1]-at[1],to[2]-at[2]);let bad=0;for(let i=1;i<n;i++){const k=i/n;if((1-k)*L<.9)break;const x=[0,1,2].map(j=>at[j]+(to[j]-at[j])*k),q=this.find(x[0],x[1],s0+(s1-s0)*k),g=this.high(q);if(x[2]<g+.06||abs(q.u)>this.room(q.s,q.u)+.7&&x[2]<g+9)bad+=1/3}
-    const dx=to[0]-at[0],dy=to[1]-at[1],l=dx*dx+dy*dy||1;for(const t of this.things){const k=((t[0]-at[0])*dx+(t[1]-at[1])*dy)/l;if(k<=0||k>=1)continue;const z=at[2]+(to[2]-at[2])*k;if(z>t[3]+1)continue;const d=hypot(at[0]+dx*k-t[0],at[1]+dy*k-t[1]),tree=/^(tree|fir)/.test(t[5])?1.1:.12;if(d<t[4]+tree)bad+=.5}
+  shut(at,to,s0,s1,cars=[]){const n=12,L=hypot(to[0]-at[0],to[1]-at[1],to[2]-at[2]);let bad=0,was=null;for(let i=0;i<n;i++){const k=i/n;if((1-k)*L<.9)break;const x=[0,1,2].map(j=>at[j]+(to[j]-at[j])*k),q=this.find(x[0],x[1],s0+(s1-s0)*k),g=this.high(q);if(i&&(x[2]<g+.06||abs(q.u)>this.room(q.s,q.u)+.7&&x[2]<g+9))bad+=1/3;
+      // over a low wall beside the road, or against it
+      if(RUN.RAIL&&was){const a=abs(was.u)-RAIL,b=abs(q.u)-RAIL;if(a*b<0&&was.u*q.u>0){const f=a/(a-b),s=was.s+(q.s-was.s)*f,R=RUN.RAIL(s,q.u>0?1:-1);if(R&&was.z+(x[2]-was.z)*f<this.path.at(s).z+R[2]+.12)bad+=1}}was={s:q.s,u:q.u,z:x[2]}}
+    const dx=to[0]-at[0],dy=to[1]-at[1],l=dx*dx+dy*dy||1;if(this.houses.size)for(let i=.5;i<L-1.2&&bad<1;i+=.7){const k=i/L;if(this.built(at[0]+dx*k,at[1]+dy*k,at[2]+(to[2]-at[2])*k,0))bad+=.5}for(const t of this.things){const k=((t[0]-at[0])*dx+(t[1]-at[1])*dy)/l;if(k<=0||k>=1)continue;const z=at[2]+(to[2]-at[2])*k;if(z>t[3]+1)continue;const d=hypot(at[0]+dx*k-t[0],at[1]+dy*k-t[1]),tree=/^(tree|fir)/.test(t[5])?1.1:.12;if(d<t[4]+tree)bad+=.5}
     for(const c of cars){const k=((c.P[0]-at[0])*dx+(c.P[1]-at[1])*dy)/l;if(k>0&&k<1&&hypot(at[0]+dx*k-c.P[0],at[1]+dy*k-c.P[1])<1.7&&at[2]+(to[2]-at[2])*k<c.P[2]+1.5)bad+=.5}return min(1,bad)}
 }
 
@@ -116,7 +125,7 @@ export class Film{
   // world: {path, wall, things}. calm: no slow motion, for whoever asked the system for less movement
   constructor(clip,world,{calm=false}={}){this.clip=clip;this.calm=calm;const path=this.path=world.path;path.round?.(!!clip.raw(0).ring);const land=this.land=new Land(path,{...world,ramps:clip.raw(0).ramps||[]});
     // where he is, thirty times a second. C: the middle of him, which stays where it is however he turns
-    this.way=[];let n=-1e9;for(let i=0;i<clip.f.length;i++){if(clip.f[i].T-n<.03&&i<clip.f.length-1)continue;n=clip.f[i].T;const v=clip.raw(i),D=v.down;this.way.push({T:n,C:D?D.P.map((x,j)=>x+(j===2?.15:0)):v.r.P.map((x,j)=>x+v.r.up[j]*.85),s:v.r.s,u:v.r.u,v:v.v,w:v.wing?1:0,cars:(v.cars||[]).map(c=>({P:c.P})),mates:(v.mates||[]).map(m=>m.r.P)})}
+    this.way=[];let n=-1e9;for(let i=0;i<clip.f.length;i++){if(clip.f[i].T-n<.03&&i<clip.f.length-1)continue;n=clip.f[i].T;const v=clip.raw(i),D=v.down;this.way.push({T:n,C:D?D.P.map((x,j)=>x+(j===2?.15:0)):v.r.P.map((x,j)=>x+v.r.up[j]*.85),s:v.r.s,u:v.r.u,v:v.v,w:v.wing?1:0,air:v.air||v.wing?1:0,cars:(v.cars||[]).map(c=>({P:c.P})),mates:(v.mates||[]).map(m=>m.r.P)})}
     land.around(this.way.filter((_,i)=>i%15===0).map(q=>q.C));this.shots=[];this.cut();
     // the way time runs, worked out once: how many seconds of film each hundredth of the moment takes
     this.clock=[];let t=0;for(const s of this.shots){s.from=t;const m=Math.ceil((s.b-s.a)*100);for(let i=0;i<m;i++){const T=s.a+(s.b-s.a)*i/m;this.clock.push([t,T]);t+=(s.b-s.a)/m/this.rate(T)}s.end=t}this.clock.push([t,this.shots.at(-1).b]);this.len=t}
@@ -130,7 +139,7 @@ export class Film{
   // what comes after another moment has begun belongs to that one: a jump just before the cliff ends at its edge
   cut(){const{kind,t0,t1,a}=this.clip,over=kind==='flight'?null:this.way.find(q=>q.T>t1&&(q.w||RUN.LIP&&q.s>RUN.LIP-2&&this.way[0].s<RUN.LIP)),b=min(this.clip.b,over?max(over.T-.1,t1+.7):1e9),A=t1-t0,add_=(from,to,...ways)=>{from=max(from,a+.05);to=min(to,b-.02);const was=this.shots.at(-1);if(was)from=max(from,was.b);if(to-from<.25){if(was&&to>was.b)was.b=to;return}this.shots.push(this.best(from,to,ways))};
     if(kind==='flight'){add_(t0-1.7,t0+.9,this.edge(t0));add_(t0+.9,t0+4.3,this.wing(1));add_(t1-4.4,t1-1.5,this.wing(-1));add_(t1-1.5,t1+.8,this.low(t1,.55));add_(t1+.8,b,this.far(t1+.8,b))}
-    else if(kind==='carve'){add_(t0-1.6,t0-.1,this.lead());add_(t0-.1,t1+.35,this.low(t1,.30),this.side());add_(t1+.35,b,this.far(t1+.35,b),this.side())}
+    else if(kind==='carve'){const low=this.way.findLast(q=>q.air&&q.T<t0+.3)?.T??-1e9;/* not out of the jump before it */add_(max(t0-1.6,low+.1),t0-.1,this.lead());add_(max(t0-.1,low+.1),t1+.35,this.low(t1,.30),this.side());add_(t1+.35,b,this.far(t1+.35,b),this.side())}
     else if(kind==='fall'){add_(t0-1.8,t0-.15,this.side(),this.lead());add_(t0-.15,t0+1.5,this.low(t0+.7,.45),this.side());add_(t0+1.5,b,this.far(t0+1.5,b),this.side())}
     else{add_(t0-2.2,t0-.45,this.lead());add_(t0-.45,t1-min(.42,A*.38),this.side());add_(t1-min(.42,A*.38),t1+.46,this.low(t1,.42));add_(t1+.46,b,this.far(t1+.46,b))}
     if(!this.shots.length)this.shots.push({a:a+.05,b:b-.02,...this.behind()[0]})}
@@ -151,7 +160,7 @@ export class Film{
   // beside the edge of the cliff: he comes, and goes out over it
   edge(t){const o=[],s=RUN.LIP??this.s(t);for(const x of[4.2,-4.2,5.8,-5.8,3,-3])for(const d of[-1.5,-4])o.push({name:'edge',s:()=>s+d,at:(at=>()=>at)(this.spot(s+d,this.u(t,.2)+x,.7)),wide:4.6,up:.4});return o}
   // flies along with him under the wing. o_: 1 beside and a little behind, so that one sees where he is going, -1 ahead of him and lower, with the mountain he came from behind him
-  wing(o_){const o=[];for(const w of[1,-1])for(const[a,b,z]of o_>0?[[-13,4,3.2],[-11,7,2.4],[-15,2,4.5]]:[[14,6,-1.5],[11,9,0],[16,3,1.5]])o.push({name:o_>0?'beside':'ahead',s:T=>this.s(T)+a,low:1.6,at:T=>{const s=this.s(T,.4)+a,p=place(this.path,s,this.u(T,.6)+w*b,0),g=this.land.high(this.land.find(p[0],p[1],s));p[2]=max(g+1.8,this.C(T,.4)[2]+z);return p},wide:o_>0?6.6:7.2,up:2.6});return o}
+  wing(o_){const o=[];for(const w of[1,-1])for(const[a,b,z]of o_>0?[[-13,4,3.2],[-11,7,2.4],[-15,2,4.5]]:[[14,6,-1.5],[11,9,0],[16,3,1.5]])o.push({name:o_>0?'beside':'ahead',s:T=>this.s(T)+a,low:1.6,at:T=>{const s=this.s(T,.4)+a,p=place(this.path,s,this.u(T,.6)+w*b,0),g=this.land.high(this.land.find(p[0],p[1],s));p[2]=max(g+1.8,this.C(T,.4)[2]+z);return p},wide:7.5,up:2.3});return o}
   behind(){return[[4.8,1.9],[6,2.6]].map(([D,h])=>({name:'behind',s:T=>this.s(T)-D,at:T=>{const s=this.s(T)-D,H=this.land.half(s),u=clamp(this.u(T)*.7,-H,H),p=this.spot(s,u,0);p[2]=max(p[2]+h,this.C(T,.3)[2]+h-.9);return p},wide:3.2,up:.1}))}
   // the camera at a second of the ride. wide: how many metres to either side of him the picture shows, so a lens for every distance. a picture that is higher than wide shows less at the sides and more above and below
   camera(T,shot,aspect=16/9,t=T){const q=this.shots[shot],at=q.at(T).slice(),k=(T-q.a)/(q.b-q.a||1),c=this.C(T,q.name==='low'?.07:.12),to=[c[0],c[1],c[2]+q.up],d=sub(to,at),D=hypot(...d)||1;let w=q.wide*(1-(q.slowly||.05)*k)/D;w=clamp(w,.10,q.near||.72);w*=(aspect/(16/9))**(aspect<16/9?.45:.7);
