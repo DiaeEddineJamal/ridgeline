@@ -68,7 +68,7 @@ fn litSnow(q:Snow,P:vec3f,G:vec3f,V:vec3f,li:vec3f,vis:f32,o_:f32)->vec4f{let L=
  let am=q.alb*li*mix(BLUE,vec3f(.88,.97,1.20),sat(q.sun*vis*w1.g*1.7))*(env(q.n,0)/max(env(G,0),vec3f(1e-4)))*q.open*o_;let sp=envR(reflect(-V,q.n),q.rough)*envB(vec3f(.03),q.rough,nv)*sat(q.open)*o_;
  return vec4f(c+am+sp,shr(am+sp,c+am+sp));}
 // ---------- the snow itself. su: metres along the course and across it. ins: metres inside the edge of the piste, below 0 beside it. deep: 1 where nobody grooms or rides (the floor under a flight). d: how far off
-fn snowAt(P:vec3f,G:vec3f,V:vec3f,su:vec2f,ins:f32,deep:f32,d:f32,j:f32,bl:f32,uw:vec3f,X:vec2f,Y:vec2f)->Snow{let L=F.sun.xyz;let ld=normalize(L.xy+vec2f(1e-5));let p=P.xy;var o:Snow;
+fn snowAt(P:vec3f,G:vec3f,V:vec3f,su:vec2f,ins:f32,wild_:f32,d:f32,j:f32,bl:f32,uw:vec3f,X:vec2f,Y:vec2f)->Snow{let L=F.sun.xyz;let ld=normalize(L.xy+vec2f(1e-5));let p=P.xy;var o:Snow;let deep=wilds_(su,wild_);   // the lane down a valley floor is packed (snowkind.js)
  // what one dot covers, drawn out along the way he travels as long as the shutter stays open
  let mv_=F.cam.xy-F.camP.xy;let t=select(vec2f(1.,0.),mv_/max(length(mv_),1e-6),length(mv_)>1e-4);let n=vec2f(-t.y,t.x);let ga=t*max(max(abs(dot(X,t)),abs(dot(Y,t)))*F.cF.w,bl*.22);let gb=n*max(abs(dot(X,n)),abs(dot(Y,n)))*F.cF.w;let foot=max(length(ga),length(gb));let px=max(d*F.cR.w*F.cF.w,.0003);
  let ta=tn_(ga);let tb=tn_(gb);let near=smoothstep(120.,12.,d);let mid=smoothstep(700.,60.,d);let far=smoothstep(40.,260.,d)*smoothstep(5200.,1800.,d);let res=log2(f32(textureDimensions(tGN).x));
