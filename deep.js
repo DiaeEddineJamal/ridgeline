@@ -28,14 +28,15 @@ struct Net{at:vec4f,nets:array<vec4f,4>,e:vec4f}; // at: the picture from above:
 const DOTS_=${DOTS};
 fn at0(i:vec2i)->vec4f{let k=u32(i.y*DOTS_+i.x)*4u;return vec4f(bitcast<f32>(B_[k]),bitcast<f32>(B_[k+1u]),bitcast<f32>(B_[k+2u]),bitcast<f32>(B_[k+3u]));}
 fn at1(i:vec2i,n:i32)->vec4f{let k=u32((i.y+(2+n)*DOTS_)*DOTS_+i.x)*2u;return vec4f(unpack2x16float(B_[k]),unpack2x16float(B_[k+1u]));}
-fn trV(p:vec2f,cell:f32)->f32{let f=F.free[0];let i0=trkIn(0,p);var z=0.;if(i0>0.){z=textureSampleLevel(tSea,sL,(p-f.xy)/f.z+.5,0,max(log2(cell*.7/N_.e.y),0.)).z*i0;}let g=F.free[1];if(i0<1.&&g.w>.5){z+=textureSampleLevel(tSea,sL,(p-g.xy)/g.z+.5,1,max(log2(cell*.7/N_.e.z),0.)).z*(1.-i0);}return z;}
+// seen a little wider than a cell, and wider still in the coarser nets: a wall steeper than the net can follow would get teeth
+fn trV(p:vec2f,cell:f32)->f32{let f=F.free[0];let i0=trkIn(0,p);var z=0.;if(i0>0.){z=textureSampleLevel(tSea,sL,(p-f.xy)/f.z+.5,0,max(log2(cell*1.25/N_.e.y),0.)).z*i0;}let g=F.free[1];if(i0<1.&&g.w>.5){z+=textureSampleLevel(tSea,sL,(p-g.xy)/g.z+.5,1,max(log2(cell*1.25/N_.e.z),0.)).z*(1.-i0);}return z;}
 @vertex fn vsDeep(@location(0) c:vec2f,@builtin(instance_index) ii:u32)->VO{let g=N_.nets[ii];
  // toward its rim every second corner slides onto the one before it: there the net is the coarser one
  let m=smoothstep(.70,.94,max(abs(c.x),abs(c.y))/g.w);let k=mix(c,floor(c*.5)*2.,m);let p=g.xy+k*g.z;let t=clamp((p-N_.at.xy)/N_.at.w+.5,vec2f(.002),vec2f(.998))*${f1(DOTS)}-.5;let i=vec2i(floor(vec2f(t.x,t.y)));let f=t-floor(t);
  let e=vec2i(1,0);let a=mix(mix(at0(i),at0(i+e.xy),f.x),mix(at0(i+e.yx),at0(i+e.xx),f.x),f.y);let l=mix(mix(at1(i,0),at1(i+e.xy,0),f.x),mix(at1(i+e.yx,0),at1(i+e.xx,0),f.x),f.y);let n=mix(mix(at1(i,1),at1(i+e.xy,1),f.x),mix(at1(i+e.yx,1),at1(i+e.xx,1),f.x),f.y);
  let A=vec4f(a.y,a.z,n.w,a.w);let on=laid_(A);let R=F.free[0].w-1.;let r=distance(p,F.free[3].zw);let fade=1.-smoothstep(R-2.3,R-.35,r);
  // out there it lies a hair over the land, and where it may not lie it sinks under it
- let z=a.x+trV(p,g.z*(1.+m))*fade*N_.e.x*on+.004-.8*(1.-smoothstep(.05,.5,on))-.5*smoothstep(R-.05,R+.5,r);
+ let z=a.x+trV(p,g.z*(1.+m)*select(mix(1.,1.45,m),1.45,ii>0u))*fade*N_.e.x*on+.004-.8*(1.-smoothstep(.05,.5,on))-.5*smoothstep(R-.05,R+.5,r);
  return fin(vec3f(p,z),normalize(n.xyz),vec4f(A.xy,min(A.z,5.25),A.w),vec3f(0.),l);}
 @fragment fn fsDeep(o:VO)->FO{net_=1.;return snowy(o);}
 // the land of a snow run. o.a:`).replaceAll('DGATE',f1(RUN.GATE))};

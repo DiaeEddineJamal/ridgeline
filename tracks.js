@@ -5,11 +5,11 @@ import {snowAt,packed,KIND,depthOf} from './snowkind.js';
 import {Drifts,LAID,pieces,PIECE} from './drifts.js';
 const {min,max,abs,sin,cos,hypot,floor,round,ceil,exp,atan2,sign,PI,log2}=Math,clamp=(x,a=0,b=1)=>min(b,max(a,x)),mix=(a,b,t)=>a+(b-a)*t,sst=(a,b,x)=>{x=clamp((x-a)/(b-a));return x*x*(3-2*x)};
 // size: dots a side. span: metres across, ahead: how far before the camera its middle lies, turn: drawn every so many pictures
-export const WINDOWS=[{span:22,ahead:8,turn:1},{span:72,ahead:28,turn:2},{span:380,ahead:120,turn:6}],ALONE=[{span:40,ahead:15,turn:1}],STROKE=16,CAP=6144,CHUNK=64,GAP=.32,PATCH=12.288,WIDE=2.05;
+export const WINDOWS=[{span:22,ahead:8,turn:1},{span:72,ahead:28,turn:2},{span:380,ahead:120,turn:6}],ALONE=[{span:40,ahead:15,turn:1}],STROKE=16,CAP=6144,CHUNK=64,GAP=.32,PATCH=12.288;
 export const HEAD_TEXT=/*wgsl*/`
 struct Win{w:vec4f,t:vec4f}; // w: middle x, y, metres across, metres to a dot. t: time, after how many seconds wind has half filled a track (0: never), 1 in the finest window, the first sheet of what is worn
 @group(0) @binding(0) var<uniform> q:Win;@group(0) @binding(1) var s:sampler;@group(0) @binding(2) var sh:texture_2d_array<f32>;
-const WIDE=${WIDE};const TAU=6.2831853;
+const TAU=6.2831853;
 fn sqr(x:f32)->f32{return x*x;}
 fn hash3(p:vec2f)->vec3f{return fract(sin(vec3f(dot(p,vec2f(127.1,311.7)),dot(p,vec2f(269.5,183.3)),dot(p,vec2f(113.5,271.9))))*43758.5453);}
 fn hash1(p:vec2f)->f32{return fract(sin(dot(p,vec2f(127.1,311.7)))*43758.5453);}
@@ -19,52 +19,59 @@ fn onto(p:vec2f)->vec4f{let c=(p-q.w.xy)/q.w.z*2.;return vec4f(c.x,-c.y,0.,1.);}
 // ---------- strokes. a, b: half the width, the depth (metres), how far across it lies (0 to 1, and 2 more for a line that is old), to which side it heaps the snow (-1 left to 1 right), at its start and at its end. h: heading at both ends, metres since the board came down, when it was made
 export const STROKES=/*wgsl*/`${HEAD_TEXT}
 struct TO{@builtin(position) p:vec4f,@location(0) w:vec2f,@location(1) x:f32,@location(2) r:vec2f,@location(3) m:vec4f,@location(4) l:vec2f,@location(5) @interpolate(flat) old:f32};
+// what a board leaves, in metres: half the width of the floor, how broad the wall is that comes down to it, where the bank beside it has its top, and how broad that is. d: how deep. nothing in it is narrower than a dot
+fn shape_(w:f32,d:f32,sk:f32)->vec4f{let wall=.034+.72*d+q.w.w*.9;let bk=(.020+.34*d)*(1.+.45*sk)+q.w.w*.6;return vec4f(w,wall,w+.62*wall+.80*bk,bk);}
 @vertex fn vs(@builtin(vertex_index) i:u32,@location(0) e:vec4f,@location(1) a:vec4f,@location(2) b:vec4f,@location(3) h:vec4f)->TO{let x=f32((0x32u>>i)&1u);let y=f32((0x2cu>>i)&1u)*2.-1.;var o:TO;o.old=step(1.5,a.z);
  let m=mix(vec4f(a.xy,a.z-2.*o.old,a.w),vec4f(b.xy,b.z-2.*o.old,b.w),x);let hd=mix(h.x,h.y,x);let r=vec2f(cos(hd),-sin(hd));
  // a line narrower than two dots is drawn two dots wide and as much shallower
- let half=max(m.x*WIDE,q.w.w*2.2);let at=mix(e.xy,e.zw,x)+r*y*half;o.p=onto(at);o.w=at;o.x=y*WIDE;o.r=r;o.m=vec4f(half/WIDE,m.y*m.x*WIDE/half,m.z,m.w);o.l=vec2f(h.z+distance(e.xy,e.zw)*x,h.w);return o;}
-// across a track, in half widths from its middle: the bed, the two steel edges, the snow heaped up beside it. more of it lies on the side he pushes to, and there the bed is shallower
-fn across(x:f32,sk:f32,to:f32)->f32{let a=abs(x);let bed=(1.-smoothstep(mix(.58,.84,sk),1.05,a))*(1.-.50*to*clamp(x,-1.,1.))+(1.-sk)*.28*exp(-sqr((a-.84)/.10));return -bed;}
-fn heap(x:f32,sk:f32,to:f32)->f32{return exp(-sqr((abs(x)-1.28)/.24))*mix(.42,1.05,sk)*max(1.+.90*to*sign(x),.08);}
-fn bedd(x:f32)->f32{return 1.-smoothstep(.55,1.05,abs(x));}
-@fragment fn fs(o:TO)->@location(0) vec4f{let w=o.w;let r=normalize(o.r);let f=vec2f(-r.y,r.x);let sk=clamp(o.m.z,0.,1.);let fine=q.t.z;let oldie=o.old;
- let rag=uneven(w/1.13)*.16+uneven(w/.21)*(.10+.10*sk)+uneven(w/.031)*.06*fine;let broad=1.+(uneven(w/2.3+5.)*.62+uneven(w/.41)*.36)*mix(.25,1.,oldie);let x=o.x/broad+rag*sign(o.x);let half=o.m.x*broad;
+ let half=max(m.x,q.w.w);let g=shape_(half,m.y,clamp(m.z,0.,1.));let far=g.z+g.w*3.4+.03+.12*m.y+half*.12;let at=mix(e.xy,e.zw,x)+r*y*far;o.p=onto(at);o.w=at;o.x=y*far;o.r=r;o.m=vec4f(half,m.y*m.x/half,m.z,m.w);o.l=vec2f(h.z+distance(e.xy,e.zw)*x,h.w);return o;}
+// across a track, x in metres from its middle: a smooth floor, round walls, and the snow it has pushed out as a soft bank, steep inside and drawn out toward the open snow. most of it lies on the side he pushes to, and there the floor is shallower
+fn bed_(x:f32,g:vec4f)->f32{return 1.-smoothstep(g.x-.38*g.y,g.x+.62*g.y,abs(x));}
+fn rim_(x:f32,g:vec4f)->f32{let a=abs(x)-g.z;return exp(-sqr(a/(g.w*select(1.,1.75,a>0.))));}
+fn high(x:f32,g:vec4f,deep:f32,tall:f32,to:f32)->f32{return -bed_(x,g)*deep*(1.-.45*to*clamp(x/g.x,-1.,1.))+rim_(x,g)*tall*max(1.+.95*to*sign(x),.06);}
+@fragment fn fs(o:TO)->@location(0) vec4f{let w=o.w;let r=normalize(o.r);let f=vec2f(-r.y,r.x);let sk=clamp(o.m.z,0.,1.);let fine=q.t.z;let oldie=o.old;let d0=o.m.y;
+ // its edges wander a little, never in small teeth
+ let rag=(uneven(w/.93)*.9+uneven(w/.27)*.6)*(.010+.16*d0)+uneven(w/.075)*(.004+.03*d0)*fine;let broad=1.+(uneven(w/2.3+5.)*.62+uneven(w/.61)*.2)*mix(.22,.8,oldie);let x=o.x+rag*sign(o.x);let half=o.m.x*broad;
  // an old line breaks off here and there where others have crossed it
- let there=mix(1.,smoothstep(-.26,.05,uneven(w/3.1+11.)+uneven(w/.63)*.4),oldie);let age=select(0.,1.-exp(-max(q.t.x-o.l.y,0.)*.693/max(q.t.y,.01)),q.t.y>0.&&oldie<.5);let deep=o.m.y*(1.+.45*uneven(w/1.7))*there*(1.-.75*age);
- let h=vec2f(across(x,sk,o.m.w),heap(x,sk,o.m.w));let tall=min(deep,.030+.42*deep);var up=h.x*deep+h.y*tall;
- // in deep snow the bed is not pressed flat: it lies in soft lumps, and what was pushed out has slid back in here and there
- let soft_=smoothstep(.05,.10,o.m.y);up+=deep*soft_*bedd(x)*(uneven(w/.34)*.20+uneven(w/.13+3.)*.12);var g=r*(((across(x+.03,sk,o.m.w)-across(x-.03,sk,o.m.w))*deep+(heap(x+.03,sk,o.m.w)-heap(x-.03,sk,o.m.w))*tall)/.06/half);let bed=1.-smoothstep(.80,1.05,abs(x));let rim=exp(-sqr((abs(x)-1.28)/.24));var on=max(bed,rim*1.6);
+ let there=mix(1.,smoothstep(-.26,.05,uneven(w/3.1+11.)+uneven(w/.63)*.4),oldie);let age=select(0.,1.-exp(-max(q.t.x-o.l.y,0.)*.693/max(q.t.y,.01)),q.t.y>0.&&oldie<.5);let deep=d0*(1.+.30*uneven(w/1.7))*there*(1.-.75*age);
+ var g_=shape_(half,d0,sk);g_.y*=1.+oldie;g_.w*=1.+.6*oldie;let tall=min(deep,.008+.36*deep)*(1.+.55*sk)*(1.+.7*uneven(w/.52+2.))*(1.-.5*oldie);let e=.006+q.w.w*.3;
+ var up=high(x,g_,deep,tall,o.m.w);var g=r*((high(x+e,g_,deep,tall,o.m.w)-high(x-e,g_,deep,tall,o.m.w))/(2.*e));let bed=bed_(x,g_);let rim=rim_(x,g_);
+ // in deep snow the floor is not pressed flat: it lies in low, soft lumps
+ let soft_=smoothstep(.05,.10,d0);up+=deep*soft_*bed*uneven(w/.42)*.16;var on=max(bed,min(rim*1.5,1.));
  if(fine>.5&&oldie<.5){let fresh=1.-age;
-  // across: hairlines along the way he goes, and the shudder of the edge every hand's breadth
-  let c=sk*bed*fresh;let wide=max(.034,q.w.w*4.);let ph=(dot(w,r)+uneven(w/1.3)*.10)*TAU/wide;let hair=smoothstep(-.25,.30,uneven(vec2f(dot(w,r)/.07,dot(w,f)/1.9)))*c;up+=sin(ph)*.30*wide/TAU*hair;g+=r*(cos(ph)*.30*hair);let sh_=smoothstep(.02,.30,uneven(w/.9+3.)+.10)*c*sk;let ch=(o.l.x+uneven(w/.7)*.16)*TAU/.21+x*1.1;up+=sin(ch)*.0016*sh_;g+=f*(cos(ch)*.048*sh_);
-  // crumbs and clods where the snow was thrown: thick on the heap, thinner beyond it, all of them on the side he pushes to
-  let side=max(.18+.82*o.m.w*sign(x),0.);let zone=smoothstep(.98,1.14,abs(x))*smoothstep(WIDE,1.25,abs(x))*side*min(o.m.y*22.,1.2)*fresh;let clump=uneven(w/.31)+uneven(w/.8);
-  for(var k=0;k<2;k++){let pitch=select(.072,.036,k==1);let bent=w+vec2f(uneven(w/(pitch*3.7)),uneven(w/(pitch*3.7)+7.3))*pitch*2.;let c=bent/pitch;let d=hash3(floor(c)+pitch*1000.);let v=fract(c)-(d.xy*.6+.2);let R=(d.z*d.z*.34+.10)*mix(.8,1.25,sk);let t=step(select(1.02,.86,k==1)-.42*sk,fract(d.x*7.7)+clump*.6)*zone;let dome=sqrt(max(R*R-dot(v,v),0.));up+=dome*pitch*.72*t;g-=v/max(dome,.06)*t*step(.001,dome)*.40;on=max(on,step(.001,dome)*t);}}
- return vec4f(-g,up,clamp(on,0.,1.)*smoothstep(.0008,.004,o.m.y)*there);}`;
+  // across: hairlines along the way he goes, and the shudder of the edge every hand's breadth. both only just there: what one sees of a skid is the broad smear and its bank
+  let c=sk*bed*fresh;let wide=max(.045,q.w.w*4.);let ph=(dot(w,r)+uneven(w/1.3)*.10)*TAU/wide;let hair=smoothstep(-.20,.35,uneven(vec2f(dot(w,r)/.09,dot(w,f)/1.9)))*c;up+=sin(ph)*.13*wide/TAU*hair;g+=r*(cos(ph)*.13*hair);let sh_=smoothstep(.02,.30,uneven(w/.9+3.)+.10)*c*sk;let ch=(o.l.x+uneven(w/.7)*.16)*TAU/.26+x*9.;up+=sin(ch)*.0016*sh_;g+=f*(cos(ch)*.038*sh_);
+  // where he skids some of it falls in clods, on and behind the bank
+  let side=max(o.m.w*sign(x),0.);let zone=smoothstep(g_.z-g_.w,g_.z+.5*g_.w,abs(x))*smoothstep(g_.z+g_.w*3.2,g_.z+g_.w,abs(x))*side*sk*fresh*min(d0*16.,1.);
+  if(zone>.01){let clump=uneven(w/.31)+uneven(w/.8);for(var k=0;k<2;k++){let pitch=select(.105,.052,k==1);let bent=w+vec2f(uneven(w/(pitch*3.7)),uneven(w/(pitch*3.7)+7.3))*pitch*2.;let c=bent/pitch;let d=hash3(floor(c)+pitch*1000.);let v=fract(c)-(d.xy*.5+.25);let R=(d.z*d.z*.26+.12);let t=step(1.25-.62*zone,fract(d.x*7.7)+clump*.6)*zone;let dome=sqrt(max(R*R-dot(v,v),0.));up+=dome*pitch*.6*t;g-=v/max(dome,.10)*t*step(.001,dome)*.30;}}}
+ // it begins softly where he came down, not with a straight cut across whatever lay there
+ return vec4f(-g,up,clamp(on,0.,1.)*smoothstep(.0008,.004,d0)*there*max(smoothstep(0.,.55,o.l.x+x*x*.8),oldie));}`;
 // ---------- marks of one place: 2 where somebody came down, 3 a boot, 4 a tail of snow behind a pole. e: middle x, y, half its length, half its width.  h: heading, how deep, which mark, a dice
 export const MARKS=/*wgsl*/`${HEAD_TEXT}
 struct BO{@builtin(position) p:vec4f,@location(0) w:vec2f,@location(1) v:vec2f,@location(2) @interpolate(flat) e:vec4f,@location(3) @interpolate(flat) h:vec4f};
 @vertex fn vs(@builtin(vertex_index) i:u32,@location(0) e:vec4f,@location(1) h:vec4f)->BO{let y=vec2f(f32((0x32u>>i)&1u),f32((0x2cu>>i)&1u))*2.-1.;let f=vec2f(sin(h.x),cos(h.x));let r=vec2f(f.y,-f.x);var o:BO;let at=e.xy+(f*y.x*e.z+r*y.y*e.w)*1.6;o.p=onto(at);o.w=at;o.v=y*1.6;o.e=e;o.h=h;return o;}
-fn dent(x:f32)->f32{return exp(-sqr((x-1.22)/.20))*.36-(1.-smoothstep(.60,1.04,x));}
+fn dent(x:f32)->f32{let a=x-1.20;return exp(-sqr(a/select(.17,.27,a>0.)))*.30-(1.-smoothstep(.42,1.08,x));}
 @fragment fn fs(o:BO)->@location(0) vec4f{let f=vec2f(sin(o.h.x),cos(o.h.x));let r=vec2f(f.y,-f.x);let v=o.v;let rag=uneven(o.w/.21)*.10+uneven(o.w/.06)*.08;
  if(o.h.z>3.5){let t=clamp((v.x+1.)*.5,0.,1.);let c=v.y/mix(1.,.35,t)+rag;let k=smoothstep(0.,.16,t)*smoothstep(1.,.25,t)*smoothstep(1.,0.,abs(c));return vec4f(r*c*k*3.*o.h.y/o.e.w+f*(t-.3)*k*1.2*o.h.y/o.e.z,k*o.h.y,smoothstep(0.,.2,k));}
- var x=length(v)+rag;if(o.h.z>2.5){let arch=smoothstep(.42,.09,abs(v.x+.19));x=pow(pow(abs(v.x),3.)+pow(abs(v.y)*(1.+arch*.42),3.),1./3.)+rag*.8;}else{x+=(hash1(floor(o.w/.09))-.5)*.22;}
+ var x=length(v)+rag;if(o.h.z>2.5){let arch=smoothstep(.42,.09,abs(v.x+.19));x=pow(pow(abs(v.x),3.)+pow(abs(v.y)*(1.+arch*.42),3.),1./3.)+rag*.8;}else{x+=uneven(o.w/.34)*.18-uneven(o.w/.06)*.06;}
  let g=(dent(x+.03)-dent(x-.03))/.06*o.h.y;let n=normalize(v+vec2f(1e-5));return vec4f(-(f*n.x/o.e.z+r*n.y/o.e.w)*g,dent(x)*o.h.y,clamp((1.-smoothstep(.8,1.06,x))+exp(-sqr((x-1.22)/.20))*1.4,0.,1.));}`;
 // ---------- where a board lies at this moment: pressed in under it, open behind, and in front of it and on the side it pushes to the snow stands up and closes over its nose. drawn last and never kept. e: middle x, y, half its length, half its width.  h: heading, how deep, how far across it slides (-1 left to 1 right), a dice
 export const BOARD=/*wgsl*/`${HEAD_TEXT}
 struct AO{@builtin(position) p:vec4f,@location(0) w:vec2f,@location(1) v:vec2f,@location(2) @interpolate(flat) e:vec4f,@location(3) @interpolate(flat) h:vec4f};
 @vertex fn vs(@builtin(vertex_index) i:u32,@location(0) e:vec4f,@location(1) h:vec4f)->AO{let y=vec2f(f32((0x32u>>i)&1u),f32((0x2cu>>i)&1u))*2.-1.;let f=vec2f(sin(h.x),cos(h.x));let r=vec2f(f.y,-f.x);var o:AO;o.v=y*(e.zw+.42);let at=e.xy+f*o.v.x+r*o.v.y;o.p=onto(at);o.w=at;o.e=e;o.h=h;return o;}
 fn high(v:vec2f,e:vec4f,h:vec4f,n:f32)->vec2f{let c=max(abs(v)-e.zw+e.w,vec2f(0.));let d=length(c)-e.w+n;   // metres outside the rim of the board
- let front=smoothstep(.1,1.,v.x/e.z);let back=smoothstep(-.55,-1.,v.x/e.z);let to=max(h.z*sign(v.y),0.);let bed=1.-smoothstep(-.015,.030+(.34+.55*front)*h.y,d);let tall=(.10+.75*h.y)*(.14+.42*front+.62*to)*(1.-back);
+ let front=smoothstep(.1,1.,v.x/e.z);let back=smoothstep(-.55,-1.,v.x/e.z);let to=abs(h.z)*smoothstep(-.14,.14,v.y*sign(h.z));
+ // the wall begins a finger's breadth inside the edge of the board: so the snow laps over it, and nothing of him lies on top
+ let bed=1.-smoothstep(mix(-.050,-.015,back),.034+(.34+.55*front)*h.y,d);let tall=(.10+.75*h.y)*(.14+.42*front+.62*to)*(1.-back);
  return vec2f(-bed*h.y*(1.-.45*front)+tall*exp(-sqr((d-.05-.25*h.y)/(.06+.14*h.y))),max(bed,exp(-sqr((d-.05-.25*h.y)/(.075+.14*h.y)))*(1.-back)*min(1.,.3+front+to)));}
-@fragment fn fs(o:AO)->@location(0) vec4f{let f=vec2f(sin(o.h.x),cos(o.h.x));let r=vec2f(f.y,-f.x);let n=uneven(o.w/.19)*(.020+.22*o.h.y)+uneven(o.w/.06)*(.012+.06*o.h.y);let q0=high(o.v,o.e,o.h,n);let e=.012;let sl=vec2f(high(o.v+vec2f(e,0.),o.e,o.h,n).x-q0.x,high(o.v+vec2f(0.,e),o.e,o.h,n).x-q0.x)/e;return vec4f(-(f*sl.x+r*sl.y),q0.x,clamp(q0.y,0.,1.));}`;
+@fragment fn fs(o:AO)->@location(0) vec4f{let f=vec2f(sin(o.h.x),cos(o.h.x));let r=vec2f(f.y,-f.x);let n=uneven(o.w/.23)*(.016+.20*o.h.y)+uneven(o.w/.08)*(.006+.03*o.h.y);let q0=high(o.v,o.e,o.h,n);let e=.012;let sl=vec2f(high(o.v+vec2f(e,0.),o.e,o.h,n).x-q0.x,high(o.v+vec2f(0.,e),o.e,o.h,n).x-q0.x)/e;return vec4f(-(f*sl.x+r*sl.y),q0.x,clamp(q0.y,0.,1.));}`;
 // ---------- what many riders have left: baked sheets of 12.3 m, turned, mirrored, stronger and weaker, laid over one another with torn rims, so that no two places are the same. e: middle x, y, which way it points.  h: which sheet, 1 or -1 mirrored, how strong
 export const WORN=/*wgsl*/`${HEAD_TEXT}
 @group(0) @binding(3) var tSea:texture_2d_array<f32>;@group(0) @binding(4) var sW:sampler;KINDS
 struct PO{@builtin(position) p:vec4f,@location(0) v:vec2f,@location(1) @interpolate(flat) e:vec4f,@location(2) @interpolate(flat) h:vec4f,@location(3) su:vec2f};
 @vertex fn vs(@builtin(vertex_index) i:u32,@location(0) e:vec4f,@location(1) h:vec4f,@location(2) c:vec4f)->PO{let y=vec2f(f32((0x32u>>i)&1u),f32((0x2cu>>i)&1u))*2.-1.;let r=vec2f(e.w,-e.z);var o:PO;o.p=onto(e.xy+(r*y.x+e.zw*y.y)*${PATCH/2});o.v=y;o.e=e;o.h=h;let to=(r*y.x+e.zw*y.y)*${PATCH/2};o.su=c.xy+vec2f(dot(to,c.zw),dot(to,vec2f(c.w,-c.z)));return o;}
 @fragment fn fs(o:PO)->@location(0) vec4f{let v=o.v;let uv=vec2f(v.x*o.h.y,v.y)*.5+.5;let c=textureSampleLevel(sh,s,uv,i32(q.t.w+o.h.x+.5),max(log2(q.w.w/${PATCH}*f32(textureDimensions(sh).x)),0.));let in_=1.-max(abs(v.x),abs(v.y));
- let K=kind_(o.su,.8);let k=smoothstep(.02,.20,in_+(c.b-.5)*.34)*smoothstep(0.,.06,in_)*(1.-smoothstep(.25,.7,K.y+(c.b-.5)*.3))*(1.-.9*smoothstep(.3,.6,K.x));let t=(c.rg-.5)*2.8*.62*o.h.z;let r=vec2f(o.e.w,-o.e.z);return vec4f(r*o.h.y*t.x+o.e.zw*t.y,(c.b-.5)*.2*.62*o.h.z,k);}`;
+ let K=kind_(o.su,.8);let k=smoothstep(.02,.20,in_+(c.b-.5)*.34)*smoothstep(0.,.06,in_)*(1.-smoothstep(.25,.7,K.y+(c.b-.5)*.3))*(1.-.9*smoothstep(.3,.6,K.x));let t=(c.rg-.5)*2.8*.62*o.h.z;let r=vec2f(o.e.w,-o.e.z);return vec4f(r*o.h.y*t.x+o.e.zw*t.y,(c.b-.5)*.2*.62*o.h.z,k)*vec4f(vec3f(.24),.6);}`;
 const MIP=/*wgsl*/`@group(0) @binding(0) var t:texture_2d<f32>;@group(0) @binding(1) var o:texture_storage_2d<rgba16float,write>;
 @compute @workgroup_size(8,8) fn cs(@builtin(global_invocation_id) g:vec3u){let p=vec2i(g.xy)*2;textureStore(o,vec2i(g.xy),(textureLoad(t,p,0)+textureLoad(t,p+vec2i(1,0),0)+textureLoad(t,p+vec2i(0,1),0)+textureLoad(t,p+vec2i(1,1),0))*.25);}`;
 export{MIP};
@@ -79,7 +86,7 @@ export class Ink{
     const joint=(p.h+h)/2;if(p.at!==undefined&&this.data[p.at*STROKE+15]===p.born){this.data[p.at*STROKE+13]=joint;this.touch(p.at)}
     const i=this.head++%CAP;this.data.set([p.x,p.y,x,y,p.w,p.d,p.k,p.o,w,d,k,o,p.at===undefined?h:joint,h,p.l,t],i*STROKE);this.touch(i);Object.assign(p,{x,y,w,d,k,o,h,l:p.l+l,t,at:i,born:this.data[i*STROKE+15]})}
   lift(id,t){const p=this.pens.get(id);if(p&&!p.up){p.up=true;p.t=t}}
-  touch(i){this.from=min(this.from,i);this.to=max(this.to,i+1);const c=floor(i/CHUNK),b=this.box,o=c*4,a=c*CHUNK,e=min(a+CHUNK,min(this.head,CAP));b[o]=b[o+1]=1e9;b[o+2]=b[o+3]=-1e9;for(let j=a;j<e;j++){const q=j*STROKE,D=this.data,m=max(D[q+4],D[q+8])*WIDE+.1;b[o]=min(b[o],D[q]-m,D[q+2]-m);b[o+1]=min(b[o+1],D[q+1]-m,D[q+3]-m);b[o+2]=max(b[o+2],D[q]+m,D[q+2]+m);b[o+3]=max(b[o+3],D[q+1]+m,D[q+3]+m)}}
+  touch(i){this.from=min(this.from,i);this.to=max(this.to,i+1);const c=floor(i/CHUNK),b=this.box,o=c*4,a=c*CHUNK,e=min(a+CHUNK,min(this.head,CAP));b[o]=b[o+1]=1e9;b[o+2]=b[o+3]=-1e9;for(let j=a;j<e;j++){const q=j*STROKE,D=this.data,m=max(D[q+4],D[q+8])*1.4+max(D[q+5],D[q+9])*2.6+.22;b[o]=min(b[o],D[q]-m,D[q+2]-m);b[o+1]=min(b[o+1],D[q+1]-m,D[q+3]-m);b[o+2]=max(b[o+2],D[q]+m,D[q+2]+m);b[o+3]=max(b[o+3],D[q+1]+m,D[q+3]+m)}}
   // which runs of strokes a window needs, oldest first, so that who comes later rides over who came before
   runs(x,y,half,go){const n=min(this.head,CAP),c=ceil(n/CHUNK),first=this.head>CAP?floor(this.head%CAP/CHUNK):0;for(let j=0;j<c;j++){const k=(first+j)%c,o=k*4,b=this.box;if(b[o]>x+half||b[o+2]<x-half||b[o+1]>y+half||b[o+3]<y-half)continue;go(k*CHUNK,min(n,k*CHUNK+CHUNK)-k*CHUNK)}}}
 // what a board does to the snow just now. v: what a view of a ride tells (game.js: view). loose: 0 hard piste to 1 deep snow, there it cuts a real trench, up to 15 cm. ice: there an edge leaves a scratch and no more
@@ -92,7 +99,7 @@ export const before=(path,half,from,to,seed=9127)=>{let a=seed;const r=()=>{a=(a
   for(let s=from;s<to;s+=6.8){const H=half(s)+4,n=ceil(H*2/8.6);for(let i=0;i<n;i++){const u=((i+.5)/n-.5)*H*2+(r()-.5)*3,[x,y,h]=at(s+(r()-.5)*3,u),g=h+(r()-.5)*.34,rim=sst(half(s)*.45,half(s),abs(u));worn.push([s,x,y,sin(g),cos(g),r()<mix(.75,.35,rim)?0:1,r()<.5?-1:1,mix(.26,.92,r()**1.5),s,u,sin(h),cos(h)])}}
   // skis that went down before: two lines side by side, winding
   const line=(s,u,len,w,d,wave,side)=>{for(const o of[-1,1]){let p=null,ph=null;const f=r()*6.3;for(let q=0;q<len;q+=1.5){const S=s+q;if(S>to)break;const[x,y]=at(S,u+side*q+wave*sin(q/11+f)*.8+o*.13);if(p){const at=snowAt(S,u+side*q),hold=at.loose>.3&&w<.05?0:1-.75*at.ice;let h=atan2(x-p[0],y-p[1]);if(ph!==null)h=ph+atan2(sin(h-ph),cos(h-ph));if(hold)strokes.push([p[0],p[1],x,y,w,d*hold,2,0,w,d*hold,2,0,ph===null?h:ph,h,q,0]);ph=h}p=[x,y]}}};
-  for(let s=from;s<to;s+=5)line(s+r()*5,(r()-.5)*2*half(s),30+r()*120,.045+.02*r(),.010+r()**2*.026,.5+r()*2.2,(r()-.5)*.08);for(let s=from;s<to;s+=16)line(s,sign(r()-.5)*(half(s)+3+r()*30),40+r()*160,.060,.055+r()*.075,1+r()*3,(r()-.5)*.25);
+  for(let s=from;s<to;s+=9)line(s+r()*9,(r()-.5)*2*half(s),30+r()*120,.050+.02*r(),.008+r()**2*.024,.5+r()*2.2,(r()-.5)*.08);for(let s=from;s<to;s+=16)line(s,sign(r()-.5)*(half(s)+3+r()*30),40+r()*160,.060,.055+r()*.075,1+r()*3,(r()-.5)*.25);
   // somebody walked along the edge
   for(let s=from+20;s<to;s+=70+r()*90){let S=s,u=sign(r()-.5)*(half(s)+.8+r()*2);const n=12+r()*40;for(let k=0;k<n;k++){S+=.62;u+=(r()-.5)*.10;const[x,y,h]=at(S,u+(k&1?.13:-.13));marks.push([x,y,.155,.058,h+(r()-.5)*.3,.035+r()*.03,3,r()])}}
   return{worn,strokes,marks}};
