@@ -45,9 +45,12 @@ export const seat=j=>{const a=PI/2+YAW[j],q=[cos(a/2),0,0,sin(a/2)],r=rotv(q,[j?
 const SEAT=[seat(0),seat(1)];
 // how much each part joins the lean on snow: the board goes over on its edge with him, instead of tilting a little on its trucks
 const LEAN=[[/^(deck|wheel|foot|ball)/,.86],[/calf/,.90],[/thigh/,.95]];
+// the board on its edge under a rider who is laid by the stance (stance.js, Body): turned by itself, farther over than his legs, the lower edge a finger deep in the snow however far that is, nose up as the snow lifts it
+const DIG=.016,edged=(Q,plank,D,{w,roll,nose,z})=>{const a=roll/2,b=nose/2,q=nl(D,[cos(b)*cos(a),sin(b)*cos(a),cos(b)*sin(a),-sin(b)*sin(a)],w),s=abs(sin(roll)),r=rotv(q,[0,0,BASE]),to=[mix(D[4],-r[0],w),mix(D[5],-r[1],w),mix(D[6],half(STANCE)*s-DIG*min(1,s*3)+z-r[2],w)],R=qm(q,[D[0],-D[1],-D[2],-D[3]]),c=[D[4],D[5],D[6]];
+  for(const i of plank){const q=Q[i],n=qm(R,q),t=rotv(R,[q[4]-c[0],q[5]-c[1],q[6]-c[2]]);for(let k=0;k<4;k++)q[k]=n[k];for(let k=0;k<3;k++)q[4+k]=t[k]+to[k]}};
 export const strapOn=(F,names)=>{if(F.strap)return;const road=F.leanOf.slice(),snow=road.map((x,i)=>LEAN.find(([r])=>r.test(names[i]))?.[1]??x),live=F.live,holds=F.holds,pose=F.pose;
   F.strap=w=>{F.w=w;F.leanOf=w>0?road.map((x,i)=>mix(x,snow[i],w)):road};F.pose=function(v,path){F.tipped=v.lean*(F.leanOf[F.deck]||0);F.free=!!v.fall;return pose.call(this,v,path)};
-  F.live=function(Q,life){const w=F.w;if(w>0&&!F.free){const D=Q[F.deck],up=.5*WIDE*abs(sin(F.tipped))*w-DOWN*w;for(const q of Q)q[6]+=up;
+  F.live=function(Q,life){const w=F.w;if(w>0&&!F.free){const D=Q[F.deck],up=.5*WIDE*abs(sin(F.tipped))*w-DOWN*w;for(const q of Q)q[6]+=up;if(life.stand)edged(Q,F.plank,D,life.stand);
       F.legs.forEach((g,j)=>{const f=Q[g.ft],S=SEAT[j],to=qm(D,S),at=xf(D,[S[4],S[5],S[6]]),A=[j?-SOLE[0]:SOLE[0],SOLE[1],SOLE[2]],p0=xf(f,A),p1=xf([...to,...at],A),q=nl(f,to,w),p=p0.map((x,i)=>mix(x,p1[i],w)),r=rotv(q,A);for(const b of[g.ft,g.ba]){for(let i=0;i<4;i++)Q[b][i]=q[i];for(let i=0;i<3;i++)Q[b][4+i]=p[i]-r[i]}})}
     return live.call(this,Q,life)};
   // nose and tail are farther away than those of the longboard

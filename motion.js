@@ -42,6 +42,8 @@ export class Feel{
     {const w=g.wing,e=early(g,RUN.LIP),high=g.y+drop(g.s);if(w){S.sink=w.t>.3?mix(S.sink??1,((S.over??high)-high)/dt,min(1,dt*8)):1;S.over=high}const all=w?aimHang({...w.body,t:w.t,bank:w.bank,brake:w.brake,dive:w.dive,load:mix(1,w.load??1,sst(1.6,2.6,w.t)),lag:w.roll-w.bank,high,sink:S.sink},t):e!==null?aimHang({t:e,bank:0,brake:0,dive:0,load:1,high:9,sink:1},t):S.flown&&S.since<AFTER&&!A&&!g.crash?aimHang(null,t,S.since,S.hard):!A||quiet(g,A)?snow:null;
       if(all&&snow&&all!==snow&&!w&&e===null){const k=sst(.40,1.05,S.since);for(let i=0;i<all.length;i++)all[i]+=(snow[i]-all[i])*k}   // out of the landing and into the ride, without standing up on the way
       if(w)S.flown=true;else if(A||g.crash||S.since>AFTER&&S.since<8)S.flown=false;if(all){for(let i=0;i<S.goal.length;i++)S.goal[i]=all[i];if(all===snow&&S.since<1.2){aim(null,t,S.down??=new Float64Array(PARTS.length),S.since,S.hard);for(let i=0;i<S.goal.length;i++)S.goal[i]+=S.down[i]}}else aim(A,t,S.goal,S.since,S.hard);
+      // own: how much of him is laid as a snowboarder stands (Body in stance.js): not on the way over the cliff, and again from the moment the snow has him back
+      {const to=snow&&(all===snow||!w&&e===null&&S.flown&&S.since<AFTER&&!A&&!g.crash)?1:0;S.own=clamp((S.own??to)+(to?dt/.30:-dt/.30),0,1)}
       // the first time these springs start where they are wanted
       if(all&&!S.mine)S.more.forEach((s,i)=>{s.x=all[PARTS.length+i];s.v=0});S.mine=clamp(S.mine+(all?dt/.40:-dt/.60),0,1);if(all)S.more.forEach((s,i)=>s.to(all[PARTS.length+i],FAST[i][0],FAST[i][1],dt))}
     for(let i=0;i<J.length;i++)J[i].to(S.goal[i],SPRING[i][0],SPRING[i][1],dt);
@@ -117,6 +119,8 @@ export const xf=(q,a)=>{const r=rotv(q,a);r[0]+=q[4];r[1]+=q[5];r[2]+=q[6];retur
 export const qm=(a,b)=>[a[0]*b[0]-a[1]*b[1]-a[2]*b[2]-a[3]*b[3],a[0]*b[1]+a[1]*b[0]+a[2]*b[3]-a[3]*b[2],a[0]*b[2]-a[1]*b[3]+a[2]*b[0]+a[3]*b[1],a[0]*b[3]+a[1]*b[2]-a[2]*b[1]+a[3]*b[0]];
 export const arc=(a,b)=>{const c=cross(a,b),w=1+dot(a,b),l=1/Math.hypot(w,c[0],c[1],c[2]);return[w*l,c[0]*l,c[1]*l,c[2]*l]}; // shortest turn from one direction to another
 export const about=(q,R,at,to)=>{const n=qm(R,q),t=rotv(R,[q[4]-at[0],q[5]-at[1],q[6]-at[2]]);q[0]=n[0];q[1]=n[1];q[2]=n[2];q[3]=n[3];q[4]=t[0]+to[0];q[5]=t[1]+to[1];q[6]=t[2]+to[2]}; // turn a bone by R about a point, and carry that point to another
+// the turn that brings a bone from q to w
+const off=(w,q)=>qm(w,[q[0],-q[1],-q[2],-q[3]]);
 const spin=(a,g)=>{const s=sin(g/2);return[cos(g/2),a[0]*s,a[1]*s,a[2]*s]},len=a=>sqrt(a[0]*a[0]+a[1]*a[1]+a[2]*a[2]),UPW=[0,0,1],DOWN=[0,0,-1];
 const turnBy=(p,r,y)=>qm([cos(y/2),0,0,sin(y/2)],qm([cos(r/2),0,sin(r/2),0],[cos(p/2),sin(p/2),0,0])); // nod about x, lean about the direction of travel, turn about the upright
 const part=(e,n)=>{const k=dot(e,n);return nrm([e[0]-n[0]*k,e[1]-n[1]*k,e[2]-n[2]*k])}; // what of e stands square to n
@@ -127,6 +131,7 @@ const aloft=(r,path,p,up)=>{const m=r.m,P=[0,1,2].map(i=>m[i]*p[0]+m[4+i]*p[1]+m
 const NEAR=.526; // the shoulder is this far above the road at most while the hand is on it, else the hand comes off
 const TURN=[.663,.122,.6]; // the back turns freely this far, then ever less, and never by the second number more. what is left over: this share of it the hips turn along, the rest the shoulder blades
 const DROP=.05,EDGE_=.135,TIP=.40,SHRUG=.055,WRIST=1.35;   // how far the board sinks while it turns by itself, and how far from its middle a hand takes hold of it, at the side and at the ends. SHRUG: how much farther an arm reaches when the shoulder blade goes along. WRIST: how far a hand turns against the forearm, both ways together
+const BENT=.955,KNEE=.075;   // on snow: how long a leg gets at most, of all it has, so that no knee is ever straight, and how high it stays over the snow
 const PV=.118;   // the lean of a carve turns about the travel axis at this height, that of the deck
 export class Figure{
   // names, joints: from the rider's file. spots: the four wheels and the two pucks, each with its bone and its middle at rest
@@ -154,21 +159,23 @@ export class Figure{
   // most of it comes out of the hips and not out of the back. what the arm is short of is told to Feel, which lets him bend at the speed of a person (bow)
   stoop(Q,life){const[arm,w,at]=life.grab||[0,0,null],{x,way:W,tell}=life.bow;if(x>0){const k=x/(len(W)||1);for(let i=0;i<3;i++){life.body[i]=clamp(life.body[i]+W[i]*k,-[.75,.6,.9][i],[.75,1.15,.9][i]);life.hip[i]+=W[i]*k*[.60,.62,.35][i]}}
     this.live(Q,life);if(!(w>0)){tell(0);return}const[o]=at,s=arm?1:-1,a=this.arms[arm],c=1-.9*life.arch;tell(len(sub(this.holds(Q,arm,at)[0],xf(Q[a.up],a.S)))-a.A-a.B+.065-SHRUG,o>0?[.30*s,1,.30*s]:o<0?[.58*s,.78*c,-.45*s-.25*s*life.arch]:[.95*s,.55*c,0])}
-  live(Q,{d,hip,body,head,deck,knee,knees=0,one,low,close=.25,over=0,arm,flare,rest,hang,sway}){
+  live(Q,{d,hip,body,head,deck,knee,knees=0,one,low,close=.25,over=0,arm,flare,rest,hang,sway,stand}){
     if(deck){const D=Q[this.deck],c=[D[4],D[5],D[6]],R=spin(UPW,deck);for(const b of this.board)about(Q[b],R,c,c)}
     // hips and chest, and the back bent evenly between them. he can't go down any farther than his heels: the lower he sits already, the less room there is
-    const at=this.back.map(([b,j])=>xf(Q[b],j)),R=[0,.35,.72,1].map(w=>turnBy(mix(hip[0],body[0],w),mix(hip[1],body[1],w),mix(hip[2],body[2],w))),room=max(.03,at[0][2]-.36),to=[add(at[0],[d[0],d[1],d[2]<0?d[2]/sqrt(1+(d[2]/room)**2):d[2]])],blades=R[3];
+    const at=this.back.map(([b,j])=>xf(Q[b],j)),R=[0,.35,.72,1].map(w=>turnBy(mix(hip[0],body[0],w),mix(hip[1],body[1],w),mix(hip[2],body[2],w))),room=max(.03,at[0][2]-.36),to=[add(at[0],[d[0],d[1],d[2]<0?d[2]/sqrt(1+(d[2]/room)**2):d[2]])],blades_=R[3];
     // hips and chest turned against each other about the length of the chest: that takes away from the turn alone, the back stays as bent as it is
     const ax=i=>a=>rotv(R[i],rotv(Q[this.back[i][0]],a)),px=ax(0)([1,0,0]),turn=atan2(-dot(px,ax(3)([0,1,0])),dot(px,ax(3)([1,0,0]))),far=abs(turn)-TURN[0];
     if(far>0){const u=ax(3)(UPW),x=Math.sign(turn)*(far-TURN[1]*(1-exp(-far/TURN[1])));[0,.35,.72,1].forEach((w,i)=>R[i]=qm(spin(u,x*(TURN[2]-w)),R[i]))}
-    for(let i=1;i<4;i++)to[i]=add(to[i-1],rotv(R[i-1],sub(at[i],at[i-1])));
+    // on a snowboard hips and back go where the stance has them, from the ankles up
+    const sw=stand?.w||0;if(sw){const A=this.legs.map(g=>xf(Q[g.ft],g.W)),h=stand.hips;this.back.forEach(([b],i)=>R[i]=between(R[i],off(stand.back[i],Q[b]),sw));for(let i=0;i<3;i++)to[0][i]=mix(to[0][i],(A[0][i]+A[1][i])/2+h[i]+(i===2?stand.bump-stand.z:0),sw)}
+    const blades=sw?between(blades_,R[3],sw):blades_;for(let i=1;i<4;i++)to[i]=add(to[i-1],rotv(R[i-1],sub(at[i],at[i-1])));
     const go=(i,x)=>add(to[i],rotv(R[i],sub(x,at[i]))),leg=this.legs.map(g=>({S:xf(Q[g.th],g.S),E:xf(Q[g.th],g.E),W:xf(Q[g.ft],g.W),K:xf(Q[g.ca],g.E),F:xf(Q[g.ca],g.W)}));
     // no farther than legs and the arm on the road reach, and no deeper than knees fold
     const e=[0,0,0],hold=(p,q,lo,hi,k)=>{const v=sub(q,add(p,e)),l=len(v),o=l>hi?l-hi:l<lo?l-lo:0;if(o)for(let i=0;i<3;i++)e[i]+=v[i]/l*o*k},held=(p,q,hi)=>{const v=sub(q,p),l=len(v),x=max(0,l-hi+.03),o=x*x/(x+.03);return mul(v,.16*Math.tanh(o/.16)/l)},soft=(p,q,hi)=>{const l=len(sub(q,p)),x=l-hi+.04;return x>0?hi-.04*exp(-x/.04):hi},deep=(p,q,lo)=>{const x=lo+.05-len(sub(q,p));return x>0?lo+.05*exp(-x/.05):lo};
     const hips=leg.map(l=>go(0,l.S));
     if(over){const up=over+(leg[0].W[2]+leg[1].W[2])/2-to[0][2]-e[2];if(up>-.05)e[2]+=up>.05?up:(up+.05)**2/.2}   // in the air his weight stays where it flies, and the board comes up under him
     for(const a of this.arms)if(a.down>0){const o=held(go(3,xf(Q[a.up],a.S)),[a.wrist[0],a.wrist[1],mix(a.wrist[2],min(a.wrist[2],a.foot),a.touch)],a.A+a.B-.012);for(let i=0;i<3;i++)e[i]+=o[i]*a.down}
-    const long=this.legs.map((g,j)=>soft(add(hips[j],e),leg[j].W,(g.A+g.B)*.985)),short=this.legs.map((g,j)=>deep(add(hips[j],e),leg[j].W,close));for(let i=0;i<4;i++)this.legs.forEach((g,j)=>hold(hips[j],leg[j].W,short[j],long[j],1));
+    const long=this.legs.map((g,j)=>soft(add(hips[j],e),leg[j].W,(g.A+g.B)*mix(.985,BENT,sw))),short=this.legs.map((g,j)=>deep(add(hips[j],e),leg[j].W,close));for(let i=0;i<4;i++)this.legs.forEach((g,j)=>hold(hips[j],leg[j].W,short[j],long[j],1));
     for(const p of to)for(let i=0;i<3;i++)p[i]+=e[i];
     // the knees bend to suit, in the plane they were in, and are pushed to one side with the turn
     this.legs.forEach((g,j)=>{const{S,E,W,K,F}=leg[j],S1=add(hips[j],e),v=sub(W,S1),l=len(v),n=mul(v,1/l),D=min(l,g.A+g.B-.0015),c=clamp((g.A*g.A+D*D-g.B*g.B)/(2*g.A*D),-1,1),s=sqrt(1-c*c),n0=nrm(sub(W,S)),
@@ -176,11 +183,13 @@ export class Figure{
       t0=atan2(n0[0],-n0[2])-atan2(n[0],-n[2]),tilt=spin([0,1,0],atan2(sin(t0),cos(t0))*one);
       let u=part(rotv(qm(spin(n,knee[j]),qm(arc(rotv(tilt,n0),n),tilt)),part(sub(E,S),n0)),n),o=cross(n,u),r=Math.hypot(u[2],o[2]),need=(low-S1[2]-n[2]*g.A*c)/(g.A*s);if(u[2]<need&&r>1e-3){const top=atan2(o[2],u[2]),a=abs(top),f=need<r?Math.acos(need/r):0;u=rotv(spin(n,Math.sign(top)*(a-min(a,f))*(1-sst(2.7,PI,a))),u)}   // a knee doesn't go through the board or into the road: it swings out just as far as it has to
       if(knees>0){const F=Q[g.ft],t=sub(xf(Q[g.ba],g.toe),xf(F,g.W)),h=rotv(R[0],rotv(Q[this.back[0][0]],[0,-1,0])),x=rotv(R[0],rotv(Q[this.back[0][0]],[j?-1:1,0,0])),p=part([0,1,2].map(i=>t[i]/len(t)+.7*h[i]+.16*x[i]),n);u=part(add(mul(u,1-knees),mul(p,knees)),n)}
+      // strapped to the board each knee goes the way its foot points, and a little apart, and never falls in toward the other
+      if(sw){const F=Q[g.ft],t=nrm(sub(xf(Q[g.ba],g.toe),xf(F,g.W)));let p=part([t[0],t[1]+stand.knee[j],t[2]],n),q=cross(n,p),r=Math.hypot(p[2],q[2]),need=(KNEE-S1[2]-n[2]*g.A*c)/(g.A*s);if(p[2]<need&&r>1e-3){const top=atan2(q[2],p[2]),a=abs(top),f=need<r?Math.acos(need/r):0;p=rotv(spin(n,Math.sign(top)*(a-min(a,f))),p)}u=part(add(mul(u,1-sw),mul(p,sw)),n)}
       const E1=add(S1,add(mul(n,g.A*c),mul(u,g.A*s)));
       const h0=nrm(cross(n0,sub(E,S))),h1=cross(n,u);about(Q[g.th],hinged(sub(E,S),h0,sub(E1,S1),h1),S,S1);about(Q[g.ca],hinged(sub(F,K),h0,sub(W,E1),h1),K,E1)});
-    const N=xf(Q[this.neck],this.J.neck_01),H=xf(Q[this.head],this.J.head),N1=go(3,N),Rn=turnBy((head[0]+body[0])/2,(head[1]+body[1])/2,(head[2]+body[2])/2),H1=add(N1,rotv(Rn,sub(H,N)));
+    const N=xf(Q[this.neck],this.J.neck_01),H=xf(Q[this.head],this.J.head),N1=go(3,N),Rh=sw?between(turnBy(head[0],head[1],head[2]),off(stand.head,Q[this.head]),sw):turnBy(head[0],head[1],head[2]),Rn=sw?between(turnBy((head[0]+body[0])/2,(head[1]+body[1])/2,(head[2]+body[2])/2),off(between(stand.back[3],stand.head,.5),Q[this.neck]),sw):turnBy((head[0]+body[0])/2,(head[1]+body[1])/2,(head[2]+body[2])/2),H1=add(N1,rotv(Rn,sub(H,N)));
     const lay=rest>.001?this.arms.map(a=>({W:go(1,xf(Q[a.hand],a.W)),q:qm(R[1],Q[a.hand])})):null;
-    about(Q[this.root],R[0],at[0],to[0]);this.back.forEach(([b],i)=>about(Q[b],R[i],at[i],to[i]));const cs=this.arms.map(a=>{const C=xf(Q[a.cl],a.C);return[C,go(3,C)]});for(const b of this.upper){const[C,C1]=cs[this.sideOf[b]];about(Q[b],blades,C,C1)}about(Q[this.neck],Rn,N,N1);about(Q[this.head],turnBy(head[0],head[1],head[2]),H,H1);
+    about(Q[this.root],R[0],at[0],to[0]);this.back.forEach(([b],i)=>about(Q[b],R[i],at[i],to[i]));const cs=this.arms.map(a=>{const C=xf(Q[a.cl],a.C);return[C,go(3,C)]});for(const b of this.upper){const[C,C1]=cs[this.sideOf[b]];about(Q[b],blades,C,C1)}about(Q[this.neck],Rn,N,N1);about(Q[this.head],Rh,H,H1);
     this.arms.forEach((a,i)=>{if(rest<1)this.swing(Q,a,arm[i],1-rest);if(lay){const h=Q[a.hand],W=xf(h,a.W),p=lay[i];this.reach(Q,a,[0,1,2].map(j=>mix(W[j],p.W[j],rest)),between(h,p.q,rest),flare[i]*rest)}if(hang>.001)this.hang(Q,a,hang,sway,sway[1+i])})}
   // in the air his feet carry the board: up under him, nose up or down, an edge up. then each foot goes its own way off it, turned about the ankle. the legs follow from that
   air(Q,{tilt:[x,y,z,p,r,t],step}){const D=Q[this.deck],c=[D[4],D[5],D[6]],R=this.flat=qm(spin(UPW,t),qm(spin([1,0,0],p),spin([0,1,0],r))),to=[c[0]+x,c[1]+y,c[2]+z];for(const b of this.board)about(Q[b],R,c,to);
