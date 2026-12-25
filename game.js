@@ -9,8 +9,12 @@ import {Jump,perform} from './tricks.js';
 import {Balance,touch,over as trips,thrown} from './contact.js';
 import {medium,extra,drop,dip,bed,ROAD} from './world.js';
 import {start,fly as glide,pilot} from './glide.js';
+import {want,gaze} from './eyes.js';
+import {Sail,lay,curve} from './sail.js';
 const {sin,cos,abs,sign,min,max,sqrt,atan2,round,PI}=Math;
-const G=9.81,GONE=.9,HANG=1.40;   // GONE: how long the wing is still seen after he has let go of it. HANG: how high over his feet its lines meet
+const G=9.81,GONE=5,HANG=1.40;   // GONE: how long the wing is still seen after he has let go of it. HANG: how high over his feet its lines meet
+// how his body swings under the wing while it opens, seconds since the edge and radians, feet ahead: chest up in the fall, then the wing holds him back and the legs fly out, back under it and past it, and still
+const NOD=[[0,0],[.22,-.03],[.48,-.10],[.64,-.05],[.82,.22],[1.04,.70],[1.22,.60],[1.55,.03],[1.86,-.21],[2.2,.08],[2.55,-.03],[2.9,0]];
 // what belongs to one road comes out of its run file (what each of these is for is told in run-coast.js). begin() fills them, and everybody else holds on to them
 export const START=[],CARS=[],MEET=[],PAIRS=[],EVENTS={},FLOCKS=[],OPENING={},FLY=[];
 export const begin=r=>{for(const[t,n]of[[START,r.START],[CARS,r.CARS],[MEET,r.MEET],[PAIRS,r.PAIRS],[FLOCKS,r.FLOCKS],[FLY,r.FLY]])t.splice(0,t.length,...(n||[]));for(const k of['rocks','works','slow','queue'])EVENTS[k]=r.EVENTS?.[k]||[];Object.assign(OPENING,r.OPENING)};
@@ -228,7 +232,7 @@ export class Mate{
   round(L){const g=this.g,r=this.r;r.s-=L;r.ps-=L;r.cam.s-=L;if(r.crash)this.rise();if(this.gap>170||this.gap<-60){r.s=r.ps=g.s+150;r.v=max(12,g.v-2);r.u=.8;r.vu=0;this.led=true;this.passed=0}}
   // he is worked out only where he can be seen or throws a shadow into the picture
   get seen(){const d=this.gap;return d>-6&&d<140}
-  view(){const r=this.r,f=r.fall;return{at:1,who:r.who,t:r.time+60,r:f?r.root():r.turned(),cur:f?f.cur:r.moves.cursors(),life:f?f.life:r.life(),lean:f?f.lean:r.tilt,fall:f,wing:r.canopy(),ski:r.ski,v:r.v,s:r.s,grit:f?0:sst(2.45,2.95,r.u)*r.slideW,depth:r.slideW,side:r.moves.clip?-1:1}}
+  view(){const r=this.r,f=r.fall;return{at:1,who:r.who,t:r.time+60,r:f?r.root():r.turned(),cur:f?f.cur:r.moves.cursors(),life:f?f.life:r.life(),lean:f?f.lean:r.tilt,fall:f,wing:r.canopy(),ski:r.ski,air:!!r.air,acc:r.acc||0,slip:r.slip,v:r.v,s:r.s,grit:f?0:sst(2.45,2.95,r.u)*r.slideW,depth:r.slideW,side:r.moves.clip?-1:1}}
 }
 // ---------- the ride itself
 export class Ride{
@@ -300,7 +304,7 @@ export class Ride{
   get guided(){return!this.manual&&this.s<(RUN.GUIDED??138)&&!this.mine}              // the first bend steers and slides by itself, keys only nudge it: nobody falls in the first two seconds. who has ridden before can take over at once (mine)
   get intro(){return!this.party&&!this.manual&&RUN.ENTRY!=='tuck'&&this.time<1.5&&this.s<START[0]+60}   // the opening slide holds itself until the rider is steered
   step(dt,inp){ // inp: steer -1..1 (right +), slide bool, tuck bool, side: force which hand goes down (+1 right)
-    const P=this.path,p=P.at(this.s),v=this.v,k=p.k;this.time+=dt;this.ps=this.s;if(this.safe>0)this.safe-=dt;if(this.shed&&(this.shed.t+=dt)>GONE)this.shed=null;const W=this.wx;W?.step(dt,this);if(this.crash){this.crash+=dt;this.sprawl(dt);this.traffic.step(dt,this);if(!this.alone){this.rocks.step(dt,this);this.cones.step(dt,this)}this.mate?.step(dt);this.camera(dt);return}
+    const P=this.path,p=P.at(this.s),v=this.v,k=p.k;this.time+=dt;this.ps=this.s;if(this.safe>0)this.safe-=dt;if(this.shed){if((this.shed.t+=dt)>GONE)this.shed=null;else this.adrift(dt)}const W=this.wx;W?.step(dt,this);if(this.crash){this.crash+=dt;this.sprawl(dt);this.traffic.step(dt,this);if(!this.alone){this.rocks.step(dt,this);this.cones.step(dt,this)}this.mate?.step(dt);this.camera(dt);return}
     // over the line: up on the board, slowing down, on into the sun
     // the line. on a road of several rounds it is crossed at the end of each, and lines keeps the second of every time
     if(!this.done&&!this.endless&&this.way>FINISH+this.lines.length*(this.path.ring?this.path.ends.L:0)){const t=this.time-(this.way-FINISH-this.lines.length*(this.path.ring?this.path.ends.L:0))/v;this.lines.push(t);if(this.lines.length>=this.rounds){this.done={t};this.events.push(['finish'])}else this.events.push(['round',this.lines.length])}
@@ -317,7 +321,7 @@ export class Ride{
     // which way to throw it: where the rider steers, else where the road goes
     let side=0;if(sl){if(!this.held)this.thrown=this.time;side=this.held||inp.side||(abs(steer)>.35?sign(steer):abs(P.at(this.s+9).k)>.004?sign(P.at(this.s+9).k):steer<0?-1:1);this.held=side}else this.held=0;
     // the body follows the key itself: this.tuck, which wind and steering go by, is eased already, and twice eased is late
-    this.moves.step(dt,side,inp.tuck&&!sl?0:1,!!this.done);const d=this.moves.depth;this.slideW=d;const sd=this.moves.clip?-1:1;
+    {const e=RUN.LIP&&this.s<RUN.LIP?(this.s-RUN.LIP)/max(6,this.v):-9,calm=this.feel.flown&&this.feel.since<1.0;this.moves.step(dt,side,inp.tuck&&!sl&&e<-1.0&&!calm?0:1,!!this.done);if(e>-.17)this.moves.air=min(1,(this.moves.air||0)+dt/.30+dt/.28)}const d=this.moves.depth;this.slideW=d;const sd=this.moves.clip?-1:1;
     // turning force: carving holds a little under one g, less from a tuck, where there is no room to lean. a slide holds more and burns speed
     const need=v*v*k,grip=mix(holds(this.tuck,need,this.s)*M.grip,M.slide,d)*(W?.grip??1);// inp.manual: only the hands turn the board. let go, it rolls straight on, out of the bend if there is one. without it most of a bend is ridden by itself and the board lines up with the road, which is how the other riders are steered
     const own=!!inp.manual&&!this.done;let a=own?steer*mix(mix(9.6,6.6,this.tuck),14.5,d):-this.vu*mix(1.5,2.2,d)+need*mix(mix(.82,.70,this.tuck),.95,d)+steer*mix(mix(9.4,6.2,this.tuck),9.5,d);a=clamp(a,-grip,grip);
@@ -371,28 +375,34 @@ export class Ride{
   // over the lip: from here on only the air holds him
   launch(){const p=this.path.at(this.s);this.wing=start(this.v,this.vy-p.g*this.v);this.air=null;this.held=this.flick=this.down=0;this.jumps++;this.moves.tight=0;if(!this.alone)this.events.push(['jump',true],['gate','wing'])}
   // what is drawn of the wing: where its lines meet, between his shoulders, the way it hangs in the air and how far it is open. once he is down, or off, it floats away behind him
-  canopy(){const F=this.wing,q=this.shed;if(F){const r=this.hung(),a=this.airy(F.bank,F.nose);return{P:add(r.P,mul(r.up,HANG*(RIDERS[this.who]||RIDERS.me).size[2])),r:a.r,f:a.f,up:a.up,open:max(.05,F.open0)}}return q?{...q.at,P:add(q.at.P,add(mul(q.v,q.t),[0,0,1.6*q.t])),open:max(.05,q.at.open*(1-sst(.15,GONE,q.t)))}:null}
+  canopy(){const F=this.wing,q=this.shed;if(F){const a=this.airy(F.bank*sst(.9,1.6,F.t),F.nose*sst(1,2,F.t)+lay(F.t));return{P:this.hold_(),r:a.r,f:a.f,up:a.up,sail:F.sail??=new Sail(this.feel.k.seed),t:F.t,open:max(.05,F.open0)}}return q?{P:q.P,r:q.r,f:q.f,up:q.up,sail:q.sail,floor:q.floor,fall:q.fall,t:9,open:max(.05,1-sst(.1,.9,q.t))}:null}
+  // where its lines meet: over the place his feet are reckoned at. this point goes its even way, and he swings under it
+  hold_(){const r=this.root();return[r.P[0],r.P[1],r.P[2]+HANG*(RIDERS[this.who]||RIDERS.me).size[2]]}
   // lets go of it
-  drop_(){const at=this.canopy(),was=this.hung(),p=this.path.at(this.s),h=p.h+this.slip;if(at)this.shed={t:0,at,f:was.f,up:was.up,v:[sin(h)*this.v*.72,cos(h)*this.v*.72,-p.g*this.v*.5]};this.wing=null}
+  drop_(){const at=this.canopy(),was=this.hung(),p=this.path.at(this.s),h=p.h+this.slip;if(at)this.shed={...at,t:0,s:this.s,u:this.u,was:{f:was.f,up:was.up},v:[sin(h)*this.v*.92,cos(h)*this.v*.92,-p.g*this.v+4]};this.wing=null}
+  // the wing without him: the air stops it at once, it goes up a little, falls over backwards, crumples, and lies in the snow
+  adrift(dt){const q=this.shed,k=1-Math.exp(-dt*2.4);q.v[0]-=q.v[0]*k;q.v[1]-=q.v[1]*k;q.v[2]+=(-2.5-q.v[2])*(1-Math.exp(-dt*(q.t<.35?1.2:3)));const was=q.P;q.P=q.P.map((x,i)=>x+q.v[i]*dt);q.s+=Math.hypot(q.v[0],q.v[1])*dt;{const p=this.path.at(q.s),g=p.g+drop(q.s+.5)-drop(q.s-.5);q.floor=p.z-drop(q.s);q.fall=[-g*sin(p.h),-g*cos(p.h)]}if(q.P[2]<q.floor+.15)q.P[2]=q.floor+.15;
+    // it tips back over its tail and a little to one side
+    const a=dt*.9*sst(.05,.5,q.t)*(1-sst(1.1,1.9,q.t)),b=a*.35,turn=(x,y,c)=>[add(mul(x,cos(c)),mul(y,sin(c))),sub(mul(y,cos(c)),mul(x,sin(c)))];[q.f,q.up]=turn(q.f,q.up,a);[q.r,q.up]=turn(q.r,q.up,-b);q.sail.step(dt,{t:9,brake:[0,0],v:Math.hypot(...q.v)+6,shed:q.t})}
   // three directions in the air: heading as he goes, tipped to the right by b, nose up by a
   airy(b,a){const h=this.path.at(this.s).h+this.slip,R=[cos(h),-sin(h),0],f=[sin(h)*cos(a),cos(h)*cos(a),sin(a)],u=cross(R,f);return{f,r:sub(mul(R,cos(b)),mul(u,sin(b))),up:add(mul(u,cos(b)),mul(R,sin(b)))}}
   // he hangs under it and swings after it, feet and board with him
-  hung(){const F=this.wing,q=this.shed,r=this.root(),a=F?this.airy(F.roll,F.nod):q,w=F?sst(.1,.8,F.t):1-sst(0,.3,q.t),f=nrm(add(mul(r.f,1-w),mul(a.f,w))),up0=add(mul(r.up,1-w),mul(a.up,w)),R=nrm(cross(f,up0)),up=cross(R,f);return{...r,r:R,f,up,m:new Float32Array([...R,0,...f,0,...up,0,...r.P,1])}}
+  hung(){const F=this.wing,q=this.shed,r=this.root(),k=F?sst(.05,2.2,this.y+drop(this.s)):0,a=F?this.airy(F.roll*k,(F.nod*sst(1.6,2.6,F.t)+curve(NOD,F.t))*k):q.was,w=F?sst(.02,.45,F.t):1-sst(0,.3,q.t),f=nrm(add(mul(r.f,1-w),mul(a.f,w))),up0=add(mul(r.up,1-w),mul(a.up,w)),R=nrm(cross(f,up0)),up=cross(R,f),z=HANG*(RIDERS[this.who]||RIDERS.me).size[2],P=F?add(r.P,mul(sub([0,0,z],mul(up,z)),w*k)):r.P;return{...r,P,r:R,f,up,m:new Float32Array([...R,0,...f,0,...up,0,...P,1])}}
   // on snow: the board has no wheels there
   get ski(){return!!RUN.GATE&&this.s>RUN.GATE+5}
   get snow(){return medium(this.s)!==ROAD}
   // under the wing. up and down is reckoned in the world (F.w), y and vy follow from it: over the line of the path
   soar(dt,inp,p){{const B=this.bal;if(B.on>0)for(const k of['x','v','y','w','on'])B[k]=ease(B[k],0,3,dt)}   // he hangs on lines: whatever had him off balance dies away
-    const F=this.wing,s0=this.s,a=glide(this,dt,inp,p),need=this.v*this.v*p.k,push=this.alone&&!this.fair?0:(this.flow??=new Flow()).step(dt,this,inp.flow,inp.auto);this.acc=0;this.v+=push*dt;this.vu+=(a-need)*dt;this.u+=this.vu*dt;{const e=RHW+extra(this.s)-.1;if(abs(this.u)>e){this.u=clamp(this.u,-e,e);this.vu=0}}const go=this.v*cos(atan2(this.vu,this.v))/max(.6,1-p.k*this.u);this.s+=go*dt;this.top=max(this.top,this.v);
+    const F=this.wing,s0=this.s,a=glide(this,dt,inp,p);(F.sail??=new Sail(this.feel.k.seed)).step(dt,{t:F.t,brake:F.pulled||[0,0],load:mix(1,F.load,.8),v:Math.hypot(this.v,F.w)});const need=this.v*this.v*p.k,push=this.alone&&!this.fair?0:(this.flow??=new Flow()).step(dt,this,inp.flow,inp.auto);this.acc=0;this.v+=push*dt;this.vu+=(a-need)*dt;this.u+=this.vu*dt;{const e=RHW+extra(this.s)-.1;if(abs(this.u)>e){this.u=clamp(this.u,-e,e);this.vu=0}}const go=this.v*cos(atan2(this.vu,this.v))/max(.6,1-p.k*this.u);this.s+=go*dt;this.top=max(this.top,this.v);
     const q=this.path.at(this.s),z0=this.y+p.z;this.y=z0+F.w*dt-q.z;this.vy=F.w+q.g*go;this.tuck=ease(this.tuck,F.dive,4,dt);this.slideW=0;this.moves.step(dt,0,1,false);this.moves.air=min(1,(this.moves.air||0)+dt/.3);
     this.pitch=ease(this.pitch,clamp(atan2(F.w,this.v)*.6+q.g*.9,-.5,.5),4,dt);this.lean=ease(this.lean,F.bank*.8,8,dt);this.slip=atan2(this.vu,this.v);this.gaze=ease(this.gaze,clamp(F.bank*.5,-.42,.42),3.2,dt);this.feel.step(dt,this);
     // his body is a weight on a line some four metres long: it goes after the wing, past it and back, once or twice
-    {const w=1.9,z=.55;F.roll_=(F.roll_||0)+(w*w*(F.bank*.82-F.roll)*1.6-2*z*w*(F.roll_||0))*dt;F.roll+=F.roll_*dt;const to=clamp(atan2(F.w,this.v)*.30+.22*F.brake-.12*F.dive,-.5,.5);F.nod_=(F.nod_||0)+(w*w*(to-F.nod)-2*z*w*(F.nod_||0))*dt;F.nod+=F.nod_*dt;F.nose=ease(F.nose,atan2(F.w,this.v)*.55+.10*F.brake-.16*F.dive,3,dt)}
+    {const w=4.6,z=.62;F.roll_=(F.roll_||0)+(w*w*(F.bank*.94-F.roll)-2*z*w*(F.roll_||0))*dt;F.roll+=F.roll_*dt;const to=clamp(atan2(F.w,this.v)*.30+.22*F.brake-.12*F.dive,-.5,.5);F.nod_=(F.nod_||0)+(w*w*(to-F.nod)-2*z*w*(F.nod_||0))*dt;F.nod+=F.nod_*dt;F.nose=ease(F.nose,atan2(F.w,this.v)*.55+.10*F.brake-.16*F.dive,3,dt)}
     const floor=-drop(this.s);
     for(const c of RUN.ARCHES||[])if(s0<c.at&&this.s>=c.at){const x=abs(this.u-c.u),y=this.y;if(x<c.w&&y<c.hi){if(!this.alone&&!this.paid.includes(c)){this.paid.push(c);const n=200*this.link();this.score+=n;this.passes+=n;this.flow?.add(this,.22);this.events.push(['arch',c,n])}}else if(x<c.w+1.9&&y<c.hi+1.9){this.tumble();if(this.crash){this.camera(dt);return}}}
     if(this.y<=floor&&this.s>RUN.LIP+4){const g=q.g+dip(this.s),hard=max(0,-(F.w+g*go)),tip=abs(F.bank),how=hard>7.5||tip>.72?2:hard>5||tip>.45?1:0;this.y=floor;this.vy=0;
       if(how===2&&!this.alone){this.tumble();if(this.crash){this.fall.down=true;this.camera(dt);return}}
-      this.drop_();this.feel.thump=hard*(how?1.5:1);this.hit=max(this.hit||0,min(.55,hard*.055));this.landed=this.time;if(how)this.v*=.9;if(!this.alone){this.thuds.push(hard);const l={how:min(1,how),names:['Flight'],pts:how?250:500,t:F.t,top:0,hard};l.pts*=this.link();this.score+=l.pts;this.passes+=l.pts;this.events.push(['land',l])}}
+      this.drop_();this.feel.thump=max(.6,hard)*(how?1.5:1);this.hit=max(this.hit||0,min(.55,hard*.055));this.landed=this.time;if(how)this.v*=.9;if(!this.alone){this.thuds.push(hard);const l={how:min(1,how),names:['Flight'],pts:how?250:500,t:F.t,top:0,hard};l.pts*=this.link();this.score+=l.pts;this.passes+=l.pts;this.events.push(['land',l])}}
     if(this.chain&&this.time-this.chainT>CHAIN)this.chain=0;this.traffic.step(dt,this);if(!this.alone){this.rocks.step(dt,this);this.cones.step(dt,this)}this.mate?.step(dt);this.camera(dt)}
   // he comes down in the middle of a trick
   spill(){this.tumble();this.fall.trick=true}
@@ -419,7 +429,7 @@ export class Ride{
       const j=f.sim?.jolt||0;if(j>.25){if(j>.62&&this.crash-(f.held||0)>.5){f.held=this.crash;this.knock=sst(.55,1,j)*(1-sst(1.8,3,this.crash))}this.hit=max(this.hit||0,.95*j);this.events.push(['knock',j])}if(f.sim)f.sim.jolt=0;f.still=this.v<.9&&(f.sim?.rest??1)>.95?(f.still||0)+dt:0}
     else{this.v=max(0,this.v-(6+(f.by?40:0))*dt);this.s+=this.v*dt}
     this.slideW=ease(this.slideW,0,3,dt);this.lean=ease(this.lean,0,3,dt)}
-  camera(dt){
+  camera(dt){this.cam.eye=want(this,this.cam.eye||0,dt);
     // a fall is watched from the road beside it. the body slows and the camera does not at once, so it comes closer. when the body goes far down the bank the camera goes after it: never farther off than REACH,
     // high enough to see it over the ground, and zoomed so that it stays about the same size
     if(this.crash){const c=this.cam,P=this.path,B=this.fall.P||this.root().P,V=this.fall.V||[0,0,0];c.lv=ease(c.lv,.3,3,dt);c.back=ease(c.back,this.fall.by?4.8:3.0,this.fall.by?6:2.6,dt);c.side=ease(c.side,0,2.6,dt);c.roll=ease(c.roll,0,2.5,dt);c.turn=ease(c.turn||0,0,4,dt);
@@ -448,7 +458,7 @@ export class Ride{
     c.u=ease(c.u,(this.u+this.vu*.13)*mix(.94,.80,o)-k*16*.35-.30*d*sign(k||1)+c.side,mix(8,3.4,o),dt);c.up=ease(c.up,mix(mix(up+.12*(1-this.tuck),.94,d),OPENING.up,o),mix(1.7,2.4,o),dt);
     // whoever flies is looked at from farther back, and the camera goes up with them, though not all the way: they stand against the sky, over the road they left
     // on a long flight it swings out to the side as well, so that one sees him against the road far below
-    c.fly=ease(c.fly||0,this.air?.big?1:0,this.air?4.5:2.2,dt);{const y=this.wing||drop(this.s)?this.y:this.y-min(this.y*.36,.95);c.y=ease(c.y||0,y,y>(c.y||0)?12:7,dt)}c.arc=ease(c.arc||0,this.air?.big&&(this.air.left||0)>.45?1.7*sst(1.1,2.2,this.air.T)*(this.u>0?-1:1):0,this.air?1.9:2.6,dt);
+    c.high=ease(c.high||0,this.wing&&this.wing.t>.5?1:0,this.wing?1.7:1.1,dt);c.fly=ease(c.fly||0,this.air?.big?1:0,this.air?4.5:2.2,dt);{const y=this.wing||drop(this.s)?this.y:this.y-min(this.y*.36,.95);c.y=ease(c.y||0,y,y>(c.y||0)?12:7,dt)}c.arc=ease(c.arc||0,this.air?.big&&(this.air.left||0)>.45?1.7*sst(1.1,2.2,this.air.T)*(this.u>0?-1:1):0,this.air?1.9:2.6,dt);
     const fl=this.flow?.on||0;c.roll=ease(c.roll,-.055*k*44-(this.wing?.38:.12)*this.lean*(1-d),2.6,dt);c.fov=ease(c.fov,mix(61,75,sst(12,38,this.v))+2*d+7*fl,fl>.3?3.2:1.5,dt);c.look=ease(c.look,clamp(k*30,-1,1),2.5,dt);this.look(dt,o);
     c.hit=max(ease(c.hit||0,0,5,dt),.36*this.strain);if(this.hit){c.hit=max(c.hit,this.hit);this.hit=0}this.hold(dt)}
   // somebody rides behind with the camera in his hand. all of it is kept in c.h, which only view() reads: Nico keeps clear of the line from c.s and c.u through the rider, so those stay what the ride makes of them
@@ -497,7 +507,7 @@ export class Ride{
   spot(){if(!RUN.drop)return null;const h=this.y+drop(this.s),p=this.fall?.P||place(this.path,this.s,this.u,0);return this.fall||h<.8?null:[p[0],p[1],1.1+.05*h,sst(.8,3,h)]}
   view(){const c=this.cam,t=this.time,P=this.path,fall=this.fall,h=c.h,e=h?fall?1-sst(0,.45,this.crash):1:0,sh=mix(.55,1.6,sst(12,34,this.v))*(1+.5*this.slideW)*(1-e)+3*(c.hit||0),r=this.root();   // e: how much of the hand is in it. in a crash it lets go within half a second
     const at=c.at?[c.at[0]+c.av[0],c.at[1]+c.av[1],c.z]:place(P,c.s,clamp(c.u+(fall?0:c.arc||0)+.05+.08*wob(t,5,.5),-RHW-.3-extra(c.s),RHW+.3+extra(c.s)),0);at[2]+=c.up+(fall?0:c.y||0)+.025*wob(t,1,1.1)+sh*(.005*wob(t,2,6.5)+.0020*wob(t,3,17));const from=at.slice();if(e)for(let i=0;i<3;i++)at[i]+=h.off[i]*e;
-    const ah=place(P,this.s+7,this.wing?this.u:mix(this.u,.5,.35)+c.look*.5,.55+(fall?0:(this.wing?1:.72)*(c.y||0))),w=mix(.28,.23,sst(0,1.6,c.side))*(fall?mix(1,.4,sst(.15,1,this.crash)):1),lift=this.level()*(fall?mix(1,.42,sst(.05,.5,this.crash)):1),l=add(mul(add(fall?.P||r.P,mul(r.up,fall?mix(.56,.12,sst(0,.6,this.crash)):.56+.20*(1-this.tuck)*(1-this.slideW)+.25*(c.fly||0))),1-w),mul(ah,w));l[2]+=lift;let f=nrm(sub(l,from));   // how far up or down it looks goes by the place on its path, not by where the hand is: the horizon holds still, and the rider sinks in the picture as he comes near
+    const ah=place(P,this.s+7,this.wing?this.u:mix(this.u,.5,.35)+c.look*.5,.55+(fall?0:(this.wing?1:.72)*(c.y||0))),w=mix(.28,.23,sst(0,1.6,c.side))*(fall?mix(1,.4,sst(.15,1,this.crash)):1),lift=this.level()*(fall?mix(1,.42,sst(.05,.5,this.crash)):1),l=add(mul(add(fall?.P||r.P,mul(r.up,fall?mix(.56,.12,sst(0,.6,this.crash)):.56+.20*(1-this.tuck)*(1-this.slideW)+.25*(c.fly||0))),1-w),mul(ah,w));l[2]+=lift+1.25*(c.high||0);let f=nrm(sub(l,from));   // how far up or down it looks goes by the place on its path, not by where the hand is: the horizon holds still, and the rider sinks in the picture as he comes near
     // within half a second it looks at the body alone, which then lies a little under the middle of the picture
     if(fall?.P){const m=sst(.05,.6,this.crash),b=nrm(sub(add(fall.P,[0,0,.08]),at)),a=Math.tan(c.fov*PI/360)*.20,R=nrm(cross(b,[0,0,1]));f=nrm(add(mul(f,1-m),mul(nrm(add(b,mul(cross(R,b),a))),m)))}
     // in the air his head stays in the picture however steep the road: the camera looks up as far as that takes, and gives way softly a little before it has to. a wide window shows less above
@@ -511,7 +521,7 @@ export class Ride{
     if(!fall&&!e){const q=sub(sub(r.P,mul(r.f,.5)),at),R=nrm(cross(f,[0,0,1])),U=cross(R,f),a=-Math.atan2(dot(q,U),dot(q,f)),b=Math.atan(Math.tan(zoom*PI/360)*.5625)*FRAME,o=a-b,w=.05,x=o>w?o:o<-w?0:(o+w)**2/(4*w);if(x)f=nrm(sub(mul(f,cos(x)),mul(U,sin(x))))}
     const roll=c.roll+.009*wob(t,12,1.3)*(1-e)+.003*sh*wob(t,13,8)+(e?h.a[2]*e:0),R0=nrm(cross(f,[0,0,1])),U0=cross(R0,f),cr=cos(roll),sr=sin(roll);let R=add(mul(R0,cr),mul(U0,sr)),U=sub(mul(U0,cr),mul(R0,sr));
     if(e){if(!fall)h.fit=this.fit(r,at,R,U,f,Math.tan(zoom*PI/360));const[x,y]=h.fit||[0,0],turn=(a,b,q)=>[add(mul(a,cos(q)),mul(b,sin(q))),sub(mul(b,cos(q)),mul(a,sin(q)))];[f,R]=turn(f,R,x*e);[U,f]=turn(U,f,y*e)}
-    const o={who:this.who,ring:!!P.ring,t,r:fall?r:this.turned(),ramps:this.ramps?.list,c:{c:at,R,U,F:f,fov:zoom},cur:fall?fall.cur:this.moves.cursors(),life:fall?fall.life:this.life(),lean:fall?fall.lean:this.tilt,fall,wing:this.canopy(),ski:this.ski,spot:this.spot(),powder:this.ski&&!fall&&!this.air&&!this.wing?clamp(this.v/26,0,1.2)*(.10+.9*this.slideW+.5*abs(this.lean)):0,depth:this.slideW,side:this.moves.clip?-1:1,v:this.v,rush:e*(GRASP[HAND.k]||0)*sst(12,27,this.v)*(1+.9*(this.flow?.on||0)),cars:this.traffic.view(),mates:this.mates.filter(m=>m.seen).map(m=>m.view()),loose:this.alone?null:[...this.rocks.view(this),...this.cones.view()],knocks:this.alone?null:this.rocks.hits,thuds:this.thuds,birds:this.birds,wx:this.wx?.view()};return RUN.shot?RUN.shot(this,o):o}
+    const o={who:this.who,ring:!!P.ring,t,r:fall?r:this.turned(),ramps:this.ramps?.list,c:{c:at,R,U,F:f,fov:zoom},cur:fall?fall.cur:this.moves.cursors(),life:fall?fall.life:this.life(),lean:fall?fall.lean:this.tilt,fall,wing:this.canopy(),ski:this.ski,look:this.cam.eye?gaze(this):null,spot:this.spot(),air:!!this.air,acc:this.acc||0,slip:this.slip,depth:this.slideW,side:this.moves.clip?-1:1,v:this.v,rush:e*(GRASP[HAND.k]||0)*sst(12,27,this.v)*(1+.9*(this.flow?.on||0)),cars:this.traffic.view(),mates:this.mates.filter(m=>m.seen).map(m=>m.view()),loose:this.alone?null:[...this.rocks.view(this),...this.cones.view()],knocks:this.alone?null:this.rocks.hits,thuds:this.thuds,birds:this.birds,wx:this.wx?.view()};return RUN.shot?RUN.shot(this,o):o}
 }
 // ---------- a rider that plays by itself: used before anyone takes over, and for test pictures
 const dodge=(g,u)=>{let lo=-9,hi=9;const j=g.ramps?.next(g.s,max(34,g.v*2.2)),fit=!!g.air?.big||j&&(j.kind!=='over'||abs(g.u-j.u)<.9+max(0,j.s-g.s)*.06);for(const q of g.traffic.list){if(q.parked||q.over&&fit)continue;const d=q.s-g.s;if(d<-3||d>(q.dir<0?95:46)+(g.room?25:0))continue;if(q.dir<0)lo=.05+(g.room||0);else hi=-.36-(g.room||0)}u=lo>hi?(lo+hi)/2+.15:clamp(u,lo,hi);

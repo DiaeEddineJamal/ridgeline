@@ -1,0 +1,56 @@
+// Snow in the air: what the ski throws up, what hangs behind him, what the wind drags over the slope, and what falls. after Thin Air by Hridya Agrawal (github.com/hridaya423/thinair), used with permission: how much is thrown, how big it is and how it thins out come from its spray.ts, wake.ts and flurry.ts
+// A speck is written once, when it is born, and never touched again: where it is now follows from where and when it began (at, below, and the same in WGSL). so ten thousand of them cost the script nothing, only the new ones are sent to the card
+//   sixteen numbers each: place, second of birth | speed, size | how thick a cloud it is part of, life, dice, kind | height of the snow there, its slope along x and y, drag
+//   kind 0: a grain that flies and falls. 1: a puff of mist that spreads. 2: a veil the wind drags along the ground
+const{sin,cos,min,max,abs,hypot,exp,pow,sqrt,random}=Math,PI=Math.PI,mix=(a,b,t)=>a+(b-a)*t,clamp=(x,a,b)=>min(b,max(a,x)),sst=(a,b,x)=>{x=clamp((x-a)/(b-a),0,1);return x*x*(3-2*x)},rnd=(a,b)=>a+(b-a)*random();
+export const N=16;
+// by level (quality.js): how many puffs and grains there may be, how much is thrown, flakes in the air, veils a second, most: how many times over the mist may cover the picture, rows of the curl at the edge, and whether the mist throws a shade on the snow
+export const SNOW={low:{mist:420,grain:600,rate:0.28,most:1.6,flakes:260,veils:0,curl:0,shade:false},
+  medium:{mist:1100,grain:2200,rate:0.55,most:2.6,flakes:900,veils:24,curl:1,shade:false},
+  high:{mist:2400,grain:7000,rate:1,most:4,flakes:2200,veils:60,curl:3,shade:true},
+  ultra:{mist:4200,grain:13000,rate:1.7,most:6,flakes:3800,veils:100,curl:3,shade:true}},
+  PHONE={low:{mist:220,grain:300,rate:0.16,most:0.9,flakes:160,veils:0,curl:0,shade:false},
+  medium:{mist:420,grain:700,rate:0.28,most:1.4,flakes:260,veils:0,curl:0,shade:false},
+  high:{mist:650,grain:1300,rate:0.42,most:1.8,flakes:500,veils:12,curl:1,shade:false},
+  ultra:{mist:1000,grain:2600,rate:0.6,most:2.4,flakes:800,veils:20,curl:1,shade:false}};
+const FALL=.35,G=9.81,heavy=r=>clamp(G/(3*sqrt(r/.0005)),.6,2.6);   // FALL: how fast mist sinks, metres a second. heavy: how much the air holds a grain back; one of 2 mm ends up falling at 6 m/s, one of 8 mm at 12
+// ---------- where it is after t seconds, and how big: the one place that knows (the WGSL says the same). slowed by the air toward the wind's own speed, and pulled down until it falls as fast as it ever will. for mist the drag sets in over the first third of a second, or the sheet would stop dead at the ski
+export const eased=t=>{const e=.35;return t<e?t*t*t/(e*e)*(1-t/e/2):t-e/2};
+export const at=(d,o,t,w)=>{const k=d[o+15],soft=d[o+11]>.5,e=soft?eased(t):t,q=(1-exp(-k*e))/k,z=soft?-FALL:-G/k;const X=[0,1,2].map(j=>{const u=j===2?z:w[j]*(soft?1:.6);return d[o+j]+d[o+4+j]*(t-e)+u*e+(d[o+4+j]-u)*q});const g=d[o+12]+d[o+13]*(X[0]-d[o])+d[o+14]*(X[1]-d[o+1])+.012;return{x:X,ground:g,down:X[2]<g}};
+export const wide=(d,o,t)=>d[o+11]>1.5?d[o+7]*(1+.55*t):d[o+11]>.5?d[o+7]+.16*t+.13*(1-exp(-t/.4)):d[o+7];
+export class Ring{constructor(n){this.n=n;this.d=new Float32Array(n*N);this.d.fill(-1e3);for(let i=0;i<n;i++)this.d[i*N+9]=.001;this.head=0;this.from=0;this.fresh=0}
+  put(p,t,v,r,mass,life,kind,gz,sx,sy,k){const d=this.d,o=this.head*N;d[o]=p[0];d[o+1]=p[1];d[o+2]=p[2];d[o+3]=t;d[o+4]=v[0];d[o+5]=v[1];d[o+6]=v[2];d[o+7]=r;d[o+8]=mass;d[o+9]=life;d[o+10]=random();d[o+11]=kind;d[o+12]=gz;d[o+13]=sx;d[o+14]=sy;d[o+15]=k;this.head=(this.head+1)%this.n;this.fresh=min(this.n,this.fresh+1)}
+  // only what is new goes to the card: one piece, or two when it runs over the end
+  send(D,buf){const n=this.fresh;if(!n)return;const a=(this.head-n+this.n)%this.n,m=min(n,this.n-a);D.queue.writeBuffer(buf,a*N*4,this.d,a*N,m*N);if(m<n)D.queue.writeBuffer(buf,0,this.d,0,(n-m)*N);this.fresh=0}
+  shift(v){for(let o=0;o<this.d.length;o+=N){this.d[o]-=v[0];this.d[o+1]-=v[1];this.d[o+2]-=v[2];this.d[o+12]-=v[2]}this.fresh=this.n;}}
+export class Powder{
+  constructor(L){this.L=L;this.mist=new Ring(L.mist);this.grain=new Ring(L.grain);this.last=new Map();this.owe={};this.lim=.62;this.wind=[1.4,.9,0]}
+  clear(){this.mist.d.fill(-1e3);this.grain.d.fill(-1e3);this.mist.fresh=this.mist.n;this.grain.fresh=this.grain.n;this.last.clear();this.owe={}}
+  many(k,x){const n=this.owe[k]=(this.owe[k]||0)+x,m=Math.floor(n);this.owe[k]-=m;return m}
+  // t: the clock, dt: this picture. q: who throws it: {id, a: the front end of the edge that bites, b: its back end (both on the snow), v: speed [x,y,z], out: which way the snow is thrown (across the board, away from the middle of the bend), up: straight up from the snow,
+  //   speed, carve: 0 to 1 how far it stands on its edge, skid: 0 to 1 how far across, deep: 0 groomed, 1 loose, load: how hard he presses, gz: height of the snow, sx, sy: its slope, far: metres to the camera, own}
+  ride(t,dt,q){const{mist,grain,L}=this,was=this.last.get(q.id),A=q.a,B=q.b;this.last.set(q.id,{a:A,b:B,t});if(!was||hypot(A[0]-was.a[0],A[1]-was.a[1])>4||dt<=0)return 0;
+    const pace=sst(5,30,q.speed),dig=sst(.045,.59,q.carve*.58+q.skid*.92)*sst(6,20,q.speed),force=sst(.012,.24,q.skid),press=clamp(dig*(.86+.36*q.load)+force*.34*pace+pace*(q.deep*.42+q.load*(.10+.26*q.deep)),0,1),away=1/(1+(q.far/28)**2)**.5,rate=L.rate*(q.own?1:.8*away),few=pow(min(1,L.rate),-.5),big=(q.own?1:1+q.far/45)*pow(few,.45);   // few: where little is thrown, each puff is larger and thicker
+    const born=u=>{const w=pow(random(),.8),p=[0,1,2].map(j=>{const x=mix(was.a[j],A[j],u),y=mix(was.b[j],B[j],u);return mix(x,y,w)});return p};
+    // it comes in clots, not evenly: for a moment much, for a moment little, along the way he has gone
+    const clot=p=>{const h=x=>{const y=sin(x*12.9898)*43758.5453;return y-Math.floor(y)},s=(p[0]*.8+p[1]*.6)*1.6,i=Math.floor(s),f=s-i;return sst(.25,.80,mix(h(i),h(i+1),f*f*(3-2*f)))};
+    const make=(soft,n)=>{for(let i=0;i<n;i++){const u=random(),p=born(u),c=clot(p);if(random()>.45+.6*c)continue;const eff=min(1,press),keep=(.62+.36*eff)*rnd(.78,1.08)*(soft?.90:1),thrown=mix(.35,1.2,c)*rnd(.6,1.15),o=press*(3.2+2.6*force)*thrown,up=(.40+1.5*pace+4.0*press*(1-.30*force)+.9*q.deep)*thrown*(soft?.66:1.75)*rnd(.35,1.1)+random()**2*press*(soft?2.4:5.5)*c,j=(soft?.45:.9)*(.4+press);
+        const v=[0,1,2].map(k=>q.v[k]*keep+q.out[k]*o+q.up[k]*up+rnd(-j,j));
+        if(soft){const r=(.034+.10*random()**1.4)*(.62+.72*press+.5*q.deep)*big;mist.put([p[0]+q.up[0]*r*.5,p[1]+q.up[1]*r*.5,p[2]+q.up[2]*r*.5],t-dt*(1-u),v,r,(.0036+.0026*pace+.0088*press+.006*q.deep)*(.5+random())*big*pow(few,.6),rnd(.8,1.7)*(1+.35*press),1,q.gz,q.sx,q.sy,rnd(2.6,3.8))}
+        else{const r=clamp(pow(random()+.0006,-.6)*.0012*(1+.5*q.deep)*(random()<.04?2.6:1),.0011,.016);grain.put(p,t-dt*(1-u),v,r,.6+.6*random(),rnd(.7,1.25),0,q.gz,q.sx,q.sy,heavy(r))}}};
+    make(true,this.many('m'+q.id,dt*rate*(260*pace+(q.own?0:90*pace)+1250*press*(.45+.55*pace))));if(q.far<45)make(false,this.many('g'+q.id,dt*rate*(320*pace+5200*press*(.5+.5*pace))));return press}
+  // he comes down: a skirt that runs out over the snow on all sides, and a gush that goes on ahead with him. k: metres a second, straight down
+  land(t,p,v,k,q){const{mist,grain,L}=this,K=sst(1.2,8,k)*(1+.5*q.deep),n=L.rate;const go=(soft,m)=>{for(let i=0;i<m;i++){const a=rnd(0,2*PI),skirt=random()<.6,s=(1.7+3.6*K)*rnd(.55,1.2),keep=skirt?rnd(.62,.84):rnd(.50,1.06),up=skirt?(.5+1.5*K)*rnd(.3,1):(1.1+2.9*K)*rnd(.3,1.15),d=[cos(a),sin(a)],x=[p[0]+d[0]*rnd(0,.38),p[1]+d[1]*rnd(0,.38),q.gz+.05],w=[v[0]*keep+d[0]*s,v[1]*keep+d[1]*s,v[2]*keep*.8+up];
+        if(soft)mist.put(x,t,w,(.07+.12*random())*(.7+.6*K),(.006+.013*K)*(.5+random()),rnd(1.0,2.1),1,q.gz,q.sx,q.sy,rnd(2.4,3.6));else{const r=clamp(pow(random()+.0006,-.6)*.0015*(random()<.06?2.4:1),.0013,.018);grain.put(x,t,w,r,.6+.6*random(),rnd(.8,1.5),0,q.gz,q.sx,q.sy,heavy(r))}}};go(true,190*K*n+8);go(false,900*K*n+24)}
+  // snow that shakes off board and trousers once he is in the air: a second and a half of it, less and less
+  shed(t,dt,p,v,since,gz){const k=1-since/1.5;if(k<=0)return;for(let n=this.many('s',dt*this.L.rate*150*k);n>0;n--)this.mist.put([p[0]+rnd(-.35,.35),p[1]+rnd(-.35,.35),p[2]+rnd(-.05,.1)],t-dt*random(),[v[0]*.86+rnd(-.5,.5),v[1]*.86+rnd(-.5,.5),v[2]*.9+rnd(-.6,.3)],rnd(.025,.07),.004,rnd(.6,1.3),1,gz,0,0,rnd(2.4,3.6));for(let n=this.many('S',dt*this.L.rate*420*k);n>0;n--){const r=clamp(pow(random()+.0006,-.6)*.0013,.0012,.012);this.grain.put([p[0]+rnd(-.4,.4),p[1]+rnd(-.4,.4),p[2]+rnd(-.05,.05)],t-dt*random(),[v[0]*.97+rnd(-.4,.4),v[1]*.97+rnd(-.4,.4),v[2]+rnd(-.5,.2)],r,.8,rnd(.7,1.3),0,gz-60,0,0,heavy(r))}}
+  // what the wind drags over the slope. spot(): somewhere on the snow round the camera, [x, y, z, slope x, slope y]. gusts run across it as waves, so that it streams here and lies still there
+  veils(t,dt,spot,gust=1){const w=this.wind,l=hypot(w[0],w[1])||1;for(let n=this.many('v',dt*this.L.veils*gust);n>0;n--){const q=spot();if(!q)continue;const wave=sst(-.4,.9,sin((q[0]*w[0]+q[1]*w[1])/l*.17-t*1.8)+.46*sin((q[0]*w[0]+q[1]*w[1])/l*.39-t*4));if(random()>.10+.9*wave)continue;const s=rnd(3.6,6.4)*(.6+.4*gust);this.mist.put([q[0],q[1],q[2]+rnd(.04,.18)],t,[w[0]/l*s,w[1]/l*s,.05],rnd(.10,.26),rnd(.05,.17)*(.4+.6*wave),rnd(1.5,2.6),2,q[2],q[3],q[4],.02)}}
+  // how much of the picture the mist covers, from every eighth puff. past L.most pictures the largest go first (fx.js does the same with its dust). eye, fw: the camera, T: half its height at one metre
+  cover(t,eye,fw,T){const d=this.mist.d;let a=0;for(let o=0;o<d.length;o+=N*8){const s=t-d[o+3];if(s<0||s>d[o+9]||d[o+11]>1.5)continue;const p=at(d,o,s,this.wind).x,z=(p[0]-eye[0])*fw[0]+(p[1]-eye[1])*fw[1]+(p[2]-eye[2])*fw[2];if(z<.6)continue;const h=wide(d,o,s)/z/T,r=hypot(p[0]-eye[0]-fw[0]*z,p[1]-eye[1]-fw[1]*z,p[2]-eye[2]-fw[2]*z)/z/T;if(r-h<2.04)a+=8*min(this.lim,h)**2/1.78*PI/4*sst(1,2.6,z)*(r>1.2?.5:1)}const top=this.L.most;this.lim=a>top?max(.18,this.lim*.94):min(.62,this.lim*1.03);return a}
+}
+// who throws it, from what the game gives the picture (view() in game.js). path: the road. id: 0 the player, 1, 2... the others. cam: where the camera is. needs acc (how hard the bend pulls) and slip in view(), which are not in it yet; without them he throws a little less
+export const thrower=(cur,path,id,cam,deep=0)=>{const m=cur.r.m,P=[m[12],m[13],m[14]],s=cur.s??cur.r.s,p=path.at(s),h=p.h+(cur.slip||0),bend=Math.sign(cur.lean||1),sl=cur.depth||0,o=cur.side||1,v=max(cur.v,.1),yaw=sl*1.25*o,c=cos(p.h),n=sin(p.h),dir=[sin(p.h+yaw),cos(p.h+yaw),-p.g*cos(yaw)],bite=sl>.25?-o:bend,V=[sin(h)*v,cos(h)*v,-p.g*v],unit=a=>{const l=hypot(...a)||1;return a.map(x=>x/l)};
+  // in a slide the snow goes ahead and to the side he slides to, in a bend to the outside of it
+  const S=[cos(p.h+yaw),-sin(p.h+yaw)],out=sl>.25?unit([S[0]*o+V[0]/v*.8,S[1]*o+V[1]/v*.8,0]):[-S[0]*bend,-S[1]*bend,0],e=[P[0]+S[0]*.10*bite,P[1]+S[1]*.10*bite,P[2]];
+  return{id,a:e.map((x,j)=>x+dir[j]*.62),b:e.map((x,j)=>x-dir[j]*.62),v:V,out,up:unit([p.g*n,p.g*c,1]),speed:v,carve:sst(.08,.5,abs(cur.lean||0))*(1-sl),skid:sl,deep,load:clamp(abs(cur.acc||0)/9,0,1),gz:P[2],sx:-p.g*n,sy:-p.g*c,far:hypot(P[0]-cam[0],P[1]-cam[1],P[2]-cam[2]),own:id===0,P}};

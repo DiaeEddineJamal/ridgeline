@@ -3,22 +3,24 @@ import {Path,place,crown,cross,nrm,mix,clamp,RHW} from './world.js';
 const half=x=>{const f=new Float32Array([x]),v=new Uint32Array(f.buffer)[0],e=(v>>>23&255)-112;return x<=0||e<=0?0:Math.min(e,30)<<10|v>>>13&1023};
 const e9=c=>{const m=Math.max(...c,1e-9),e=clamp(Math.floor(Math.log2(m))+16,0,31),k=2**(e-24);return(c.reduce((a,x,i)=>(a|Math.min(511,Math.round(x/k))<<9*i),0)|e<<27)>>>0};
 // what main.js otherwise reads from world.json, world.bin and probes.json.   ground: how high the land lies over the line of the path at metre s, u to the side. shade: its grey. rows: at which metres a row of points lies. blocks: boxes {c: middle, b: half its size to the right, ahead and up, h: heading, g: grey}
-export function grey({ground,shade,rows,blocks=[],sun,sunE,Es,low=[.30,.30,.31]}){
+export function grey({ground,kind,shade,rows,blocks=[],sun,sunE,Es,low=[.30,.30,.31],baked}){
   const path=new Path(),V=[],I=[],put=(P,N,a)=>{V.push(P[0],P[1],P[2],N[0],N[1],N[2],a[0],a[1],a[2],a[3],0,0);return V.length/12-1};
   // across: hung on the road as far as no bend folds it, and beyond that straight out
   const U=[0,1.9,RHW,RHW+.02,5.5,7.5,9,10.5,12,14,18,22,25,27.5,32,40,50],O=[12,35,80,150,300,700,1600],E=U.at(-1),C=[];for(let i=U.length-1;i>0;i--)C.push([-U[i],0]);for(const u of U)C.push([u,0]);for(const o of O){C.push([E,o]);C.unshift([-E,-o])}
   const n=C.length,m=rows.length,P=[];for(const s of rows)for(const[u,x]of C){const q=place(path,s,u,0);P.push([q[0]+x,q[1],q[2]+ground(s,u+x)])}
-  for(let r=0;r<m;r++)for(let c=0;c<n;c++){const at=(j,i)=>P[clamp(j,0,m-1)*n+clamp(i,0,n-1)],a=at(r-1,c),b=at(r+1,c),d=at(r,c-1),e=at(r,c+1);let N=nrm(cross([e[0]-d[0],e[1]-d[1],e[2]-d[2]],[b[0]-a[0],b[1]-a[1],b[2]-a[2]]));if(N[2]<0)N=N.map(v=>-v);const u=C[c][0]+C[c][1];put(at(r,c),N,[rows[r],u,5,shade(rows[r],u)*(N[2]<.75?.55:1)])}
+  for(let r=0;r<m;r++)for(let c=0;c<n;c++){const at=(j,i)=>P[clamp(j,0,m-1)*n+clamp(i,0,n-1)],a=at(r-1,c),b=at(r+1,c),d=at(r,c-1),e=at(r,c+1);let N=nrm(cross([e[0]-d[0],e[1]-d[1],e[2]-d[2]],[b[0]-a[0],b[1]-a[1],b[2]-a[2]]));if(N[2]<0)N=N.map(v=>-v);const u=C[c][0]+C[c][1];put(at(r,c),N,[rows[r],u,...(kind?kind(rows[r],u):[5,shade(rows[r],u)*(N[2]<.75?.55:1)])])}
   for(let r=0;r<m-1;r++)for(let c=0;c<n-1;c++){const a=r*n+c;I.push(a,a+1,a+n+1,a,a+n+1,a+n)}
-  for(const{c,b,h=0,g}of blocks){const A=[[Math.cos(h),-Math.sin(h),0],[Math.sin(h),Math.cos(h),0],[0,0,1]];for(let a=0;a<3;a++)for(const o of[1,-1]){const N=A[a].map(v=>v*o),p=(a+1)%3,q=(a+2)%3,v=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([i,j])=>put([0,1,2].map(t=>c[t]+N[t]*b[a]+A[p][t]*b[p]*i+A[q][t]*b[q]*j),N,[i*b[p],j*b[q],5,g]));o>0?I.push(v[0],v[1],v[2],v[0],v[2],v[3]):I.push(v[0],v[2],v[1],v[0],v[3],v[2])}}
+  for(const{c,b,h=0,g}of blocks){const A=[[Math.cos(h),-Math.sin(h),0],[Math.sin(h),Math.cos(h),0],[0,0,1]];for(let a=0;a<3;a++)for(const o of[1,-1]){const N=A[a].map(v=>v*o),p=(a+1)%3,q=(a+2)%3,v=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([i,j])=>put([0,1,2].map(t=>c[t]+N[t]*b[a]+A[p][t]*b[p]*i+A[q][t]*b[q]*j),N,[i*b[p],j*b[q],kind?9:5,g]));o>0?I.push(v[0],v[1],v[2],v[0],v[2],v[3]):I.push(v[0],v[2],v[1],v[0],v[3],v[2])}}
   const F=new Float32Array(V),H=new Uint16Array(F.buffer),one_=half(1);for(let i=0;i<F.length/12;i++){const up=.5+.5*F[i*12+5];for(let j=0;j<3;j++)H[i*24+20+j]=half(mix(low[j],Es[j],up));H[i*24+23]=one_}
   // the sky, the light that comes from all round, and the light round a rider: the same everywhere
   const X=new Uint32Array(I),ns=Math.ceil(path.len/20)+1,SW=256,SH=128,EW=64,EH=32,sky=new Uint32Array(SW*SH),one=new Uint32Array(EW*EH*6),env=new Uint32Array(EW*EH*6*ns),air=z=>z<0?low:Es.map(v=>v*mix(1.12,.80,Math.sqrt(z)));
   for(let y=0;y<SH;y++){const t=(y+.5)/SH*2-1;sky.fill(e9(air(Math.sin(Math.sign(t)*t*t*Math.PI/2))),y*SW,y*SW+SW)}
   for(let l=0;l<6;l++)for(let y=0;y<EH;y++){const z=Math.sin(((y+.5)/EH-.5)*Math.PI),k=l===1?(z>0?1:0):l===0?.5+.5*z:clamp(.5+z/(.15*l),0,1);one.fill(e9(k===1?air(z):low.map((v,j)=>mix(v,Es[j],k))),(l*EH+y)*EW,(l*EH+y)*EW+EW)}
   for(let i=0;i<ns;i++)env.set(one,i*one.length);
+  // a sky that was worked out beforehand, with the light it gives from all round (build/peak): the small picture first, then the six of the light
+  if(baked){const b=new Uint32Array(baked.buffer,baked.byteOffset,baked.byteLength/4);sky.set(b.subarray(0,SW*SH));one.set(b.subarray(SW*SH,SW*SH+one.length));for(let i=0;i<ns;i++)env.set(one,i*one.length)}
   const parts=[F,X,sky,env];let at=0;const off=parts.map(a=>{const o=at;at+=a.byteLength;return o}),B=new Uint8Array(at);parts.forEach((a,i)=>B.set(new Uint8Array(a.buffer,a.byteOffset,a.byteLength),off[i]));
-  const six=[0,0,0,0].map(()=>low.map((v,j)=>mix(v,Es[j],.5))).concat([Es,low]).map(e9),pr=new Uint32Array(48);for(let i=0;i<8;i++)pr.set(six,i*6);let t='';for(const b of new Uint8Array(pr.buffer))t+=String.fromCharCode(b);
+  const six=[0,0,0,0].map(()=>low.map((v,j)=>mix(v,Es[j],.5)*1.02)).concat([Es,low]).map(e9),pr=new Uint32Array(48);for(let i=0;i<8;i++)pr.set(six,i*6);let t='';for(const b of new Uint8Array(pr.buffer))t+=String.fromCharCode(b);
   return{WJ:{sun,sunE,Es,ns,mesh:{far:{off:off[0],n:F.length/12,stride:48,ioff:off[1],ni:X.length}},inst:{},sky:{off:off[2],w:SW,h:SH},env:{off:off[3],w:EW,h:EH,layers:ns*6}},WB:B.buffer,LJ:{ds:Math.ceil(path.len),n:2,u:[-3.6,3.6],h:[.22,1.25],light:btoa(t)}}}
 // ---------- one plain surface for land, boxes and ramps, with a line every two metres and a stronger one every twenty, to see speed and height by. under whoever flies lies a dark spot (F.mate[1]: where, how wide, how dark)
 export const plain=(l,s)=>{const swap=(a,b)=>{if(s.split(a).length!==2)throw new Error('grey: not in the shaders ('+l+'): '+a);s=s.replace(a,()=>b)};
@@ -29,7 +31,7 @@ export const plain=(l,s)=>{const swap=(a,b)=>{if(s.split(a).length!==2)throw new
 fn greyed(o:VO,g:f32)->FO{let L=F.sun.xyz;let E=F.sunE.rgb;let N=normalize(o.n);let P=o.w;let e=fwidth(o.a.xy)*F.cF.w;near_(F.brd.x,.5);
  let l1=max(rule_(o.a.x/2.,e.x/2.,.012),rule_(o.a.y/2.,e.y/2.,.012))*smoothstep(.5,.1,max(e.x,e.y));let l2=max(rule_(o.a.x/20.,e.x/20.,.006),rule_(o.a.y/20.,e.y/20.,.006))*smoothstep(6.,1.,max(e.x,e.y));
  var alb=vec3f(g)*(1.-.13*l1)*(1.-.24*l2);let q=F.mate[1];if(q.w>0.&&N.z>.5){alb*=1.-.62*q.w*smoothstep(1.,.35,distance(P.xy,q.xy)/q.z);}
- let un=under(P,N);let sr=shadowR(P,N,o.p.xy).x*bodS(P)*pressed(un);let sh=shadowW(P,N,noiseT(o.p.xy),6,1.)*carS(P)*looS(P)*sr;
+ let un=under(P,N);let sr=shadowR(P,N,o.p.xy).x*bodS(P)*pressed(un);let sh=shadowW(P,N,noiseT(o.p.xy),6,1.)*carS(P)*looS(P)*sr*sailS(P);
  let am=alb*vec3f(1.06,1.,.90)*mix(.34,.62,.5+.5*N.z)*mix(un,1.,.72*sh)*looAO(P,N);let c=alb/PI*E*sat(dot(N,L))*sh+am;var fo:FO;fo.v=vel(o,1.,shr(am,c));fo.c=vec4f(fog(c,P),1.);return fo;}
 @fragment fn fsFar(o:VO)->FO{return greyed(o,o.a.w);}`+s.slice(b);
   swap('@fragment fn fsRamp(o:VO)->FO{','@fragment fn fsRamp(o:VO)->FO{return greyed(o,.34);}\n@fragment fn fsRampOld(o:VO)->FO{');

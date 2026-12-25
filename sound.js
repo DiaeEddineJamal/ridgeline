@@ -1,5 +1,6 @@
 // The sound of the ride, played from recordings in assets/ (see sources.txt). Silent until the first key or click.
 // If any recording marked "need" does not load, the whole sound is made from filtered noise instead (class Synth, at the end).
+import{White,SNOW}from'./snow-sound.js';import{RUN}from'./world.js';
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x)),mix=(a,b,t)=>a+(b-a)*t,sst=(a,b,x)=>{x=clamp((x-a)/(b-a),0,1);return x*x*(3-2*x)};
 // loop: played round and round, the seam faded over `x` seconds. shot: played once. rms/peak: the level every file is brought to, so a new take needs no new mix.
 // from/to cut a piece out of a file, in seconds
@@ -16,6 +17,7 @@ const BLOWS={trunk:{road:['fall_a','fall_b','fall_c'],earth:['dirt_a','dirt_b','
   limb:{road:['limb_a','limb_b','limb_c','limb_d'],earth:['dirt_a','dirt_b'],car:['limb_a','limb_c'],wood:['wood'],post:['post'],rock:['limb_a','limb_d']},board:{road:['board_a','board_b','board_c','board_d'],earth:['board_b','board_d'],car:['board_a','board_c'],wood:['board_a','board_d'],post:['board_c','board_a'],rock:['rock','board_c']},first:{car:['car_a'],side:['car_a'],rock:['rock'],edge:['dig']}};
 // what else is struck on a ride, a file for each blow as well: stones on earth and on asphalt, a cone, a pebble under a wheel, a wheel over a joint in the road
 const KNOCKS={earth:['stone_a','stone_b'],road:['stone_c','stone_d'],cone:['cone_a','cone_b'],pebble:['pebble_a','pebble_b'],joint:['joint_a','joint_b']};
+if(RUN.GATE)Object.assign(FILES,Object.fromEntries(Object.entries(SNOW).map(([k,o])=>[k,Array.isArray(o)?o.map(q=>({...q,at_:'assets-peak/snd/'})):{...o,at_:'assets-peak/snd/'}])));   // only a run with snow fetches them
 for(const f of new Set([...Object.values(KNOCKS).flat(),...Object.values(BLOWS).flatMap(q=>Object.values(q).flat())]))FILES[f]={f:f+'.mp3',peak:.8,hit:1};
 // what of a fall can be heard. parts that strike together make one sound, that of the heaviest, with the helmet's knock on top when it is among them; the board has its own. small touches, and those a harder blow has just covered, stay silent
 // how hard a blow is, by what strikes: the only place that knows what an entry of blows (fall.js) says about it. gives {what, k: 0 to 1, which makes it deeper and brighter, vol}, or nothing when it is too small to be heard
@@ -51,7 +53,7 @@ const RATE=48000,CLOSE=26;   // closing speed, m/s, that the car recordings are 
 
 // one file, ready to play: brought to its level, and for a loop with its end faded into its start at equal power
 async function load(k,o){
-  const r=await fetch((window.WEB?.at||'')+'assets/'+o.f);if(!r.ok)throw Error(o.f+' '+r.status);const O=window.OfflineAudioContext||window.webkitOfflineAudioContext;
+  const r=await fetch((window.WEB?.at||'')+(o.at_||'assets/')+o.f);if(!r.ok)throw Error(o.f+' '+r.status);const O=window.OfflineAudioContext||window.webkitOfflineAudioContext;
   const c=new O(2,1,RATE),d=await r.arrayBuffer(),b=await new Promise((ok,no)=>{const p=c.decodeAudioData(d,ok,no);p?.catch?.(no)}),sr=b.sampleRate;
   let a=Math.floor((o.from||0)*sr);if(o.hit){const s=b.getChannelData(0);let m=0;for(const v of s)m=Math.max(m,Math.abs(v));while(a<s.length&&Math.abs(s[a])<m*.02)a++;a=Math.max(0,a-Math.round(.001*sr))}   // decoders leave a little silence before the first sound, each its own
   const e=Math.min(b.length,o.to?Math.floor(o.to*sr):b.length),x=o.loop?Math.min(Math.floor(o.x*sr),(e-a)>>2):0,n=e-a-x,out=c.createBuffer(2,n,sr);
@@ -87,7 +89,7 @@ export class Sound{
     // rain: a hiss with drops in it, the hiss of wet wheels, and thunder. made from noise, no recording needed
     {const n=a.sampleRate*3,b=a.createBuffer(2,n,a.sampleRate),c=a.createBuffer(2,n,a.sampleRate);for(let ch=0;ch<2;ch++){const d=b.getChannelData(ch),e=c.getChannelData(ch);let p=0;for(let i=0;i<n;i++){const w=Math.random()*2-1;p=.985*p+.1*w;d[i]=w*.32+p*.5}for(let k=0;k<1500;k++){const at=Math.random()*(n-700)|0,f=.05+.16*Math.random(),v=.12+.55*Math.random()**3,l=90+Math.random()*420;for(let i=0;i<l;i++)e[at+i]+=Math.sin(i*f*(1+i/l*.4))*v*Math.exp(-i/l*6)}}
       const play=(buf,to,...via)=>{const s=a.createBufferSource(),g=G(0);s.buffer=buf;s.loop=true;s.start(0,Math.random()*2);line(s,...via,g,to);return{g:g.gain,r:s.playbackRate}};this.rainA=play(b,this.bed,F('highpass',700,.5),F('lowpass',7500,.4));this.rainB=play(c,this.bed,F('highpass',900,.5));this.wetR=play(b,this.bed,F('bandpass',3400,.6));this.roar=b;this.howlF=F('bandpass',420,3.2);this.howl=play(b,this.bed,this.howlF)}
-    this.passes=new Map();this.nextPass=0;this.gullIn=2;this.w0=0;this.horns=0;this.on=true}
+    this.white=R.snow_b?new White(this,loop):null;this.passes=new Map();this.nextPass=0;this.gullIn=2;this.w0=0;this.horns=0;this.on=true}
   // the same sound as a stream, for filming
   stream(){if(!this.a)return null;const d=this.a.createMediaStreamDestination();this.master.connect(d);return d.stream}
   // held: the game is paused. away: nobody looks at the page. the sound dies away before it stops, and comes back the same way
@@ -104,8 +106,8 @@ export class Sound{
   // the recordings of one kind take turns
   next(kind){const l=(KNOCKS[kind]||[]).filter(q=>this.rec[q]);this.turn[kind]=(this.turn[kind]??(Math.random()*l.length|0))+1;return l[this.turn[kind]%l.length]}
   // the board leaves a ramp or a bump, and comes down again: k how hard, 0 to 1. the front wheels touch first
-  leap(){const n=this.a&&this.on&&this.next('joint');if(n){this.shot(n,this.sum,.55,.78,0);this.shot(n,this.sum,.45,.70,0,0,.05)}}
-  land(k){if(!this.a)return;if(!this.on)return this.syn?.thud(k);const n=this.next('joint'),m=this.next('road');if(n){this.shot(n,this.sum,1.3*k,.62,0);this.shot(n,this.sum,1.1*k,.56,0,0,.035)}if(m)this.shot(m,this.sum,.8*k,.6+.08*Math.random(),0,0,.01);if(!n&&!m)this.spare().thud(k)}
+  leap(snow){if(snow&&this.white)return;const n=this.a&&this.on&&this.next('joint');if(n){this.shot(n,this.sum,.55,.78,0);this.shot(n,this.sum,.45,.70,0,0,.05)}}
+  land(k,on){if(!this.a)return;if(on&&this.white)return this.white.land(on.hard,on.deep||0,on.wing);if(!this.on)return this.syn?.thud(k);const n=this.next('joint'),m=this.next('road');if(n){this.shot(n,this.sum,1.3*k,.62,0);this.shot(n,this.sum,1.1*k,.56,0,0,.035)}if(m)this.shot(m,this.sum,.8*k,.6+.08*Math.random(),0,0,.01);if(!n&&!m)this.spare().thud(k)}
   // a pebble under a wheel: v is how hard
   pebble(v=1){const a=this.a;if(!a)return;if(!this.on)return this.syn?.thud(v);const n=this.next('pebble');n?this.shot(n,this.sum,1.1*v,.92+.2*Math.random(),.3*(Math.random()-.5)):this.spare().thud(v)}
   // the moment the ride ends: what he ran into
@@ -139,14 +141,14 @@ export class Sound{
     // weather
     {const w=g.wx,r=w?.rain||0,q=w?.wet||0,u=w?Math.max(0,w.gust):0;S(this.rainA?.g,.34*r,.4);S(this.rainB?.g,.55*r,.4);S(this.wetR?.g,on*.55*q*Math.pow(k,1.4)*(1+.7*d),.08);S(this.howl?.g,.62*u*u,.25);S(this.howlF?.frequency,300+330*u+60*wave(1.3,2.1),.2)}
     // wheels: pitch and level follow the speed; lifted off a little while they slide
-    const fly=on&&(g.air||g.wing)?1:0,snow=on&&g.snow&&!fly?1:0,run=fly||snow?0:on;if(snow)S(this.wetR?.g,.50*Math.pow(k,1.2)*(1+1.4*d),.06);   // in the air the wheels spin freely: only the wind is left, and it is louder
-    if(fly)S(this.windA.g,1.25*air*g1,.10);
+    const fly=on&&(g.air||g.wing)?1:0,snow=on&&g.snow&&!fly?1:0,run=fly||snow?0:on;const W_=this.white;if(snow&&!W_)S(this.wetR?.g,.50*Math.pow(k,1.2)*(1+1.4*d),.06);   // in the air the wheels spin freely: only the wind is left, and it is louder
+    if(fly)S(this.windA.g,1.25*air*g1,.10);if(W_){const q=W_.set(g,dt,S,low,wave);if(q<1){S(this.windA.g,1.25*air*g1*q,.10);S(this.windB.g,.62*air*k*g2*q,.12);S(this.cloth?.g,0,.1)}}
     S(this.rollA.g,run*.80*Math.pow(k,1.5)*(1-.45*d),on?.06:.025);S(this.rollB.g,run*.62*Math.pow(k,2)*(1-.45*d),on?.06:.025);S(this.rollA.r,low*(.62+.5*k),.1);S(this.rollB.r,low*(.55+.55*k),.1);S(this.rollF.frequency,1200+5200*k,.1);
     // joints and repairs in the road, each at its place: first the front wheels, then the back ones, together when the board stands across
     {const a=this.s0+AXLES,b=g.s+AXLES;this.s0=g.s;let seen=.15;if(run&&v>4&&b-a<4)for(const q of MARKS)if(q[0]>a&&q[0]<=b&&g.u>q[1]&&g.u<=q[2])seen=Math.max(seen,q[3]);const c=seen>.15&&this.next('joint');if(c)for(const i of[0,1])this.shot(c,this.bed,(i?.26:.32)*(.3+.7*seen)*k*(1-.6*d),(i?.9:1)+.1*Math.random(),0,0,i*2*AXLES*(1-d)/v)}
     // the slide: bites as the board comes round, then follows how far sideways it is and how fast it still goes
-    const hard=clamp(v/24,0,1.15),bite=clamp((d-this.w0)/Math.max(dt,.008)/6,0,1);this.w0=d;const s=Math.pow(d,1.3)*Math.pow(hard,1.7)*(1+.5*bite)*(g.snow?.10:1);
-    S(this.slA.g,1.35*s*(1+.18*wave(5.3,8.9)),.03);S(this.slB.g,1.0*s*d*(1+.3*wave(3.7,7.1)),.03);S(this.slA.r,.74+.3*hard+.05*bite,.05);S(this.slB.r,.70+.34*hard,.05);S(this.puck?.g,(g.snow?.08:1)*1.1*sst(.35,.9,d)*hard*(1+.25*wave(6.1,11.3)),.03);S(this.puck?.r,.7+.35*hard,.05);
+    const hard=clamp(v/24,0,1.15),bite=clamp((d-this.w0)/Math.max(dt,.008)/6,0,1);this.w0=d;const s=Math.pow(d,1.3)*Math.pow(hard,1.7)*(1+.5*bite)*(g.snow?W_?0:.10:1);
+    S(this.slA.g,1.35*s*(1+.18*wave(5.3,8.9)),.03);S(this.slB.g,1.0*s*d*(1+.3*wave(3.7,7.1)),.03);S(this.slA.r,.74+.3*hard+.05*bite,.05);S(this.slB.r,.70+.34*hard,.05);S(this.puck?.g,(g.snow?W_?0:.08:1)*1.1*sst(.35,.9,d)*hard*(1+.25*wave(6.1,11.3)),.03);S(this.puck?.r,.7+.35*hard,.05);
     // folded up in a bend that asks for too much: the wheels skip over the road, a few hard short bites a second that come closer together, before anything is lost
     {const q=on&&!g.snow?(g.strain||0)*(1-d):0;S(this.skipG?.gain,q*hard,.04);S(this.skipR?.g,1.5*Math.pow(clamp(.5+.5*Math.sin(t*35.2)+.35*wave(51,83),0,1.4),2),.010);S(this.skipR?.r,.95+.35*q,.05);if(q>.15&&(this.skipIn=(this.skipIn||0)-dt)<0){this.skipIn=mix(.24,.09,q)*(.75+.5*Math.random());const c=this.next('joint');if(c)this.shot(c,this.bed,.42*q*hard,1.25+.35*Math.random(),0)}}
     {const m=g.beside,e=m?m.gap:99,h=m&&Math.abs(e)<45?1/(1+(e/7)**2):0,r=m?.r,q=clamp((r?.v||0)/29,0,1.2),sl=r?clamp(r.slideW,0,1):0;S(this.hisR?.g,.55*h*Math.pow(q,1.4)*(1-.5*sl),.08);S(this.hisR?.r,low*(.68+.5*q),.1);S(this.hisS?.g,1.15*h*Math.pow(sl,1.3)*Math.pow(q,1.5)*(1+.2*wave(4.1,7.7)),.05);S(this.hisS?.r,.78+.3*q,.05);if(r)S(this.hisP.pan,clamp((r.u-g.u)/(2.5+Math.abs(e)*.35),-.8,.8),.06)}
