@@ -3,8 +3,10 @@ import {Grid,erode,fbm,ridge,vn,mix,sst,segd,cl,strata,blunt} from '../peak/terr
 import {FROM} from '../../farther.js';
 const {min,max,abs,hypot,floor,exp}=Math,SEA=-150;
 // the shore, in metres of the game, the sea on its left: at the canyon it comes from the west, at the coast from the south
-const EAST=[[0,480],[2300,3300],[4300,6100],[7900,8800],[11900,10600],[18800,15200],[31000,19500],[46000,30500],[80000,41000]],SHORE={canyon:[[-78000,-9500],[-52000,-7600],[-24000,-7300],[-9000,-7200],[-5000,-2500],...EAST],coast:[[-9000,-80000],[-4800,-45000],[-2700,-25000],[-1700,-12000],[-1100,-5000],[-700,-1900],...EAST]};
+const EAST=[[0,480],[2300,3300],[4300,6100],[7900,8800],[11900,10600],[18800,15200],[31000,19500],[46000,30500],[80000,41000]],SHORE={canyon:[[-78000,-9500],[-52000,-7600],[-24000,-7300],[-9000,-7200],[-5000,-2500],...EAST],coast:[[-9000,-80000],[-4800,-45000],[-2700,-25000],[-1700,-12000],[-1100,-5000],[-700,-1900],...EAST.slice(0,3),[7000,8800],[8200,15500],[10600,18200],[13000,16600],[13600,13000],...EAST.slice(5)]};
 export const shore=(x,y,r)=>{const L=SHORE[r],near=sst(2500,9000,hypot(x-700,y)),wx=x+900*near*fbm(x/5200,y/5200+4,4),wy=y+900*near*fbm(x/5200+9,y/5200,4);let d=1e18,o=1;for(let i=1;i<L.length;i++){const[a,b]=L[i-1],[c,e]=L[i],X=c-a,Y=e-b,t=cl(((wx-a)*X+(wy-b)*Y)/(X*X+Y*Y)),q=(wx-a-X*t)**2+(wy-b-Y*t)**2;if(q<d){d=q;o=X*(wy-b)-Y*(wx-a)>0?-1:1}}return Math.sqrt(d)*o};
+// a mountainous cape before the rider, some fifteen kilometres off where the road looks into the sun
+const cape=(x,y)=>exp(-(((x-10700)/3000)**2+((y-14200)/3900)**2));
 // from where to where the new land takes over: at the coast the mountains that stood there stay longer
 export const TURN={canyon:[5600,9200],coast:[8500,14000]};
 // a table that stands where a slow noise is high: a wall, and rubble at its foot that is as steep as rubble lies
@@ -17,7 +19,7 @@ export const beds=(x,y,h,k)=>{if(k<=0||h<SEA+40)return h;const w=.020*x-.014*y+1
 export function far(road,b,old,say){const n=b.n,rocky=road==='canyon';
   if(rocky){for(let j=0;j<n;j++)for(let i=0;i<n;i++){const x=b.X(i),y=b.Y(j),d=shore(x,y,road);b.h[j*n+i]=d<0?SEA-20:DUST(x,y,d)}say('tables');erode(b,{steps:5,dt:3e4,K:2.6e-6,soft:.62,hard:7,beds:1,edge:(x,y)=>b.at(x,y)<SEA+1,drain:false});say('gullies')}
   else{// chains that run along the shore, the higher the farther inland, lifted for some million years and cut by their rivers
-    const g=new Grid(512,288,b.cx,b.cy),D=new Float32Array(512*512);for(let k=0;k<D.length;k++)D[k]=shore(g.X(k%512),g.Y(k/512|0),road);const U=(x,y)=>{const d=D[cl(Math.round((y-g.y0)/288-.5),0,511)*512+cl(Math.round((x-g.x0)/288-.5),0,511)];if(d<=0)return 0;const wx=x+2600*fbm(x/11000,y/11000,3),wy=y+2600*fbm(x/11000+5,y/11000,3),a=(wx*.62-wy*.35),e=(-wx*.35-wy*.62),ch=.45+.75*ridge(a/26000+2.3,e/8200+.4,3);return .00052*ch*mix(1.1,2.0,sst(1000,16000,d))*(.75+.5*vn(x/3000,y/3000))};
+    const g=new Grid(512,288,b.cx,b.cy),D=new Float32Array(512*512);for(let k=0;k<D.length;k++)D[k]=shore(g.X(k%512),g.Y(k/512|0),road);const U=(x,y)=>{const d=D[cl(Math.round((y-g.y0)/288-.5),0,511)*512+cl(Math.round((x-g.x0)/288-.5),0,511)];if(d<=0)return 0;const wx=x+2600*fbm(x/11000,y/11000,3),wy=y+2600*fbm(x/11000+5,y/11000,3),a=(wx*.62-wy*.35),e=(-wx*.35-wy*.62),ch=.45+.75*ridge(a/26000+2.3,e/8200+.4,3);return .00052*ch*mix(1.1,2.0,sst(1000,16000,d))*(.75+.5*vn(x/3000,y/3000))+.0013*cape(x,y)*(.6+.8*ridge(x/4200,y/4200,3))};
     for(let k=0;k<D.length;k++)g.h[k]=D[k]<0?SEA-20:SEA+4+min(300,D[k]*.05)+40*fbm(g.X(k%512)/2600,g.Y(k/512|0)/2600,5);erode(g,{steps:46,dt:1.2e5,K:3.0e-6,U,soft:.62,hard:.95,beds:.5,edge:(x,y)=>D[cl(Math.round((y-g.y0)/288-.5),0,511)*512+cl(Math.round((x-g.x0)/288-.5),0,511)]<0});say('chains');
     for(let j=0;j<n;j++)for(let i=0;i<n;i++){const x=b.X(i),y=b.Y(j),d=shore(x,y,road);b.h[j*n+i]=d<0?SEA-20:max(SEA+2+min(40,d*.2),g.cubic(x,y)+34*fbm(x/900,y/900,5)*sst(200,2500,d))}erode(b,{steps:5,dt:6e4,K:4e-6,soft:.70,hard:1.5,beds:.6,edge:(x,y)=>b.at(x,y)<SEA+1,drain:false});say('valleys')}
   // round the road lies what was there before
