@@ -20,7 +20,7 @@ export class Ramps{
   constructor(path){this.path=path;this.list=[]}
   // drawn with dice of their own, so that cars and stones are the same as for somebody whose game knows no ramps. n: which ride, 1 is the first ever. shut: stretches [from, to] where nothing may stand
   // the ones that need most room choose first
-  set(n,salt,lap,shut){const r=dice(n*7393+salt*4801+lap*131+17),S=sites(this.path),l=[];r();
+  set(n,salt,lap,shut){if(RUN.RAMPS){this.list=RUN.RAMPS.map(q=>({u:0,up:FALL*q.air/2-q.h/q.air,...q}));return this}const r=dice(n*7393+salt*4801+lap*131+17),S=sites(this.path),l=[];r();
     const put=(kind,many,apart)=>{const q=KIND[kind],free=S[kind].filter(s=>!shut.some(x=>s>x[0]-q.air*34-10&&s<x[1]+24));for(let i=0;i<40&&many>0&&free.length;i++){const s=free[r()*free.length|0]+r()*3;if(l.some(q=>abs(q.s-s)<max(apart,s>q.s?q.air*40+30:KIND[kind].air*40+30)))continue;
       // little ones come in twos and threes, as far apart as somebody flies from one to the next
       const more=q.little&&free.some(x=>abs(x-s-40)<4)?1+(r()*2|0):0;for(let j=0;j<=more;j++)l.push({kind,u:0,...q,s:s+j*17});many--}};

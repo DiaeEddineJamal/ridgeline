@@ -35,5 +35,8 @@ export class Path{
     const f=clamp(s/this.step,0,this.n-1.001),i=Math.floor(f),t=f-i,L=a=>mix(a[i],a[i+1],t);return{x:L(this.X),y:L(this.Y),z:L(this.Z),h:L(this.H),k:L(this.K),g:L(this.G)}}
 }
 export const crown=u=>.035*(1-(u/RHW)**2)-(Math.abs(u)>RHW?.03:0);
+// what one rides on, by place (RUN.GATE: from there on snow), how much wider than the road it is on each side, how far below the line of the path the ground lies (RUN.drop, under a flight), and how much steeper it falls there
+export const ROAD={grip:1,slide:15,wind:0,rub:0,scrub:1},SNOW={grip:.86,slide:11.5,wind:.0022,rub:.6,scrub:.75},POWDER={grip:.80,slide:11,wind:.0165,rub:1.5,scrub:.6};   // POWDER: the floor under a flight. deep and slow, or falling short would be the quickest way down
+export const medium=s=>RUN.GATE&&s>RUN.GATE?RUN.drop&&RUN.drop(s)>2?POWDER:SNOW:ROAD,extra=s=>RUN.wider?RUN.wider(s):0,drop=s=>RUN.drop?RUN.drop(s):0,dip=s=>RUN.drop&&s>RUN.LIP+1?drop(s+.5)-drop(s-.5):0,bed=(s,u)=>crown(RUN.wider?clamp(u,-RHW,RHW):u);
 export const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],nrm=a=>{const l=Math.hypot(...a)||1;return[a[0]/l,a[1]/l,a[2]/l]},sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],mul=(a,s)=>[a[0]*s,a[1]*s,a[2]*s],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
 export function place(path,s,u,dz=0){const p=path.at(s);return[p.x+Math.cos(p.h)*u,p.y-Math.sin(p.h)*u,p.z+dz]}

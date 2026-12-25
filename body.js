@@ -3,7 +3,7 @@
 // He starts as he rides: pose and speed are those of the moment before. A crash is the first use of it (class Fall, called from main.js).
 // The joints are solved in small steps on positions, turns included, as in Mueller, Macklin et al. 2020, Detailed Rigid Body Simulation with Extended Position Based Dynamics: with steps this small it cannot run away.
 // Units: metres, kilograms, seconds, newtons, newton metres. angles in the tables are degrees. Every part's own axes are right, ahead and up in a man who stands with his arms hanging.
-import {RHW,BORE,crown,profile,clamp,cross,nrm,sub,add,mul,dot} from './world.js';
+import {drop,dip,RHW,BORE,crown,profile,clamp,cross,nrm,sub,add,mul,dot} from './world.js';
 const TUBE=[BORE,BORE];   // how far off the wall of a tunnel is
 const RAD=Math.PI/180,STEP=1/240,SUB=4,h=STEP/SUB,h2=h*h,G=9.81,len=a=>Math.hypot(a[0],a[1],a[2]),mix=(a,b,t)=>a+(b-a)*t,F64=n=>new Float64Array(n);
 // ---------- turns. a part holds its middle x, its turn q (w,x,y,z), both as a matrix R (rows), its inverse inertia in the world K (xx yy zz xy xz yz), speed v and turning speed w
@@ -134,7 +134,7 @@ export class Fall{
   // beside the road he lies on what is drawn: flat facets between the points of the terrain mesh (COLS across, a row every ROW metres, cut from the first point of a row to the second of the next, as in terrain() and gridIndex() of build/scenery.mjs). the profile itself has bumps between them that nobody sees
   ground(p){const P=this.path;let c;for(let i=0;i<2;i++){c=P.at(p.s);const x=p.x[0]-c.x,y=p.x[1]-c.y,S=Math.sin(c.h),C=Math.cos(c.h);p.s+=.6*(x*S+y*C);if(!P.ring)p.s=clamp(p.s,1,P.len-3);p.u=x*C-y*S}
     const a=Math.abs(p.u),S=Math.sin(c.h),C=Math.cos(c.h),T=P.under(p.s)>0?TUBE:this.wall?.[p.u>0?'R':'L'],w=p.s/2,i=Math.max(0,Math.min(T?T.length-2:0,Math.floor(w))),far=T?T[i]+(T[i+1]-T[i])*(w-i):99;let z,g,k;
-    if(a<=EDGE){z=c.z+crown(p.u);k=(crown(p.u+.06)-crown(p.u-.06))/.12;g=c.g}
+    if(a<=EDGE){z=c.z+crown(p.u)-drop(p.s);k=(crown(p.u+.06)-crown(p.u-.06))/.12;g=c.g+dip(p.s)}
     else{const L=p.u>0?1:0,U=COLS[L],o=L?1:-1,j=Math.floor(p.s/ROW);let q=0;while(q<U.length-2&&U[q+1]<a)q++;const H=this.corners,at=(j,q)=>{const key=(j*256+q)*2+L;let v=H.get(key);if(v===undefined){const s=j*ROW;H.set(key,v=P.at(s).z+profile(s,o*U[q]))}return v},du=U[q+1]-U[q],fs=p.s/ROW-j,fu=(a-U[q])/du,A=at(j,q),D=at(j+1,q+1),low=fs<=fu,B=low?at(j,q+1):at(j+1,q),zs=low?D-B:B-A,zu=low?B-A:D-B;z=A+fs*zs+fu*zu;k=o*zu/du;g=-zs/ROW/Math.max(.2,1-p.u*(c.k||0))}
     return{e:[C,-S],far,z,n:nrm([S*g-C*k,C*g+S*k,1]),soft:a>RHW&&T!==TUBE}}
   to(t){let dt=Math.min(.1,t-this.t);this.t=t;this.over+=Math.max(0,dt);while(this.over>=STEP){this.over-=STEP;this.step()}}

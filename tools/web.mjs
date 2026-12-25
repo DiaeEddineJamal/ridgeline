@@ -6,7 +6,7 @@
 import {readFileSync as read,writeFileSync as write,mkdirSync as dir,rmSync,readdirSync as list,cpSync as cp,statSync,existsSync} from 'node:fs';
 import {createHash} from 'node:crypto';import {execFileSync} from 'node:child_process';
 const OUT='dist-web',HOME='https://ridgeline.ridgeline-game.workers.dev',KEEP='node_modules/.half/',HALF=/^(ta|tn|cd|cn|wd|wn|pd|pn)_\d+\.(webp|jpg)$/;
-const PLACES=list('.').filter(d=>/^assets/.test(d)),js=list('.').filter(f=>f.endsWith('.js')),files=[...js,...PLACES.flatMap(d=>list(d).filter(f=>!f.endsWith('.txt')).map(f=>d+'/'+f))];
+const PLACES=list('.').filter(d=>/^assets/.test(d)),js=list('.').filter(f=>f.endsWith('.js')&&f!=='run-peak.js'&&f!=='grey.js'),files=[...js,...PLACES.flatMap(d=>list(d).filter(f=>!f.endsWith('.txt')).map(f=>d+'/'+f))];
 // the half ones are made once and kept
 dir(KEEP,{recursive:true});const half={};let less=0;
 for(const f of list('assets').filter(f=>HALF.test(f))){const id=createHash('sha1').update(read('assets/'+f)).digest('hex').slice(0,10),n=f.replace(/\.\w+$/,'')+'_half.webp',k=KEEP+id+'.webp',normal=/^.n_/.test(f);

@@ -1,5 +1,5 @@
 // Rocks that come down the bank and across the road. Each is a ball that rolls unevenly: it falls, bounces off the ground as it is at that place, loses a part of its speed with every knock, and stays where it stops.
-import {RHW,clamp,crown,cross,nrm,mul,dot} from './world.js';
+import {drop,RHW,clamp,crown,cross,nrm,mul,dot} from './world.js';
 import * as W from './world.js';
 const {sin,cos,abs,sign,min,max,sqrt,hypot,PI}=Math;
 const REST=1.3,STEP=1/120;      // the last one lies still this many seconds before the rider gets there. they move in steps of their own, so that a fall ends the same way at every frame rate
@@ -17,7 +17,7 @@ export class Rocks{
       this.list.push({s,u,h:p.h,x:[p.x+cos(p.h)*u,p.y-sin(p.h)*u,this.high(s,u)+R*.8],v:[0,0,0],w:[0,0,0],q:flat(k,PI*r()),r:R,k,wait:0,t:0,e:r(),rest:1,lie:1,spot:1})}}
   // whoever gets up again after a fall finds the road free as far as 'to'. all: what has come down on this ride is gone as well
   free(to,all){this.spots=this.spots.filter(q=>q.at>to);this.list=this.list.filter(q=>q.spot?q.s>to:!all);if(all)this.due=this.done=[]}
-  high(s,u){return this.path.at(s).z+(abs(u)<RHW?crown(u):W.profile(s,u))}
+  high(s,u){return this.path.at(s).z+(abs(u)<RHW?crown(u)-drop(s):W.profile(s,u))}
   // where a point of the world lies along the road and beside it
   find(q){for(let i=0;i<2;i++){const p=this.path.at(q.s);q.s+=clamp((q.x[0]-p.x)*sin(p.h)+(q.x[1]-p.y)*cos(p.h),-4,4)}const p=this.path.at(q.s);q.u=(q.x[0]-p.x)*cos(p.h)-(q.x[1]-p.y)*sin(p.h);q.h=p.h}
   start(site){const{at,n=11,u=1,seed=1}=site,r=this.r=dice(seed*7919+13);this.done.push(site);for(let i=0;i<n;i++){const big=i===2,size=big?.50+.16*r():i<7?.18+.18*r():.07+.07*r(),u0=(8.6+4.2*r()+(big?.8:0))*u,s=at+(r()-.5)*13,p=this.path.at(s),side=-(3.4+2.6*r())*u,on=(r()-.5)*2.4;
