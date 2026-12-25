@@ -41,7 +41,10 @@ const ROAD=(o,s,at=0)=>{if(!o.road)return s;const put=(a,b)=>{if(!s.includes(a))
   if(at){s=s.replace('struct UL{t:f32,z:f32,w:f32,d:f32};',LIVE);return s}
   put('fn now_()',LIVE+'\n@group(1) @binding(7) var<uniform> U:UL;\nfn now_()');put('-smoothstep(1500.,6500.,t);','-smoothstep(800.,3000.,t);');put('let sg=min(d,1.)*','let sg=U.sun.w*min(d,1.)*');
   s=s.replace(/ \/\/ the air before the cloud, then the glow[^\n]*\n[^\n]*\n[^\n]*/,' return vec4f(c,T);}');
-  put('*mix(.62,.25,up);let low=','*mix(.46,.22,up);let low=');put('a=2.5*smoothstep(HI,LO,P.z);','a=0.;');put('let k=1.-exp(-a*.75);','let k=(1.-exp(-a*.75))*inside_(P.xy)*U.sun.w*U.way.z;');return s};
+  put('*mix(.62,.25,up);let low=','*mix(.46,.22,up);let low=');
+  // most dots of a road's picture have no cloud: they are done here
+  put(' var s=vec4f(0.);var w=0.;for(var i=0;i<4;i++){let z=lz(',' if(min(min(a[0].a,a[1].a),min(a[2].a,a[3].a))>.999){return vec4f(0.,0.,0.,1.);}\n var s=vec4f(0.);var w=0.;for(var i=0;i<4;i++){let z=lz(');
+  put('a=2.5*smoothstep(HI,LO,P.z);','a=0.;');put('let k=1.-exp(-a*.75);','let k=(1.-exp(-a*.75))*inside_(P.xy)*U.sun.w*U.way.z;');return s};
 // ---------- what cloud there is at a place. the same text for the box (compute) and for the picture. now_(): seconds
 const consts=(o,q)=>/*wgsl*/`
 const SUN_=${v3(SUN)};const TOP=${f(o.top)};const LO=${f(o.bottom-LOW)};const HI=${f(o.top+HIGH)};const SPAN=${f(o.span)};const MID=vec2f(${o.mid.map(f)});const WD=vec2f(${(l=>o.wind.map(x=>f(x/l)))(Math.hypot(...o.wind))});const WS=${f(o.speed)};const COVER=${f(o.cover)};const RICH=${!!q.rich};const WISP=${!!q.wisp};const SIGMA=.062;const PUFF=vec3f(780.,560.,210.);

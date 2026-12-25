@@ -14,14 +14,14 @@ export const MISTS={
  taghazout:{...SEA,top:-54,mid:[600,0],wind:[.86,-.50]},
  agadir:{...SEA,top:-60,mid:[700,200],wind:[.86,-.50]}};
 // how many looks along a line of sight, and what else of LEVEL (peak-clouds.js) is another on a road: there the clouds are far off, and the picture has less time for them
-const STEPS={medium:{steps:18,rich:false},high:{steps:26,rich:false},ultra:{steps:44,rich:true}};
+const STEPS={medium:{steps:16,rich:false},high:{steps:20,rich:false},ultra:{steps:44,rich:true}};
 const asked=()=>{try{const q=new URLSearchParams(location.search.slice(1)+'&'+location.hash.slice(1)).get('finish');return q===null?null:q.split(',')}catch(e){return null}};
 const runs=(road,level)=>!!MISTS[road]&&!!STEPS[level]&&(asked()?.includes('mist')??true);
 export const misted=(road,steps,level)=>{const a=asked(),l=runs(road,level)?steps.filter(k=>k!=='low'):steps;return road==='canyon'&&(a?a.includes('dust'):true)?[...l.filter(k=>k!=='dust'),'dust']:l};
-// ---------- dust. it lies on the floor of the canyon, thins out going up, and takes the colour of the ground
-const DUST={floor:60,H:170,much:5.2e-4,tint:[1.16,.98,.76]};
+// ---------- dust. it lies on the floor of the canyon, thins out going up, high: down to this share of it in all the air, and takes the colour of the ground
+const DUST={floor:60,H:260,much:6e-4,high:.15,tint:[1.16,.98,.76]};
 export const dusty=(label,s)=>{const a='fn fog(c:vec3f,P:vec3f)->vec3f{',i=s.indexOf(a);if(i<0)return s;const r='return mix(c,hz,k);',j=s.indexOf('let k=1.-exp(-e',i),x=s.indexOf(';',j),k=s.indexOf(r,i);if(j<0||k<j)throw new Error('mist: no haze to put the dust in');const H=DUST.H+'.';
-  return s.slice(0,j)+`let dq=select((P.z-F.cam.z)/${H},.002,abs(P.z-F.cam.z)<.24);let du=F.wx[0].z*(.35+1.3*vn2(P.xy*.0014-F.wx[2].xy*.56))*${DUST.much.toExponential(2)}*exp(-max((F.cam.z-${DUST.floor}.)/${H},-.4))*(1.-exp(-max(dq,-6.)))/dq*d;${s.slice(j,x+1)}`+s.slice(x+1,k)+`hz=mix(hz,dot(hz,vec3f(.2126,.7152,.0722))*vec3f(${DUST.tint.join()}),clamp(du/max(e.y+du,1e-6),0.,1.)*.85);return mix(c,hz,1.-(1.-k)*exp(-du));`+s.slice(k+r.length)};   // the line of k stays word for word: times.js looks for it
+  return s.slice(0,j)+`let dq=select((P.z-F.cam.z)/${H},.002,abs(P.z-F.cam.z)<.24);let du=F.wx[0].z*(.35+1.3*vn2(P.xy*.0014-F.wx[2].xy*.56))*${DUST.much.toExponential(2)}*(exp(-max((F.cam.z-${DUST.floor}.)/${H},-.4))*(1.-exp(-max(dq,-6.)))/dq+${DUST.high})*d;${s.slice(j,x+1)}`+s.slice(x+1,k)+`hz=mix(hz,dot(hz,vec3f(.2126,.7152,.0722))*vec3f(${DUST.tint.join()}),clamp(du/max(e.y+du,1e-6),0.,1.)*.85);return mix(c,hz,1.-(1.-k)*exp(-du));`+s.slice(k+r.length)};   // the line of k stays word for word: times.js looks for it
 const N=256;
 // how high the land lies, in N x N cells: the far land of the road's own files is drawn from above into them, so whatever is changed about it counts here too. what is cut away under the road has the height of the road, other holes grow shut from their rims
 export function landOf(WJ,WB,path,o){const c=o.span/N,x0=o.mid[0]-o.span/2,y0=o.mid[1]-o.span/2,G=new Float32Array(N*N).fill(-1e9),m=WJ.mesh.far;
@@ -42,7 +42,8 @@ class Mist{
     const thin=sst(.18,.34,this.amount),z=cur.c?.c?.[2]??path.at(cur.r?.s??0).z,sink=-clamp(o.top+55-z,0,o.sink);this.awake=thin>.004;
     if(hypot(...WJ.sun.map((q,i)=>q-this.sun[i]))>.002){this.sun=[...WJ.sun];this.sea.lit(this.sweep(this.sun))}
     this.fog=mix(1,.35,thin)*(now.fog||0);this.sea.now=[...WJ.sun,thin,...this.flow,this.run,this.amount,sink,mix(1,.35,now.night||0),.8*(1-.7*(now.night||0)),0]}
-  light(e,clock){if(this.awake)this.sea.light(e,clock)}
+  // the box a layer every second picture: from a road nobody sees the difference
+  light(e,clock){if(this.awake&&((this.odd=!this.odd)||Math.abs(clock-this.sea.t)>3))this.sea.light(e,clock)}
   draw(e,frame){if(this.awake)this.sea.draw(e,frame)}
   over(k){if(this.awake)this.sea.over(k)}}
 class Dust{constructor(){this.dust=0;this.st=null}
