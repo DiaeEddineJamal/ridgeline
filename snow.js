@@ -141,6 +141,8 @@ fn kicker(o:VO)->FO{let kd=i32(o.a.w*.1+.02);let f=o.a.w-f32(kd)*10.;var q=o;let
   let rim=max(fwidth(o.a.z),1e-4);let L=select(vec2f(6.,3.96),vec2f(7.,3.2),kd==3);let a=abs(o.a.x);let g=vn2(o.a.xy*vec2f(9.,9.))*.5+vn2(o.a.xy*31.)*.5;let line_=max(smoothstep(.05+px,.02,abs(o.a.y-(L.x-.22))-.05),smoothstep(.045+py,.02,abs(a-(L.y-.16))-.035)*step(1.2,o.a.y));fo.c=vec4f(fo.c.rgb*mix(vec3f(1.),vec3f(.10,.30,.92),line_*smoothstep(.18,.62,g+.18)),fo.c.a);}
  else{fo=sawn(q);}return fo;}
 `;
+// what a fall leaves on him here is snow, not the dust of a road
+export const snowy_=(l,s)=>{if(l!=='rider')return s;const a='select(vec3f(.245,.205,.158),vec3f(.128,.114,.097),o.id==1u)*(.62+.76*f)';if(s.split(a).length!==2)throw new Error('snow: the dust of a fall is another now');return s.replace(a,()=>'vec3f(.80,.83,.88)*(.80+.24*f)')};
 export const kickers=(l,s)=>{if(l!=='world')return s;const swap=(a,b)=>{if(s.split(a).length!==2)throw new Error('snow: not there exactly once: '+a);s=s.replace(a,()=>b)};
   // what is an entry cannot be called from inside, so both get a part that can
   for(const[e,n]of[['fsSnow','snowy'],['fsCut','sawn']]){const v=s.match(new RegExp(`@fragment fn ${e}\\((\\w+):VO\\)->FO\\{`))?.[1];swap(`@fragment fn ${e}(${v}:VO)->FO{`,`@fragment fn ${e}(${v}:VO)->FO{return ${n}(${v});}\nfn ${n}(${v}:VO)->FO{`)}swap('return greyed(o,.34);','return kicker(o);');return 'diagnostic(off,derivative_uniformity);\n'+s.replace('\n// gulls: thirteen',()=>KICKER+'\n// gulls: thirteen')};   // a face of a ramp is one face all over a triangle, so its branches do no harm to how fast things change from dot to dot

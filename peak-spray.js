@@ -11,7 +11,7 @@ export class Spray{
     const make=(k,vs,fs,stride,blend=over,how='greater')=>jobs.push(D.createRenderPipelineAsync({layout,vertex:{module:m,entryPoint:vs,buffers:stride?[{arrayStride:stride,stepMode:'instance',attributes:[0,1,2,3].map(i=>({shaderLocation:i,offset:i*16,format:'float32x4'}))}]:[]},fragment:{module:m,entryPoint:fs,targets:[{format,blend}]},primitive:{topology:'triangle-list'},depthStencil:ds(how,false)}).then(p=>P[k]=p));
     make('mist','vsM_','fsM_',N*4);make('grain','vsG_','fsG_',N*4);make('flakes','vsF_','fsG_',0);if(L.shade)make('shade','vsD_','fsD_',N*4*8,shade,'always');if(L.curl)make('curl','vsC_','fsC_',0)}
   // the numbers of one picture. cur: what the game shows, c: its camera, dt: seconds since the last one, slowed as the ride is. shut: how long the shutter stands open
-  step(cur,c,dt,shut){const W=this.powder,run=this.run,path=this.path,t=this.t+=dt,cam=c.c,all=[cur,...(cur.mates||[])],cut=[];W.wind=[1.4,.9,0];const under=s=>run.drop?.(s)||0;
+  step(cur,c,dt,shut){this.at=cur.r.s;const W=this.powder,run=this.run,path=this.path,t=this.t+=dt,cam=c.c,all=[cur,...(cur.mates||[])],cut=[];W.wind=[1.4,.9,0];const under=s=>run.drop?.(s)||0;
     if(dt>0)for(let i=0;i<all.length;i++){const v=all[i],s=v.s??v.r.s;if(!v.ski||v.air||v.wing&&!v.down||v.fall){W.last.delete(i);continue}const q=thrower(v,path,i,cam,under(s)>2?.85:0);if(q.far>165)continue;const press=W.ride(t,dt,q);if(cut.length<4)cut.push([q,press])}
     // he comes down: what the road calls thuds
     if(cur.ski&&cur.thuds?.length){const P=[cur.r.m[12],cur.r.m[13],cur.r.m[14]],s=cur.r.s,p=path.at(s),h=p.h+(cur.slip||0);for(const k of cur.thuds.splice(0))if(k>1.6)W.land(t,P,[Math.sin(h)*cur.v,Math.cos(h)*cur.v,-p.g*cur.v],k,{gz:P[2],sx:-p.g*Math.sin(p.h),sy:-p.g*Math.cos(p.h),deep:under(s)>2?.85:0})}
@@ -21,6 +21,8 @@ export class Spray{
     W.cover(t,cam,c.F,Math.tan(c.fov*Math.PI/360)*.5625);W.mist.send(this.D,this.mist);W.grain.send(this.D,this.grain);
     const n=this.num;n.fill(0);n.set([t,shut,W.lim,run.FLURRY||0,...W.wind.slice(0,2),0,1,cur.r.m[12],cur.r.m[13],cur.r.m[14]+.9,cur.fall?0:1.05]);if(this.was&&dt>0){const d=cam.map((x,j)=>(x-this.was[j])/dt);if(hypot(...d)<90)n.set(d,12)}this.was=cam.slice();
     cut.forEach(([q,k],i)=>n.set([...q.a,k,...q.b,q.deep,...q.out,random()],16+i*12));this.riders=cut.length;this.D.queue.writeBuffer(this.ub,0,n)}
+  // a body strikes the snow. x: where, v: how it flies, k: how hard, about 0 to 1.5
+  hit(x,v,k){const s=this.at||0,p=this.path.at(s);if(k>.08)this.powder.land(this.t,x,v,1.4+5*k,{gz:x[2],sx:-p.g*Math.sin(p.h),sy:-p.g*Math.cos(p.h),deep:.6})}
   // with the dust of a road: laid over the picture before it is steadied
   soft(k){const{P,L}=this;k.setBindGroup(2,this.bg);if(P.shade){k.setPipeline(P.shade);k.setVertexBuffer(0,this.mist);k.draw(6,Math.floor(L.mist/8))}if(P.curl&&this.riders){k.setPipeline(P.curl);k.draw(6,48*this.riders)}k.setPipeline(P.mist);k.setVertexBuffer(0,this.mist);k.draw(6,L.mist)}
   // grains and flakes come after it, or they would leave trails

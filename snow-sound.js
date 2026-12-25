@@ -5,6 +5,7 @@
 //   powder          loose snow: under a flight and beside the piste, and what an edge throws up on the piste
 //   edge            the edge set across: depth of the slide and how hard he carves, times speed
 //   wing, flap, line  the air at his ears, the cloth, the cords, by the speed of the air (not along the road)
+import {RUN} from './world.js';
 const {hypot,min,max,abs,sqrt,pow,random}=Math,clamp=(x,a,b)=>min(b,max(a,x)),mix=(a,b,t)=>a+(b-a)*t,sst=(a,b,x)=>{x=clamp((x-a)/(b-a),0,1);return x*x*(3-2*x)};
 const loop=(f,x,rms)=>({f:f+'.mp3',loop:1,x,rms}),hit=f=>({f:f+'.mp3',peak:.8,hit:1});
 export const SNOW={snow_a:loop('snow_a',.5,.12),snow_b:loop('snow_b',.5,.12),snow_c:loop('snow_c',.5,.12),powder:loop('powder',.6,.12),edge:loop("edge",.4,.12),wing:loop('wing',.6,.12),flap:loop('flap',.3,.08),line:loop('line',.6,.08)};
@@ -33,7 +34,7 @@ export class White{
     if(!F&&W.wing&&g.crash)this.let_go();if(g.air?.big&&!W.air&&g.snow&&!F)this.one('lip',.7*clamp(v/22,.4,1),1.05);
     if(snow&&!W.snow)this.since=0;this.since+=dt;W.wing=!!F;W.air=!!g.air;W.snow=snow;
     // how firmly he stands on it: gone at once in the air, and back within a quarter of a second, the edge last
-    const bite=sst(.01,.24,this.since),deep=g.deep??0,acc=clamp(abs(g.acc||0)/9,0,1.3),carve=sst(.10,.48,abs(g.lean))*(1-d),turn=clamp(.75*carve*acc+d,0,1.2),rough=1+.16*wave(1.9,3.3,5.7)+.10*wave(7.3,11.9);
+    const bite=sst(.01,.24,this.since),deep=g.deep??(RUN.drop?.(g.s)>.05?.8:0),acc=clamp(abs(g.acc||0)/9,0,1.3),carve=sst(.10,.48,abs(g.lean))*(1-d),turn=clamp(.75*carve*acc+d,0,1.2),rough=1+.16*wave(1.9,3.3,5.7)+.10*wave(7.3,11.9);
     // the blow of a landing is let through first: for a seventh of a second the snow under him is held at half, then it comes up
     S(this.floor.gain,snow?this.since<.14?.45:1:0,snow?this.since<.14?.010:.07:.02);
     const run=pow(k,1.05)*(.62+.55*k),q=v<SPEEDS[1]?(v-SPEEDS[0])/(SPEEDS[1]-SPEEDS[0]):1+(v-SPEEDS[1])/(SPEEDS[2]-SPEEDS[1]),b=clamp(q,0,2);
