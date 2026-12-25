@@ -14,7 +14,7 @@ export function tells(c){
     swap('fn shr(a:vec3f,c:vec3f)->f32{return sat(lum3(a)/max(lum3(c),1e-6));}',`fn shr(a:vec3f,c:vec3f)->f32{let q=sat(lum3(a)/max(lum3(c),1e-6));sun_=2.*floor(1.5+${SUNS}.*(1.-q));return q;}`);
     swap('fn vel(o:VO,k:f32,sh:f32)->vec4f{let a=o.c.xy/o.c.w;let b=o.q.xy/max(o.q.w,1e-3);return vec4f((a-b)*vec2f(.5,-.5),k,sh);}','var<private> sun_:f32=0.;\nfn vel(o:VO,k:f32,sh:f32)->vec4f{let a=o.c.xy/o.c.w;let b=o.q.xy/max(o.q.w,1e-3);return vec4f((a-b)*vec2f(.5,-.5),k,sh+sun_);}');
     // the ground works out its motion before its light
-    c=c.replace(/(fo\.v=vec4f\(vv\.xy,vv\.z\*\(1\.-\.5\*close\(P1\)\),shr\(am\+ev,c\))\);/g,'$1+sun_);')}
+    c=c.replace(/(fo\.v=vec4f\(vv\.xy,vv\.z\*\(1\.-\.5\*close\(P1\)\),shr\((?:am\+ev,c|r_\[1\],r_\[0\])\))\);/g,'$1+sun_);')}
   // the rider and what he wears shade themselves by better means (light.js), so no corner takes anything from them, but they do get what is thrown at them
   const his=(am)=>`.985,2.*floor(1.5+${SUNS}.*(1.-sat(dot(${am},vec3f(.2126,.7152,.0722))/max(dot(c,vec3f(.2126,.7152,.0722)),1e-6)))));`;
   if(c.includes('@fragment fn fsK('))c=c.replace('fo.v=vec4f((x-y)*vec2f(.5,-.5),.985,0.);',()=>'fo.v=vec4f((x-y)*vec2f(.5,-.5),'+his('m.alb*e0*am'));

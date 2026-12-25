@@ -13,7 +13,7 @@ export default{...weather,PLAN:true,SAT:true,WOODS:true,WEATHER:{from:285,odds:{
 GROVE:{kinds:[['tree9',1,.5,.95],['tree8',2.6,.34,1.05],['tree1',.9,.55,1.05],['tree5',.5,.5,.95]],cover:[.37,.53],step:5.6,lo:6.6,land:130,far:900,turn:[['tree1','tree5'],.24,.52]},
 // mountain grass, broom and young holm oak on the slopes (wild.js)
 MAP_:[1500,1650,2700],WILD:[[['gA','gB','gD'],24,.8,1.7,110,0,85],[['gE'],2.4,.6,1.15,115,0,100],[['shrub4','shrub5','shrub6'],5.5,.6,1.6,170,0,170,13],[['shrub1','shrub2','shrub3'],3.6,.6,2.1,260,0,240,21]],
-name:'khenifra',EV:.72,title:'Ridgeline',dir:'assets-khenifra/',own:/^(world|probes|p\d\d[._]|sky\.jpg|clouds\.jpg|air\.dat|shore\.png|plan\.png|sat_|t[an]_6\.)/,sheets:7,LINE,
+name:'khenifra',EV:.72,title:'Ridgeline',dir:'assets-khenifra/',own:/^(far\.bin|rel_|world|probes|p\d\d[._]|sky\.jpg|clouds\.jpg|air\.dat|shore\.png|plan\.png|sat_|t[an]_6\.)/,sheets:7,LINE,
 START:[40,18,-.3],ENTRY:'tuck',OPENING:{up:1.04,back:3.0,level:.6,room:.45},PULL:1.9,
 ...STAGE,PACE,
 FLOCKS:[],GULLS:[],
