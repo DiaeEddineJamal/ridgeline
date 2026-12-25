@@ -3,11 +3,11 @@ export const ROADS=[{name:'coast',word:'the coast'},{name:'canyon',word:'the can
   {name:'taghazout',word:'Taghazout',free:true,about:'The real road from the argan hills down to the surf village, Morocco.'},
   {name:'agadir',word:'Agadir',free:true,about:'The real road from the old Kasbah round its hill, down to the bay of Agadir.'},
   {name:'khenifra',word:'Khenifra',free:true,about:'The real road through the cedars of the Middle Atlas, down to the springs of the Oum er-Rbia.'}];
-// the grey test course (run-peak.js) is on the list only when the address asks for it
-if(/[?&#]run=peak\b/.test((globalThis.location?.search||'')+(globalThis.location?.hash||'')))ROADS.push({name:'peak',word:'the test course',free:true,hidden:true,about:'Road, snow and a flight under a wing, in plain grey.'});
+// the snow mountain (run-peak.js) is on the list only when the address asks for it
+if(/[?&#]run=peak\b/.test((globalThis.location?.search||'')+(globalThis.location?.hash||'')))ROADS.push({name:'peak',word:'the snow mountain',free:true,hidden:true,about:'Seven kilometres from the summit down to a frozen lake, on a board and under a wing.'});
 // what the browser keeps of a road (told in play.js): every road its own
 // the number belongs to the shape of the road and the rules of riding: a time from before can't be compared
-const kept=(n,k)=>`low-sun-best-${k}${n==='coast'?'':'-'+n}`;export const keyOf=n=>kept(n,3);
+const kept=(n,k)=>`low-sun-best-${k}${n==='coast'?'':'-'+n}`;export const keyOf=n=>kept(n,n==='peak'?4:3);   // 4: the long mountain, a time from the two kilometres before it could never be beaten
 // what is kept of any road. of the shorter roads there were before (number 2) only this is left: whoever had beaten Nico there has beaten him, and the next road stays open
 export const saved=n=>read(keyOf(n))||(read(kept(n,2))?.r>1?{r:2}:{});
 const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},PICK='low-sun-road';
