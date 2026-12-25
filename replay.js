@@ -92,7 +92,9 @@ const RAIL=4.78;   // how far out the low walls stand (RUN.RAIL)
 // ---------- the ground, for whoever stands about with a camera
 class Land{
   // wall: how far off the rock beside the road is, every two metres. things: trunks and poles [x, y, , top, radius]. town: the houses, as they are drawn. all from the world as it was built (main.js). ramps: of this ride
-  constructor(path,{wall,things=[],ramps=[],town}={}){Object.assign(this,{path,wall,ramps,town});this.houses=new Map();this.all=things;this.things=[]}
+  constructor(path,{wall,things=[],ramps=[],town}={}){Object.assign(this,{path,wall,ramps,town});this.houses=new Map();this.all=things;this.things=[];
+    // the flags of the gates: cloth as wide as a man, higher than one
+    if(RUN.GATES)this.all=things.concat(RUN.GATES.filter(q=>!q.mark).flatMap(q=>[-1,1].map(o=>{const p=place(path,q.s,q.u+o*q.w,-drop(q.s));return[p[0],p[1],0,p[2]+3.2,.85,'flag']})))}
   // only what stands near this ride
   around(P,far=120){this.things=this.all.filter(t=>P.some(p=>abs(t[0]-p[0])<far&&abs(t[1]-p[1])<far));
     // the walls of the houses: which square metres they stand on, and from how high to how high. along the edges of every triangle is enough, since whoever looks into a house looks through its wall
