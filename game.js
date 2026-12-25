@@ -12,6 +12,7 @@ import {start,fly as glide,pilot} from './glide.js';
 import {want,gaze} from './eyes.js';
 import {Sail,lay,curve} from './sail.js';
 import {Carve,carver,snowy,bank} from './carve.js';
+import {posed,tipped as over_} from './stance.js';
 const {sin,cos,abs,sign,min,max,sqrt,atan2,round,PI}=Math;
 const G=9.81,GONE=5,HANG=1.40;   // GONE: how long the wing is still seen after he has let go of it. HANG: how high over his feet its lines meet
 // how his body swings under the wing while it opens, seconds since the edge and radians, feet ahead: chest up in the fall, then the wing holds him back and the legs fly out, back under it and past it, and still
@@ -370,7 +371,7 @@ export class Ride{
       else{const w=R.slope(this.s,this.u)*this.v;this.vy=q?w:q_?-q_*this.v:0;this.y=h;this.pitch=ease(this.pitch,tilt(q?R.slope(this.s,this.u):q_?-q_:0),30,dt);this.moves.air=max(0,(this.moves.air||0)-dt/.30);return false}}
     // the road falls away ever more steeply over a crest, and comes up in a dip
     const g=clamp((this.path.at(this.s+1).g-this.path.at(this.s-1).g)/2*this.v*this.v,-3,3)-FALL;this.vy+=g*dt;this.y+=this.vy*dt;A.top=max(A.top,this.y);
-    const left=(this.vy+sqrt(max(0,this.vy*this.vy+2*FALL*max(0,this.y))))/FALL;A.left=left;if(!A.t)A.T=left;if(inp.trick&&A.press(inp.trick,left))this.took=(this.took||0)+1;A.step(dt,left,!!inp.hold);{const x=A.grab?.w||0;this.moves.tight=max(.30*x*x*(3-2*x),.88*A.fold)}
+    const left=(this.vy+sqrt(max(0,this.vy*this.vy+2*FALL*max(0,this.y))))/FALL;A.left=left;if(!A.t)A.T=left;if(inp.trick&&A.press(inp.trick,left))this.took=(this.took||0)+1;if(inp.again)A.on(left);A.step(dt,left,!!inp.hold);{const x=A.grab?.w||0;this.moves.tight=max(.30*x*x*(3-2*x),.88*A.fold)}
     this.moves.air=min(1,(this.moves.air||0)+dt/(A.big?.12:.24));this.pitch=ease(this.pitch,left>.35?.02:0,left>.35?1.3:7,dt);
     // head first into the road, before the wheels are anywhere near it
     const b=A.body,low=b?this.y+.72+.80*(1-(1-cos(b.a))*(1-b.axis[2]**2)):1;if(low<.12&&this.vy<0&&!this.alone){this.spill();return true}
@@ -420,7 +421,7 @@ export class Ride{
   toss(q){this.tumble(null,q)}
   // somebody has bumped into the player: it is seen, felt in the hand that holds the camera, and heard
   felt(c,who=''){this.by_=who;this.hit=max(this.hit||0,.16+.34*min(1,c.dv/1.4));if(c.fresh)this.events.push(['bump',min(1,.25+c.dv/1.6)])}
-  get tilt(){return this.feel.bank.x+this.bal.lean}
+  get tilt(){return over_(this.feel)+this.bal.lean}
   // off the board: into the gravel, or into a car. the body then moves by itself (fall.js) and this place on the road follows it
   // shove: the push that did it (contact.js, thrown)
   tumble(by=null,shove=null){const p=this.path.at(this.s),h=p.h+this.slip,o=sign(this.u)||1;this.crash=1e-3;this.hit=1;this.knock=0;
@@ -470,6 +471,7 @@ export class Ride{
     // on a long flight it swings out to the side as well, so that one sees him against the road far below
     c.high=ease(c.high||0,this.wing&&this.wing.t>.5?1:0,this.wing?1.7:1.1,dt);c.fly=ease(c.fly||0,this.air?.big?1:0,this.air?4.5:2.2,dt);{const y=this.wing||drop(this.s)?this.y:this.y-min(this.y*.36,.95);c.y=ease(c.y||0,y,y>(c.y||0)?12:7,dt)}c.arc=ease(c.arc||0,this.air?.big&&(this.air.left||0)>.45?1.7*sst(1.1,2.2,this.air.T)*(this.u>0?-1:1):0,this.air?1.9:2.6,dt);
     const fl=this.flow?.on||0;c.roll=ease(c.roll,-.055*k*44-(this.wing?.38:.12)*this.lean*(1-d),2.6,dt);c.fov=ease(c.fov,mix(61,75,sst(12,38,this.v))+2*d+7*fl,fl>.3?3.2:1.5,dt);c.look=ease(c.look,clamp(k*30,-1,1),2.5,dt);this.look(dt,o);
+    this.edge?.film(this,c,dt);
     c.hit=max(ease(c.hit||0,0,5,dt),.36*this.strain);if(this.hit){c.hit=max(c.hit,this.hit);this.hit=0}this.hold(dt)}
   // somebody rides behind with the camera in his hand. all of it is kept in c.h, which only view() reads: Nico keeps clear of the line from c.s and c.u through the rider, so those stay what the ride makes of them
   hold(dt){const K=GRASP[HAND.k]||0,Q=ROUGH[HAND.k],c=this.cam;if(!K){c.h=null;return}
@@ -498,10 +500,10 @@ export class Ride{
   look(dt,o){const c=this.cam,P=this.path,a=place(P,c.s,c.u),L=clamp(this.v*.9,12,28),q=place(P,this.s+L,c.u*.5),t=atan2(q[0]-a[0],q[1]-a[1])-P.at(this.s+2).h;
     c.turn=ease(c.turn||0,(1-o)*c.bend*clamp((t-2*PI*round(t/2/PI))*TURN,-.36,.36),5,dt)}
   // what his body does on top of the clip that runs (motion.js)
-  life(){return this.bal.sway(this.feel.life(this))}
+  life(){const l=this.bal.sway(this.feel.life(this));return this.edge?posed(l,this):l}
   // where the rider's own frame sits in the world
   // the three directions stand exactly at right angles. a fall keeps this frame while the body slides on, and half a degree off had put him 30 cm into the bank after 40 m
-  root(){const p=this.path.at(this.s),P=place(this.path,this.s,this.u,bed(this.s,this.u)+this.y+bank(this)),h=p.h+this.slip+(this.edge?this.edge.aside(this):0),f=nrm([sin(h),cos(h),Math.tan(this.pitch)-p.g*cos(this.slip)]),up=nrm(cross(nrm([cos(h),-sin(h),p.g*sin(this.slip)]),f)),r=cross(f,up);return{P,r,f,up,s:this.s,u:this.u,m:this.fall?this.fall.root.m:new Float32Array([...r,0,...f,0,...up,0,...P,1])}}
+  root(){const p=this.path.at(this.s),P=place(this.path,this.s,this.u,bed(this.s,this.u)+this.y+bank(this)),o=this.slip+(this.edge?this.edge.aside(this):0),h=p.h+o,f=nrm([sin(h),cos(h),Math.tan(this.pitch)-p.g*cos(o)]),up=nrm(cross(nrm([cos(h),-sin(h),p.g*sin(o)]),f)),r=cross(f,up);return{P,r,f,up,s:this.s,u:this.u,...(this.edge?{yaw:o}:{}),m:this.fall?this.fall.root.m:new Float32Array([...r,0,...f,0,...up,0,...P,1])}}
   // the same with the turns he makes in the air: all of him and the board, about the middle of his body
   turned(){if(this.wing||this.shed?.t<.3&&!this.air)return this.hung();const r=this.root(),b=this.air?.body,e=this.air?.big&&this.feel.whole(this.moves.air||0,this.air.left||0);return e?tipped(b?this.rolled(r,b):r,e):b?this.rolled(r,b):r}
   rolled(r,b){const x=mul(r.r,b.axis[0]),y=mul(r.f,b.axis[1]),z=mul(r.up,b.axis[2]),n=nrm(add(add(x,y),z)),c=cos(b.a),s=sin(b.a),go=v=>add(add(mul(v,c),mul(cross(n,v),s)),mul(n,dot(n,v)*(1-c))),M=add(r.P,mul(r.up,WAIST)),P=sub(M,go(mul(r.up,WAIST))),R=go(r.r),f=go(r.f),up=go(r.up);return{...r,P,r:R,f,up,m:new Float32Array([...R,0,...f,0,...up,0,...P,1])}}
