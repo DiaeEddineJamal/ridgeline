@@ -1,4 +1,4 @@
-// Gates, the fork and what stands in the way on the snow course: what happens when he comes to one of them, and the line the rival and the autopilot ride. Where they stand is told by the run (RUN.GATES, FORK, BLOCKS: peak-course.js). a run without them never comes in here
+// Gates, the fork and what stands in the way on the snow course: what happens when he comes to one of them, and the line the rival and the autopilot ride. Where they stand is told by the run (RUN.GATES, FORK, BLOCKS: peak-mount.js). a run without them never comes in here
 // A gate fills the flow and pays by the chain there is already (Ride.link). one that is missed costs nothing but the chain. for friends nothing is counted: each game counts its own rider
 import {RUN,clamp,mix,sst,drop,extra,RHW} from './world.js';
 // the fork he is at, or comes to next: a course may have several (RUN.FORKS)
