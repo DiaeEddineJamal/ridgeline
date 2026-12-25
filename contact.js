@@ -1,7 +1,7 @@
 // Two riders who touch. What passes between them is a push along the line through both, as large as it takes to stop them running into each other, shared by both alike: neither of them gets off better because of who he is.
 // A push does two things to somebody on a board: it moves him over, and it tips him, for it meets him at the shoulder while his wheels hold the road. Whether he stays up is a matter of balance (Balance), and what he does with his weight and his steering in the next half second decides it.
 // The same for the computer's rider and for friends on their own computers (friends.js). Knows nothing about the graphics card.
-import {clamp,mix,sst} from './world.js';
+import {clamp,mix,sst,drop} from './world.js';
 const {abs,min,max,hypot,sqrt,sign,sin,exp}=Math;
 // LONG, WIDE: how near the middles of two riders come before they touch, along the road (board to board) and across it (shoulder to shoulder), metres. BACK: how much of the speed they meet with they part with: flesh gives next to nothing back. RUB: friction, cloth on cloth
 // LEAST: a touch that hardly pushes still unsettles both by so much, m/s. HARD: from this change of speed on nobody stays on a board, m/s; a rugby tackle is about 3, a shove in a crowd .5
@@ -40,6 +40,6 @@ export const touch=(a,b,dt,only=false)=>{if(!free(a)||!free(b))return null;const
   // in the air nobody can hold against anything
   return{side,ahead,dv,hard:dv>(a.air||b.air?HARD*.45:HARD),fresh}};
 // somebody lies in the road and the other one rides into them: the board stops at the body. how fast, or nothing
-export const over=(a,b)=>{const P=b.fall?.P;if(!P||!free(a)||a.y>.55||b.crash<.25)return 0;const p=a.path.at(a.s),x=P[0]-p.x,y=P[1]-p.y,S=x*sin(p.h)+y*Math.cos(p.h),U=x*Math.cos(p.h)-y*sin(p.h)-a.u,v=a.v-(b.v||0);return S>-.2&&S<.75&&abs(U)<.52&&v>2.5?v:0};
+export const over=(a,b)=>{const P=b.fall?.P;if(!P||!free(a)||a.y+drop(a.s)>.55||b.crash<.25)return 0;const p=a.path.at(a.s),x=P[0]-p.x,y=P[1]-p.y,S=x*sin(p.h)+y*Math.cos(p.h),U=x*Math.cos(p.h)-y*sin(p.h)-a.u,v=a.v-(b.v||0);return S>-.2&&S<.75&&abs(U)<.52&&v>2.5?v:0};
 // what a push means for a body that falls (body.js): the change of speed in the world, and at what height over the board it met him
 export const thrown=(r,side,ahead)=>{const p=r.path.at(r.s),S=sin(p.h),C=Math.cos(p.h),k=r.bal;return{dv:[S*ahead+C*side,C*ahead-S*side,0],high:mix(1.28,.86,r.tuck),tip:[C*k.v*.8+S*k.w*.8,-S*k.v*.8+C*k.w*.8,0]}};

@@ -32,12 +32,11 @@ const made=()=>{const path=new Path(),blocks=[],box=(s,u,z,b,g,turn=0)=>{const p
   const rows=[];for(let s=0;s<path.len-1;s+=s<FINISH+180?2:12)rows.push(s);for(let s=LIP-3;s<=LIP+3;s+=.5)rows.push(s);rows.push(LIP-.02,LIP+.12);rows.sort((a,b)=>a-b);
   return grey({ground,shade,rows,blocks,sun:[.62,.51,.59].map(x=>x/Math.hypot(.62,.51,.59)),sunE:[5.2,5.0,4.7],Es:[.55,.60,.68]})};
 const mid=new Path(COURSE,.5,false).at((GATE+LAND)/2);
-// it starts with the race, without the menu
-try{sessionStorage.setItem('low-sun-start','race')}catch(e){}
-export default{name:'peak',title:'Ridgeline',START:[40,18,0],ENTRY:'tuck',GUIDED:0,OPENING:{up:1.04,back:3.0,level:.6,room:.45},SHADE:true,LEE:false,EVEN:true,MIDDLE:[mid.x,mid.y],
+// straight: it starts with the race, without the menu
+export default{name:'peak',straight:true,title:'Ridgeline',START:[40,18,0],ENTRY:'tuck',GUIDED:0,OPENING:{up:1.04,back:3.0,level:.6,room:.45},SHADE:true,LEE:false,EVEN:true,MIDDLE:[mid.x,mid.y],
 CARS:[],MEET:[],PAIRS:[],EVENTS:{},FLOCKS:[],GULLS:[],PLACES:[60,300,GATE+60,LIP+160,LAND+60],TEST:[70,GATE+100,LIP+120,LAND+80],STOP:FINISH+60,BENDS:[],TIPS:[90,215],
 FLY:[[0,[1.95,1.08,2.6]],[GATE-60,[1.95,1.08,2.6]],[GATE,[-.7,1.25,3.2]],[LIP-60,[-.7,1.25,3.2]],[LIP+30,[0,2.4,8.5]],[LAND+25,[0,2.4,8.5]],[LAND+120,[-.7,1.25,3.2]]],
-NICO:{FIRST:84,FASTEST:69,SLOWEST:94,NEAR:[70,84],TIGHT:[69,82],DEMO:78,OWN:[600,1000],RISE:[60,300],TIRE:[950,1600],MOST:120},PAR:88,
+NICO:{FIRST:75,FASTEST:66,SLOWEST:77,NEAR:[70,77],TIGHT:[69,76],DEMO:75,OWN:[600,1000],RISE:[60,300],TIRE:[950,1600],MOST:120},PAR:88,
 GATE,LIP,LAND,drop,wider,RAMPS,ARCHES,made,gear:()=>[wing(),ski()],
 say(what,q,{pop,mine,snd,live}){if(what==='gate'){if(q==='wing'&&live)snd.gust?.();if(mine)q==='snow'?pop('Snow','same keys, less grip',1700,1):pop('Wing',matchMedia('(pointer:coarse)').matches?'Slide brakes, Tuck dives':'space brakes, up dives',2300,1);return true}if(what==='arch'){if(mine)pop('Through the arch','',900);return true}return false},
 shaders:(l,s)=>plain(l,air(l,s,{})),

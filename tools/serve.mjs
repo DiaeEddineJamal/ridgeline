@@ -2,5 +2,5 @@
 import http from 'node:http';import fs from 'node:fs';import path from 'node:path';import {fileURLToPath} from 'node:url';
 const ROOT=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..'),PORT=+(process.argv[2]||process.env.PORT||5173),T={js:'text/javascript',mjs:'text/javascript',json:'application/json',html:'text/html; charset=utf-8',png:'image/png',jpg:'image/jpeg',webp:'image/webp',svg:'image/svg+xml',css:'text/css',mp3:'audio/mpeg',ogg:'audio/ogg',webm:'audio/webm',m4a:'audio/mp4'};
 http.createServer((q,r)=>{let f;try{f=path.join(ROOT,decodeURIComponent(new URL(q.url,'http://a').pathname).replace(/\/$/,'/index.html'))}catch(e){r.writeHead(400);return r.end()}
-  if(!f.startsWith(ROOT+path.sep)||/[\\/]\./.test(f.slice(ROOT.length))||!fs.existsSync(f)||!fs.statSync(f).isFile()){r.writeHead(404);return r.end()}
+  if(!f.startsWith(ROOT+path.sep)||/[\\/]\.|~/.test(f.slice(ROOT.length))||!fs.existsSync(f)||!fs.statSync(f).isFile()){r.writeHead(404);return r.end()}
   r.writeHead(200,{'content-type':T[f.split('.').pop()]||'application/octet-stream','cache-control':'no-store'});fs.createReadStream(f).pipe(r)}).listen(PORT,'127.0.0.1',()=>console.log(`http://localhost:${PORT}/#run=peak`));
