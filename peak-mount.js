@@ -16,7 +16,7 @@ const ICE=lay([[130,.26],[140,36,.26],[90,.26],[130,-42,.26],[110,.26]],LAND1,24
 const VILLAGE=lay([[130,.24],[150,30,.24],[190,.24],[160,-26,.24],[90,.24]],FOREST.end,24,24),EDGES=lay([[120,.28],[170,30,.28],[130,.28],[190,-32,.28],[80,.28]],VILLAGE.end,24,24),GORGE=lay([[90,.28],[110,-42,.28],[80,.28],[105,46,.28],[90,.28],[120,-30,.28],[70,.28]],EDGES.end,24,24),LIP2=GORGE.end;
 const AIR2=air(660,-1/2500),LAND2=LIP2+long(AIR2),SHELF=lay([[90,.24],[220,24,.24],[70,.24]],LAND2,24,24),LIP3=SHELF.end,AIR3=[[14,0,.24],[34,0,.40],[36,0,.35],[126,0,.33],[40,0,.30],[30,0,.27]],LAND3=LIP3+long(AIR3);
 const LAST=lay([[130,.22],[210,-34,.22],[110,.2],[230,30,.2],[150,.17]],LAND3,24,24),FINISH=round(LAST.end),K=l=>l.map(([n,k,g])=>[n,k,g]);
-export const COURSE=[...ROAD.course,...RIDGE.course,...GULLY.course,...K(AIR1),...ICE.course,...GLACIER.course,...FOREST.course,...VILLAGE.course,...EDGES.course,...GORGE.course,...K(AIR2),...SHELF.course,...K(AIR3),...LAST.course,[90,0,.05],[200,0,.02],[900,0,.01]];
+export const COURSE=[...ROAD.course,...RIDGE.course,...GULLY.course,...K(AIR1),...ICE.course,...GLACIER.course,...FOREST.course,...VILLAGE.course,...EDGES.course,...GORGE.course,...K(AIR2),...SHELF.course,...K(AIR3),...LAST.course,[90,0,.05],[200,0,.02],[200,0,.01]];
 export const FLIGHTS=[{lip:LIP1,land:LAND1,deep:64},{lip:LIP2,land:LAND2,deep:58},{lip:LIP3,land:LAND3,deep:36}];
 // the parts by name, and from which metre each of them is
 export const PARTS=[['road',0],['ridge',GATE],['gully',RIDGE.end],['flight1',LIP1],['icefall',LAND1],['glacier',ICE.end],['forest',GLACIER.end],['village',FOREST.end],['cornices',VILLAGE.end],['gorge',EDGES.end],['flight2',LIP2],['shelf',LAND2],['flight3',LIP3],['meadow',LAND3],['end',FINISH+90]].map(([name,at])=>({name,at}));
@@ -29,13 +29,13 @@ const R=P_.ridge,U=P_.gully,I=P_.icefall,G=P_.glacier,F=P_.forest,V=P_.village,E
 export const LIPS=[[R+118,3.2],[R+262,4.2],[R+404,5],[U+64,4],[U+300,5.5],[I+150,4],[I+410,6],[G+128,3.4],[G+330,4.2],[G+500,3.4],[F+372,3.6],[V+236,4.6],[V+470,4],[E+52,6.5],[E+172,9],[E+300,12],[E+424,15],[O+262,6],[S3+96,3.6],[M+170,3.6],[M+436,3.4]].map(([s,h])=>{const g=h<6?.85:1.12,len=h/g+3;return{s,h,g,len}});
 const near=(s,a,b)=>LIPS.find(q=>s>q.s-a&&s<q.s+q.len+b);
 // ---------- how steep it is. between the lips every part has its own mean, with rolls of some fifty metres in it
-const MEAN=read([[GATE,.17],[R+60,.21],[U-60,.21],[U+40,.33],[LIP1-90,.33],[LIP1-50,.20],[LIP1,.20],[LAND1,.27],[LAND1+80,.24],[I+110,.26],[G,.26],[G+100,.27],[F,.26],[F+60,.27],[V-40,.26],[V+40,.23],[E-20,.23],[E+30,.25],[O,.27],[O+80,.29],[LIP2-90,.28],[LIP2-50,.20],[LIP2,.20],[LAND2,.27],[LAND2+70,.22],[LIP3-50,.20],[LIP3,.20],[LAND3,.27],[LAND3+80,.23],[M+300,.23],[FINISH-190,.17],[FINISH-60,.13],[FINISH+20,.04],[FINISH+60,.004],[FINISH+400,0]]);
+const MEAN=read([[GATE,.17],[R+60,.21],[U-60,.21],[U+40,.33],[LIP1-90,.33],[LIP1-50,.20],[LIP1,.20],[LAND1,.27],[LAND1+80,.24],[I+110,.26],[G,.26],[G+100,.27],[F,.26],[F+60,.27],[V-40,.26],[V+40,.23],[E-20,.23],[E+30,.25],[O,.27],[O+80,.29],[LIP2-90,.28],[LIP2-50,.20],[LIP2,.20],[LAND2,.27],[LAND2+70,.22],[LIP3-50,.20],[LIP3,.20],[LAND3,.27],[LAND3+80,.23],[M+300,.23],[FINISH-190,.17],[FINISH-90,.15],[FINISH-30,.012],[FINISH-8,0],[FINISH+400,0]]);
 const ROLL=read([[GATE,0],[R+50,.05],[U,.05],[U+60,.07],[LIP1-90,.05],[LIP1-50,0],[LAND1+80,0],[LAND1+130,.07],[G,.06],[G+80,.085],[F,.07],[V,.05],[E,.03],[O,.07],[LIP2-90,.05],[LIP2-50,0],[LAND2+70,0],[LAND2+100,.04],[LIP3-60,0],[LAND3+80,0],[LAND3+130,.07],[FINISH-190,.05],[FINISH-110,0]]);
 const flying=s=>FLIGHTS.some(f=>s>f.lip&&s<f.land);
 const grade=s=>{let g=MEAN(s)*.81+ROLL(s)*(sin(s/8.7+1.3*sin(s/61))*.75+.45*sin(s/19.3+2));for(const q of LIPS){if(s<q.s-30||s>q.s+q.len+64)continue;
   const up=q.h<4?.16:.14,out=min(.47,.34+q.h*.011);g=mix(g,up,sst(q.s-30,q.s-12,s)*(1-sst(q.s-1.5,q.s+1.5,s)));   // level before it, so that he sees the edge and leaves it flat
   if(s>q.s-1.5){const w=sst(q.s-1.5,q.s+1.5,s),face=mix(q.g,out,sst(q.s+q.len-1.5,q.s+q.len+2.5,s));g=mix(g,mix(face,g,sst(q.s+q.len+14,q.s+q.len+64,s)),w)}}return g};
-export const slope=(s,g)=>s<GATE-12||flying(s)?g:s<GATE+20?mix(g,grade(max(s,GATE)),sst(GATE-12,GATE+20,s)):grade(s);
+export const slope=(s,g)=>s>FINISH-8?0:s<GATE-12||flying(s)?g:s<GATE+20?mix(g,grade(max(s,GATE)),sst(GATE-12,GATE+20,s)):grade(s);
 // the ride pulls 2.9 times as hard as a real slope does (game.js): a part of it is taken back, m/s2. steep places stay the quick ones, and a face as steep as a wall counts as a steep slope and no more
 const EVEN=.165,AT=.29,KEEP=.42;
 export const hold=(s,g,u)=>{if(s<GATE||flying(s))return 0;const e=min(EVEN+KEEP*(g-AT),.30),k=min(sst(GATE,GATE+30,s),1),q=forkAt(s),quick=q&&u*q.quick>4?sst(q.from,q.from+20,s)*(1-sst(q.to-15,q.to+10,s)):0;return k*(9.81*2.9*max(0,g-e)-1.7*quick)};
@@ -79,9 +79,11 @@ export const BLOCKS=(()=>{const B=(k,s,u,size=1)=>({k,s,u,size,r:k==='t'?.30:k==
 // ---------- what one flies between, as the wing's pilot aims at it: at, u, w half the way through, y over the line, hi how high it is. stacks and an arch of rock stand there (build/peak/mount.mjs)
 export const ARCHES=[[LIP1,LAND1,[.24,.44,.62,.80]],[LIP2,LAND2,[.26,.46,.64,.80]],[LIP3,LAND3,[.42,.72]]].flatMap(([a,b,l],q)=>l.map((x,i)=>({at:a+(b-a)*x,u:[0,-6,6,-3][i]*(q%2?-1:1),w:9.5,y:0,hi:11,of:q,i})));
 // ---------- ice and powder (snowkind.js): [middle, metres right, half its length, half its width].   lanes of powder: [from, to, side, metres of it]
-export const KINDS={ice:[[U+190,-1.8,20,2.6],[U+420,2.0,19,2.6],[I+100,-4.6,19,2.8],[I+308,10.2,44,2.6],[F+230,10.6,70,2.1],[V+170,2.6,20,2.4],[V+420,-3.0,19,2.4],[O+110,-2,18,2.6],[O+360,1.8,22,2.8],[M+110,4.4,19,2.9],[FINISH-120,-4,22,3.2]],tongues:[[R+200,3.6,16,2.0],[I+86,4,15,2.2],[G+190,-9,26,3.4],[G+290,3,20,2.4],[G+440,-6,24,3],[F+80,4,14,2],[E+110,-4,16,2.2],[E+240,4,16,2.2],[M+60,-5,16,2.6]],wide:[[GATE+40,U-20,1.6],[G+40,F-20,4.6]]};
+export const KINDS={ice:[[U+190,-1.8,20,2.6],[U+420,2.0,19,2.6],[I+100,-4.6,19,2.8],[I+308,10.2,44,2.6],[F+230,10.6,70,2.1],[V+170,2.6,20,2.4],[V+420,-3.0,19,2.4],[O+110,-2,18,2.6],[O+360,1.8,22,2.8],[M+110,4.4,19,2.9],[FINISH-120,-4,22,3.2]],tongues:[[R+200,3.6,16,2.0],[I+86,4,15,2.2],[G+190,-9,26,3.4],[G+302,3,17,2.4],[G+452,-9.5,22,3],[F+80,4,14,2],[E+110,-4,16,2.2],[E+246,4,16,2.2],[M+60,-5,16,2.6]],wide:[[GATE+40,U-20,.2],[G+40,F-20,4.6]]};
 // walls cut through the snow beside the way: from, to, side (+ right), how high. told once for the bake (site) and for the ride (peak-side.js)
 export const CUTS=[[GATE-46,GATE-4,-1,2.6],[GATE-54,GATE-2,1,2.9],[V+14,V+128,-1,5.6],[V+40,V+116,1,4.2],[V+262,V+338,1,4.8],[V+300,V+366,-1,3.8],[V+500,V+556,-1,4.4],[S3+70,S3+140,1,3.6],[M+80,M+150,-1,4.0],[M+400,M+452,1,3.2]];
 export const cutAt=(s,o,most=1)=>{let h=0;for(const[a,b,q,H]of CUTS)if(q===o)h=max(h,H*sst(a-2,a+16,s)*sst(b+2,b-18,s)*most);return h};
+// up in the rock and on the ice nobody has put up nets and few poles
+export const wildAt=s=>max(inPart('ridge',s,10),inPart('gully',s,10),inPart('icefall',s,10),inPart('gorge',s,10));
 // how high over sea it begins: the lake at the end lies LAKE over the sea of clouds. CLOUDS: how high that stands
 export const CLOUDS=112,LAKE=24;
