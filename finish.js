@@ -140,4 +140,7 @@ export const lit=async(road,W,time,load,level)=>{if(level)now.level=level;if(!no
 const fresh=t=>!/evening|night/.test(t);
 export const FILES={coast:true,canyon:true,taghazout:true,agadir:true,khenifra:true};
 export const has=road=>!!ROADS[road];
+// trees, grass, earth and water (nature.js): the last step on every level
+import {nature,NATURE} from './nature.js';
+PUT.nature=nature;for(const k in LEVELS){LEVELS[k].steps.push('nature');LEVELS[k].nature={level:k}}for(const k in ROADS)ROADS[k]={...ROADS[k],nature:NATURE[k]};
 export const picture=(folder='')=>now.sky&&fresh(folder)?'clouds.jpg':'sky.jpg';
