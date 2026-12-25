@@ -67,7 +67,7 @@ const SPR=2*PI*6.5,DAMP=.30;
 export const cover=(o,v,dt,s,u)=>{const G=RUN.GATE,k=r=>1-exp(-dt*r),spd=clamp((v.v||0)/24,0,1.2),on=s>G+4,first=o.s===undefined||abs(s-o.s)>60;
   // seen for the first time in the middle of the ride: as much as he would have by then. begun again after a fall: what is left of it goes on melting
   if(first){const f=o.fell?.55:0,d=on?sst(0,320,s-G):0;o.legs=max(f,.62*d);o.body=max(f,.20*d);o.fell=false}o.s=s;
-  if(v.fall){o.fell=true;if(on){o.legs+=(1-o.legs)*k(2.2);o.body+=(.95-o.body)*k(1.6)}}
+  if(v.fall){o.fell=true;if(on){o.legs+=(.92-o.legs)*k(2.2);o.body+=(.80-o.body)*k(1.6)}}
   else if(!on){o.legs*=1-k(.16);o.body*=1-k(.16)}
   // in the air it shakes off, the more the faster he turns
   else if(v.air||v.wing){const q=v.wing?.16:.30+.5*(v.life?.sky||0);o.legs+=(.16-o.legs)*k(q)*(o.legs>.16);o.body*=1-k(q*.8)}

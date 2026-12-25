@@ -111,7 +111,7 @@ fn hung(p:vec3f,N:vec3f,a0:f32,px:f32)->f32{let a=a0*(.55+.62*sat(N.z*.6+.4));if
  let patch_=smoothstep(.80-a*.80,1.10-a*.62,w*.72+f*.34+g*.16);let dust=sat(a*1.5-.05)*smoothstep(.30,.95,f*.55+g*.65+(w-.5)*.9)*.50;return max(patch_,dust);}
 fn frosted(m:ptr<function,Mat>,c:f32,p:vec3f,px:f32){if(c<=0.){return;}let g=vn2(vec2f(p.x+p.y,p.z-p.y)*640.)*smoothstep(.0020,.0008,px);let k=sat(c*1.08)*.95;(*m).alb=mix((*m).alb,vec3f(.80,.83,.88)*(.88+.16*g),k);(*m).rough=mix((*m).rough,.92,k);(*m).f0=mix((*m).f0,vec3f(.025),k);(*m).coat*=1.-k;(*m).sheen*=1.-k;(*m).occ=mix((*m).occ,1.,k*.6);hgt=mix(hgt,.0014*c*c+.0004*g,k);}
 fn snowed_(o:VO,id:u32,N:vec3f,m:ptr<function,Mat>,px:f32){let L=F.mate[0].y;let B=F.mate[0].z;let z=o.r.z;var a=0.;switch(id){case 2u,14u:{a=L*1.02;}case 1u,12u,13u:{a=L*mix(.36,.98,smoothstep(.50,.10,z))+.35*B;a*=mix(1.,.55,smoothstep(.60,.95,z));}case 0u,5u:{a=B*mix(.95,.62,smoothstep(.95,1.35,z))+.10*L*smoothstep(1.05,.88,z);}case 3u,10u:{a=B*.80;}case 4u:{a=B*.55;}default:{}}
- a=max(a,o.rn.y*.98);if(a>.02){frosted(m,hung(o.r,N,a,px),o.r,px);}}
+ a=max(a,o.rn.y*.84);if(a>.02){frosted(m,hung(o.r,N,a,px),o.r,px);}}
 // ---------- the board and the pack (board.js, Kit)
 struct KitS{bm:mat4x4f,bp:mat4x4f,pm:mat4x4f,pp:mat4x4f,a:vec4f,b:vec4f};@group(1) @binding(5) var<uniform> KT:array<KitS,6>;
 struct KO{@builtin(position) p:vec4f,@location(0) w:vec3f,@location(1) n:vec3f,@location(2) r:vec3f,@location(3) k:vec4f,@location(4) c:vec4f,@location(5) q:vec4f,@location(6) oc:vec2f,@location(7) @interpolate(flat) i:u32};
@@ -140,12 +140,12 @@ fn sheetTop(p:vec2f,px:f32)->vec3f{let e=px*.8;let J=main_();let x=p.x;let y=p.y
  c=mix(c,night,smoothstep(e,-e,y-h3));let un=smoothstep(e,-e,y-h3+.012);
  let f=fb2(p*vec2f(9.,5.)+3.)*9.;let ln=line(fract(f)-.5,.045,px*55.);c=mix(c,vec3f(.030,.135,.150),ln*un*.8*smoothstep(-.60,-.40,y)*smoothstep(.0045,.0020,px));
  for(var i=0;i<3;i++){let b=line(y+.520+f32(i)*.036,.0125-.0032*f32(i),px);c=mix(c,select(select(vec3f(.62,.30,.035),vec3f(.60,.125,.012),i==1),vec3f(.80,.66,.36),i==0),b);}
- let hw=.131;c=mix(c,vec3f(.80,.66,.36),line(abs(x)-(hw-.013-.013*(1.-sat(y*y/.265))),.0011,px)*step(abs(y),.50)*.8);if(nic()){c=c.bgr*vec3f(1.,.75,.65);}else if(aic()){c=mix(c.brg,c,.45);}return c;}
+ let hw=.131;c=mix(c,vec3f(.80,.66,.36),line(abs(x)-(hw-.013-.013*(1.-sat(y*y/.265))),.0011,px)*step(abs(y),.50)*.8);if(nic()){c=c.bgr*vec3f(1.,.75,.65);}else if(aic()){c=c.rbg*vec3f(.95,1.1,1.);}return c;}
 fn kitMat(o:KO,px:f32,ff:bool)->Mat{let r=o.r;let k=u32(o.k.x+.5);let n=fb2(r.xy*vec2f(60.,33.)+r.z*40.);hgt=0.;switch(k){
  case 0u:{var m=nought(sheetTop(r.xy,px),.34);m.coat=1.;let sc=smoothstep(.975,.995,vn2(vec2f(r.x*1300.+r.y*90.,r.y*22.)))+smoothstep(.98,.996,vn2(vec2f(r.x*60.,r.y*1500.+r.x*300.)));m.alb+=vec3f(.10)*sat(sc)*smoothstep(.0028,.0010,px);m.rough+=.12*n;return m;}
  case 1u:{// the base: waxed and brushed along, pale scratches the same way, a big sun, steel along the edge where it touches the snow
   let br=vn2(vec2f(r.x*2100.,r.y*7.))*.5+vn2(vec2f(r.x*700.,r.y*3.))*.5;let l=length(vec2f(r.x,r.y+.02)*vec2f(1.,.62));var a=mix(vec3f(.62,.30,.035),vec3f(.012,.040,.050),smoothstep(-px,px,abs(r.y+.02)-.42));a=mix(a,vec3f(.60,.125,.012),smoothstep(.115+px,.115-px,l));a=mix(a,vec3f(.80,.66,.36),line(l-.135,.006,px));
-  if(nic()){a=a.bgr;}else if(aic()){a=mix(a.brg,a,.4);}var m=nought(a*(.62+.55*br),.26+.22*br);let s=smoothstep(.90,.985,vn2(vec2f(r.x*900.+r.y*13.,r.y*2.6+5.)))*smoothstep(.0035,.0012,px);m.alb=mix(m.alb,vec3f(.55,.53,.50),.45*s);m.f0=vec3f(.050);m.coat=.35;hgt=-.00012*s;
+  if(nic()){a=a.bgr;}else if(aic()){a=a.rbg;}var m=nought(a*(.62+.55*br),.26+.22*br);let s=smoothstep(.90,.985,vn2(vec2f(r.x*900.+r.y*13.,r.y*2.6+5.)))*smoothstep(.0035,.0012,px);m.alb=mix(m.alb,vec3f(.55,.53,.50),.45*s);m.f0=vec3f(.050);m.coat=.35;hgt=-.00012*s;
   let hw=.131-.013*max(0.,1.-r.y*r.y/.265);let st=smoothstep(hw-.0052-px,hw-.0052+px,abs(r.x))*smoothstep(.605,.595,abs(r.y));if(st>0.){m.alb=mix(m.alb,vec3f(.10),st);m.f0=mix(m.f0,vec3f(.62,.61,.59),st);m.rough=mix(m.rough,.20+.18*br,st);m.coat*=1.-st;}return m;}
  case 2u:{let st=step(o.k.z*0.+o.k.y,.42)*smoothstep(.605,.595,abs(r.y));var m=nought(mix(vec3f(.022),vec3f(.10),st),mix(.5,.22+.15*n,st));m.f0=mix(vec3f(.04),vec3f(.62,.61,.59),st);return m;}
  case 3u:{var m=nought(vec3f(.024,.025,.028)*(.75+.5*n),.48);return m;}
@@ -162,7 +162,7 @@ fn kitMat(o:KO,px:f32,ff:bool)->Mat{let r=o.r;let k=u32(o.k.x+.5);let n=fb2(r.xy
 @fragment fn fsK(o:KO,@builtin(front_facing) ff:bool)->FO{if(distance(F.cam.xyz,o.w)<.20){discard;}let V=normalize(F.cam.xyz-o.w);var N=normalize(o.n);if(dot(N,V)<0.&&!ff){N=-N;}let gn=N;let px=distance(F.cam.xyz,o.w)*F.cR.w;let S=KT[o.i];let k=u32(o.k.x+.5);
  var m=kitMat(o,px*F.cF.w*.7,ff);
  // snow: most on the top of the board, where nothing wipes it off but the boots, none on the base that runs on it
- var a=0.;if(k==0u){a=S.b.x*(.62+.40*smoothstep(.40,.62,abs(o.r.y))+.22*smoothstep(.34,.16,abs(abs(o.r.y)-.265)))-.10;}else if(k==3u){a=S.b.x*1.06;}else if(k==4u||k==5u||k==6u){a=S.b.x*.80;}else if(k>9u){a=S.b.y*.85+.10*S.b.x;}
+ var a=0.;if(k==0u){a=S.b.x*(.62+.40*smoothstep(.40,.62,abs(o.r.y))+.22*smoothstep(.34,.16,abs(abs(o.r.y)-.265)))-.10;}else if(k==3u){a=S.b.x*1.06;}else if(k==4u||k==5u||k==6u){a=S.b.x*.80;}else if(k>9u){a=S.b.y*.80+.06*S.b.x;}
  if(a>.02){let h=hung(select(vec3f(o.r.x,o.r.x*.8+o.r.y*.3,o.r.y),o.r,k>2u),N,a,px);frosted(&m,h,o.r,px);if(k==0u){hgt+=.0035*h;}}
  N=bump(o.w,N,hgt);let L=F.sun.xyz;let E=F.sunE.rgb;let nv=max(dot(N,V),.02);near_(F.brd.x,noiseT(o.p.xy+17.));soft_=.0030;let sw=shadowW(o.w,gn,noiseT(vec2f(9.,5.)),8,1.)*carS(o.w);let sr=shadowR(o.w,gn,o.p.xy);let vis=sw*sr.x;let nl=dot(N,L);
  var c=m.alb/PI*E*sat(nl)*smoothstep(0.,.12,nl)*vis+sunSpec(N,V,L,m.rough,m.f0)*E*vis;let sk=u32(F.who.y);let e0=lit(sk,o.w,N);let kd=dot(mix(gn,N,.55),F.key[sk].xyz);let am=o.oc.x*m.occ*mix(mix(.34,.55,sw),1.45,sat(kd*.62+.38)*mix(.35,1.,o.oc.y));c+=m.alb*e0*am;
