@@ -1,0 +1,46 @@
+// The ground of the snow course as meshes: the strip one rides on (rows and columns along the course), the land in cells of 1, 4, 10 and 40 m, and the cliffs. Kept in build/cache/peak for the steps after it.   node build/peak/land.mjs
+import {OUT,W,RUN,path,place,GATE,LIP,LAND,FINISH,drop,half,RHW,Grid,lap,save,read,mix,cl,sst,fbm,vn,min,max,abs,hypot,floor,exp} from './base.mjs';import {ground,su,edge,CLIFF,EDGE,craggy,banked,cut} from './site.mjs';import {planned} from './alps.mjs';import {sheet,facing} from './mesh.mjs';import {wall} from './cliffs.mjs';import fs from 'node:fs';
+const G1=read('L1.f32'),G2=read('L2.f32'),L1=new Grid(1024,10,250-5120+5,1200-5120+5,G1),L2=new Grid(1024,40,250-20480+20,1200-20480+20,G2);
+// ---------- how high the land is anywhere. near the course the plan, beyond it the hills with ribs and ledges where they are steep
+const hills=(x,y)=>{const h=L1.cubic(x,y),e=9,gx=(L1.cubic(x+e,y)-L1.cubic(x-e,y))/2/e,gy=(L1.cubic(x,y+e)-L1.cubic(x,y-e))/2/e;return h+craggy(x,y,h,gx,gy)*1.15+1.3*fbm(x/70,y/38,4)+.35*fbm(x/9,y/14,3)};
+// along the course it is the plan alone, from the first metre to the last
+const along=(x,y,q)=>{if(!q)return 0;const p=path.at(q[0]);return 1-sst(70,210,hypot(x-p.x,y-p.y))};
+export const H=(x,y,q=su(x,y),e=edge(x,y))=>{const w=max(sst(.42,.92,planned(x,y)),along(x,y,q));if(w<=0)return hills(x,y);const g=ground(x,y,q,e);if(g===null)return hills(x,y);return w<1?mix(hills(x,y),g,w):g};
+const NA=2048,A0=[-824,-24],NB=1024,B0=[-1848,-1048],S0=LIP-17*64,S1=LIP+.12,DS=.5,EDGE_=32;   // S0, S1: where the two halves of the strip begin
+if(process.argv[1].endsWith('land.mjs')){
+const wA=NA+1,PA=new Float32Array(wA*wA*3),SA=new Float32Array(wA*wA),UA=new Float32Array(wA*wA).fill(999),EA=new Float32Array(wA*wA);
+const ONLY=process.argv[2]==='cliffs',was=ONLY&&read('A.f32'),wasB=ONLY&&read('B.f32');   // 'cliffs': only those anew, the land as it was
+for(let j=0,k=0;j<wA;j++)for(let i=0;i<wA;i++,k++){const x=A0[0]+i,y=A0[1]+j;if(ONLY){PA[k*3]=x;PA[k*3+1]=y;PA[k*3+2]=was[k];continue}const q=su(x,y),e=edge(x,y);PA[k*3]=x;PA[k*3+1]=y;PA[k*3+2]=H(x,y,q,e);EA[k]=e[0];if(q){SA[k]=q[0];UA[k]=q[1]}}lap('heights, 2049 x 2049 by 1 m');if(!ONLY)save('A.f32',PA.filter((_,i)=>i%3===2));
+const wB=NB+1,PB=new Float32Array(wB*wB*3);for(let j=0,k=0;j<wB;j++)for(let i=0;i<wB;i++,k++){const x=B0[0]+i*4,y=B0[1]+j*4;PB[k*3]=x;PB[k*3+1]=y;PB[k*3+2]=ONLY?wasB[k]:x>A0[0]+8&&y>A0[1]+8&&x<A0[0]+NA-8&&y<A0[1]+NA-8?PA[((y-A0[1])*wA+x-A0[0])*3+2]:H(x,y)}lap('heights, 1025 x 1025 by 4 m');save('B.f32',PB.filter((_,i)=>i%3===2));
+// ---------- meshes: 12 numbers a point. a = [metre of the course, metres across, 5 snow (5.2 deep, nobody grooms it), metres inside the piste]
+const parts=ONLY?JSON.parse(fs.readFileSync(OUT+'/parts.json')):{},add=(name,P,w,m,point)=>{const n=m.at.length,V=new Float32Array(n*12);for(let i=0;i<n;i++){const k=m.at[i],N=facing(P,w,k);if(point.turn)for(let j=0;j<3;j++)N[j]*=-1;V.set([P[k*3],P[k*3+1],P[k*3+2],...N,...point(k)],i*12);if(point.sink)V[i*12+2]-=point.sink(k)}parts[name]={n,ni:m.I.length};save(name+'.v',V);save(name+'.i',m.I);console.log('  '+name,m.I.length/3,'triangles',n,'points')};
+const seenFrom=[];for(let s=30;s<FINISH+60;s+=8){const p=path.at(s);seenFrom.push([p.x,p.y,p.z+3])}const away=(x,y,z=null)=>{let b=1e18;for(const p of seenFrom){const d=(p[0]-x)**2+(p[1]-y)**2+(z===null?0:(p[2]-z)**2);if(d<b)b=d}return Math.sqrt(b)};
+// distance to the course on a coarse grid is enough for the limits
+const DC=16,nD=300,D=new Float32Array(nD*nD),D0=[-2400,-1600];for(let j=0;j<nD;j++)for(let i=0;i<nD;i++)D[j*nD+i]=away(D0[0]+i*DC,D0[1]+j*DC);const dist=(x,y)=>{const i=Math.round((x-D0[0])/DC),j=Math.round((y-D0[1])/DC);return i<0||j<0||i>=nD||j>=nD?hypot(x-250,y-1000)-900:max(0,D[j*nD+i]-10)};
+// what nobody on the course can see is made with a few large triangles, but it stays, so that there is no hole to look through. a look runs over the heights from the eye to the place
+const eyes=[];for(let s=26;s<FINISH+70;s+=22){const p=path.at(s);eyes.push([p.x,p.y,p.z+4]);if(s>LIP-12&&s<LAND)for(const[u,z]of[[-19,5],[19,5],[0,14],[0,-drop(s)*.6+3]])eyes.push([p.x+Math.cos(p.h)*u,p.y-Math.sin(p.h)*u,p.z+z])}
+const zA=(x,y)=>{const i=Math.round(x-A0[0]),j=Math.round(y-A0[1]);return PA[(j*wA+i)*3+2]},inA_=(x,y)=>x>A0[0]+1&&y>A0[1]+1&&x<A0[0]+NA-1&&y<A0[1]+NA-1,zB=(x,y)=>PB[(Math.round((y-B0[1])/4)*wB+Math.round((x-B0[0])/4))*3+2],inB_=(x,y)=>x>B0[0]+4&&y>B0[1]+4&&x<B0[0]+NB*4-4&&y<B0[1]+NB*4-4,zAll=(x,y)=>inA_(x,y)?zA(x,y):inB_(x,y)?zB(x,y):L1.has(x,y,20)?L1.at(x,y):L2.at(x,y);
+const some=eyes.filter((_,i)=>i%5===0),visible=(x,y,z,slack=1,far=false)=>{for(const e of far?some:eyes){const dx=x-e[0],dy=y-e[1],dz=z-e[2],d=hypot(dx,dy);let t=3,ok=true;const end=d-max(4,d*.012);while(t<end){const k=t/d;if(zAll(e[0]+dx*k,e[1]+dy*k)>e[2]+dz*k+slack*(t<60?.2:1)){ok=false;break}t+=max(1.2,t*(far?.075:.035))}if(ok)return true}return false};
+// by squares: whether any of five places in it, a little over the ground, can be seen, or in a square beside it
+const shown=(P,w,step)=>{const m=Math.ceil((w-1)/step),o=new Uint8Array(m*m),q=new Uint8Array(m*m),cell=P[3]-P[0];for(let j=0;j<m;j++)for(let i=0;i<m;i++){for(const[a,b]of cell>2?[[.5,.5],[.1,.8],[.9,.3]]:[[.5,.5],[.1,.1],[.9,.1],[.1,.9],[.9,.9]]){const k=(min(w-1,Math.round((j+b)*step))*w+min(w-1,Math.round((i+a)*step)))*3;if(visible(P[k],P[k+1],P[k+2]+min(3,cell*.6)+.5,1,cell>2)){o[j*m+i]=1;break}}}for(let j=0;j<m;j++)for(let i=0;i<m;i++){let v=0;for(let b=-1;b<2;b++)for(let a=-1;a<2;a++)v|=o[cl(j+b,0,m-1)*m+cl(i+a,0,m-1)];q[j*m+i]=v}return k=>q[min(m-1,floor(floor(k/w)/step))*m+min(m-1,floor(k%w/step))]};
+const ins=(s,u)=>s<GATE&&abs(u)<=RHW?-1:s<GATE?-1-(abs(u)-RHW):half(s)-abs(u),kind=(s,u)=>drop(s)>2&&abs(u)<half(s)+6?5.2:5;
+// the strip, in two halves: up to the lip, and from its foot on
+if(!ONLY){
+for(const[name,s0,nt]of[['stripA',S0,17],['stripB',S1,14]]){const n=128,w=n+1,h=n*nt+1,P=new Float32Array(w*h*3),T=new Float32Array(w*h);for(let r=0;r<h;r++){const s=min(s0+r*DS,name==='stripA'?LIP:1e9),p=path.at(s),hw=half(s);for(let c=0;c<w;c++){
+    // the columns lie on what matters: the edge of what one can ride has one of its own on each side
+    let u=(c-64)*.5;const a=abs(u),near=Math.round(hw*2)/2;if(a>0&&a<EDGE_-.6)u=Math.sign(u)*(a<=near?a*hw/near:hw+(a-near)*(EDGE_-.5-hw)/(EDGE_-.5-near));const x=p.x+Math.cos(p.h)*u,y=p.y-Math.sin(p.h)*u,k=(r*w+c);
+    const q=[s,u,p.z];let z=abs(u)<=hw?p.z-drop(s)+(abs(u)<RHW?W.crown(u):-.02):H(x,y,q);const e=abs(u)>hw+1?edge(x,y):null;if(e&&s>LIP&&s<LIP+90&&e[0]>0&&abs(u)<=hw)z=p.z-drop(s)-.02;P[k*3]=x;P[k*3+1]=y;P[k*3+2]=z-(c===0||c===n?.35:0);T[k]=u}}
+  const m=sheet({n,ny:nt,P,tol:k=>{const r=floor(k/w),s=s0+r*DS,a=abs(T[k])-half(s);return a<.6?.016:.026+.0016*max(0,a)+(drop(s)>3?.03:0)}});
+  // where it is ridden, the edge of the piste has to be told exactly, and that wants points along the middle as well
+  const pt=k=>{const r=floor(k/w),s=s0+r*DS,u=T[k];return[s,u,kind(s,u),cl(ins(s,u),-90,9),0,0]};add(name,P,w,m,pt)}
+// the land round about
+const inStrip=(s,u)=>s>S0+.6&&s<S1+14*64-.6&&abs(u)<EDGE_-.7;
+{const vis=shown(PA,wA,16);lap('what can be seen of it');const m=sheet({n:NA,P:PA,tol:k=>{const x=PA[k*3],y=PA[k*3+1],a=abs(UA[k])-EDGE_,d=dist(x,y);return(.05+.0019*max(0,min(d,UA[k]===999?1e9:max(0,a))))*(vis(k)?1:d<60?4:16)},keep:(a,b,c)=>!(inStrip(SA[a],UA[a])&&inStrip(SA[b],UA[b])&&inStrip(SA[c],UA[c]))});
+ const pt=k=>{const s=SA[k],u=UA[k];return u===999?[0,999,5,-90,0,0]:[s,u,kind(s,u),cl(ins(s,u),-90,9),0,0]};pt.sink=k=>inStrip(SA[k],UA[k])?.4:0;add('landA',PA,wA,m,pt)}lap('strip and land near by');
+const far=k=>[0,999,6,-90,0,0],hole=(c,x0,y0,w,e)=>(x,y)=>x>x0+e&&y>y0+e&&x<x0+w-e&&y<y0+w-e;
+{const inA=hole(4,A0[0],A0[1],NA,8);const vis=shown(PB,wB,8);const m=sheet({n:NB,P:PB,tol:k=>(.15+.0012*dist(PB[k*3],PB[k*3+1]))*(vis(k)?1:14),keep:(a,b,c)=>!(inA(PB[a*3],PB[a*3+1])&&inA(PB[b*3],PB[b*3+1])&&inA(PB[c*3],PB[c*3+1]))});far.sink=k=>inA(PB[k*3],PB[k*3+1])?1:.12;add('landB',PB,wB,m,far)}
+for(const[name,L,cell,inner,h0]of[['landC',L1,10,hole(10,B0[0],B0[1],NB*4,20),1.2],['landD',L2,40,hole(40,L1.x0,L1.y0,10230,120),5]]){const n=1024,w=n+1,P=new Float32Array(w*w*3);for(let j=0,k=0;j<w;j++)for(let i=0;i<w;i++,k++){const x=L.x0+min(i,1023)*cell,y=L.y0+min(j,1023)*cell;P[k*3]=x;P[k*3+1]=y;P[k*3+2]=L.h[min(j,1023)*1024+min(i,1023)]}
+  const vis=shown(P,w,8);const m=sheet({n,P,tol:k=>.0012*max(200,hypot(P[k*3]-250,P[k*3+1]-1000)-900)*(vis(k)?1:12),keep:(a,b,c)=>!(inner(P[a*3],P[a*3+1])&&inner(P[b*3],P[b*3+1])&&inner(P[c*3],P[c*3+1]))});far.sink=()=>h0;add(name,P,w,m,far)}lap('land to 20 km')}
+// ---------- the cliffs
+{const c=wall(),{P,w,info}=c;const vis=new Uint8Array(P.length/3);for(let j=0;j<c.h;j+=8)for(let i=0;i<w;i+=8){const k=(j*w+i)*3,v=visible(P[k],P[k+1],P[k+2]+.6,3)?1:0;for(let b=max(0,j-8);b<min(c.h,j+9);b++)for(let a=max(0,i-8);a<min(w,i+9);a++)if(v)vis[b*w+a]=1}const m=sheet({n:c.n,nx:c.nx,ny:c.ny,P,flip:true,tol:k=>(.06+.0027*away(P[k*3],P[k*3+1],P[k*3+2]))*(vis[k]?1:12)});const pt=k=>[info[k*2],0,5.4,-90,0,0];pt.turn=true;add('cliffs',P,w,m,pt);lap('cliffs')}
+fs.writeFileSync(OUT+'/parts.json',JSON.stringify(parts))}

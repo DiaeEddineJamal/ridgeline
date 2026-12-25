@@ -1,0 +1,3 @@
+import {Grid,OUT,path,LIP,lap} from './base.mjs';import {ground,upper,lower,EDGE,edge,su} from './site.mjs';import {execFileSync} from 'node:child_process';lap('plan');
+const g=new Grid(1024,2,-824,-24);g.each((x,y)=>ground(x,y)??0);lap('1024 x 1024 by 2 m');g.view('plan');execFileSync('magick',[OUT+'/plan.ppm',OUT+'/plan.jpg']);
+for(const s of[0,300,600,900,1090,1110,1200,1300,1431,1600,1781,2000]){const p=path.at(s);console.log(s,[-200,-120,-80,-50,-30,-20,-12,0,12,20,30,50,80,120,200].map(u=>{const x=p.x+Math.cos(p.h)*u,y=p.y-Math.sin(p.h)*u;return u+':'+(ground(x,y)-p.z).toFixed(0)}).join(' '))}

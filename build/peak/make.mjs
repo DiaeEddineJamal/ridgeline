@@ -1,0 +1,6 @@
+// Makes the whole land of the snow course anew and puts it into assets-peak: mountains, the land of the plan, cliffs, what stands on it, light, maps, files, and the heights beside the piste in peak-land.js. then checks it.
+//   node build/peak/make.mjs [rays]    48 rays for what is kept, 9 for a look. NEW=1: the far mountains as well (two minutes more). TRACER: where the tracer is (cargo build --release in build/tracer)
+// the sheets of trees and walls are drawn in Blender and only copied: alp_*, ta_6, tn_6 stay as they are. pictures of the result: node build/peak/look.mjs 60,520,1104 960 name
+import {spawnSync} from 'node:child_process';import {fileURLToPath} from 'node:url';import P from 'node:path';import fs from 'node:fs';
+const HERE=P.dirname(fileURLToPath(import.meta.url)),ROOT=P.resolve(HERE,'../..'),go=(f,...a)=>{console.log('--- '+f+' '+a.join(' '));const r=spawnSync(process.execPath,[P.join(HERE,f),...a],{stdio:'inherit',cwd:ROOT});if(r.status){console.error(f+' stopped');process.exit(1)}},have=n=>fs.existsSync(P.join(ROOT,'build/cache/peak',n));
+if(process.env.NEW||!have('L1.f32')||!have('L2.f32'))go('alps.mjs',...(process.env.NEW?['new']:[]));go('land.mjs');go('plant.mjs');go('light.mjs',process.argv[2]||'48');go('lay.mjs');go('fits.mjs');

@@ -135,5 +135,14 @@ fn sunTo(P:vec3f,G:vec3f,o:VO,n:i32)->vec2f{let j=noiseT(o.p.xy);let un=under(P,
  let yr=(sk.y+warp.r*.5)*4.3;let dust=smoothstep(.1,1.,sin(yr)*sin(yr*.37+1.3))*(warp.b+.35)*(.15+.44*sat(inc))*smoothstep(.38,.62,warp.g)*1.4;let dirt=min(dust+smoothstep(.2,1.1,length(r))*.3,.6)*cut;
  q.alb=mix(OLDSNOW,NEWSNOW,smoothstep(.1,2.,sk.y))*mix(vec3f(1.),vec3f(.93,.98,1.),pit)*(1.-vec3f(1.,.93,.86)*dirt*.96);q.rough=.82;q.glint=vec3f(0.);let s=sunTo(P,G,o,6);var c=litSnow(q,P,G,V,o.l.rgb,s.x,s.y);return finSnow(o,c,P);}
 `;
+// a ramp of a snow run is built of snow as well: ridden snow on top with a blue line sprayed along the lip and both edges, as in every snow park, and sawn walls. o.a there: metres across, metres from its foot, height, what kind and which side of it
+const KICKER=`
+fn kicker(o:VO)->FO{let kd=i32(o.a.w*.1+.02);let f=o.a.w-f32(kd)*10.;var q=o;let s=F.brd.x*20.;let top=f<.5;q.a=select(vec4f(s+o.a.y+o.a.x*.7,o.a.z,5.,.8),vec4f(s+o.a.y,o.a.x,5.,2.5),top);let px=max(fwidth(o.a.y),1e-4);let py=max(fwidth(o.a.x),1e-4);var fo:FO;if(top){fo=snowy(q);
+  let rim=max(fwidth(o.a.z),1e-4);let L=select(vec2f(6.,3.96),vec2f(7.,3.2),kd==3);let a=abs(o.a.x);let g=vn2(o.a.xy*vec2f(9.,9.))*.5+vn2(o.a.xy*31.)*.5;let line_=max(smoothstep(.05+px,.02,abs(o.a.y-(L.x-.22))-.05),smoothstep(.045+py,.02,abs(a-(L.y-.16))-.035)*step(1.2,o.a.y));fo.c=vec4f(fo.c.rgb*mix(vec3f(1.),vec3f(.10,.30,.92),line_*smoothstep(.18,.62,g+.18)),fo.c.a);}
+ else{fo=sawn(q);}return fo;}
+`;
+export const kickers=(l,s)=>{if(l!=='world')return s;const swap=(a,b)=>{if(s.split(a).length!==2)throw new Error('snow: not there exactly once: '+a);s=s.replace(a,()=>b)};
+  // what is an entry cannot be called from inside, so both get a part that can
+  for(const[e,n]of[['fsSnow','snowy'],['fsCut','sawn']]){const v=s.match(new RegExp(`@fragment fn ${e}\\((\\w+):VO\\)->FO\\{`))?.[1];swap(`@fragment fn ${e}(${v}:VO)->FO{`,`@fragment fn ${e}(${v}:VO)->FO{return ${n}(${v});}\nfn ${n}(${v}:VO)->FO{`)}swap('return greyed(o,.34);','return kicker(o);');return 'diagnostic(off,derivative_uniformity);\n'+s.replace('\n// gulls: thirteen',()=>KICKER+'\n// gulls: thirteen')};   // a face of a ramp is one face all over a triangle, so its branches do no harm to how fast things change from dot to dot
 // puts it into the shaders of a run: shaders:(l,s)=>snowed(l,air(l,s,{})). first: the layer of its first sheet
 export const snowed=(l,s)=>l!=='world'?s:s.replace('\n// gulls: thirteen',()=>SNOW+'\n// gulls: thirteen');

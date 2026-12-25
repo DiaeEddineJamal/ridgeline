@@ -52,8 +52,8 @@ export class Heap{
     // near ground has small triangles and far ground large ones, so places are counted on a scale that shrinks with distance
     const m=x=>Math.asinh((x-mx)/150),w=y=>Math.asinh((y-my)/150);for(let t=0;t<n;t++){const x=cx[t]=m(cx[t]),y=cy[t]=w(cy[t]);x0=min(x0,x);x1=max(x1,x);y0=min(y0,y);y1=max(y1,y)}
     const part=x=>{x=(x|x<<8)&0xff00ff;x=(x|x<<4)&0xf0f0f0f;x=(x|x<<2)&0x33333333;return(x|x<<1)&0x55555555};
-    for(let t=0;t<n;t++){const x=min(1023,(cx[t]-x0)/(x1-x0)*1024|0),y=min(1023,(cy[t]-y0)/(y1-y0)*1024|0);key[t]=(part(x)|part(y)<<1)*1048576+t}key.sort();
-    const o=this.index=new Uint32Array(n*3);for(let t=0;t<n;t++){const q=key[t]%1048576;o[t*3]=I[q*3];o[t*3+1]=I[q*3+1];o[t*3+2]=I[q*3+2]}
+    for(let t=0;t<n;t++){const x=min(1023,(cx[t]-x0)/(x1-x0)*1024|0),y=min(1023,(cy[t]-y0)/(y1-y0)*1024|0);key[t]=(part(x)|part(y)<<1)*8388608+t}key.sort();   // room for 8 million triangles
+    const o=this.index=new Uint32Array(n*3);for(let t=0;t<n;t++){const q=key[t]%8388608;o[t*3]=I[q*3];o[t*3+1]=I[q*3+1];o[t*3+2]=I[q*3+2]}
     const nb=this.nb=Math.ceil(n*3/BUNCH);this.B=new Float32Array(nb*4);for(let b=0;b<nb;b++){const lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9];for(let i=b*BUNCH;i<min(n*3,(b+1)*BUNCH);i++)for(let a=0;a<3;a++){const v=V[o[i]*st+a];if(v<lo[a])lo[a]=v;if(v>hi[a])hi[a]=v}this.B.set([(lo[0]+hi[0])/2,(lo[1]+hi[1])/2,(lo[2]+hi[2])/2,hypot(hi[0]-lo[0],hi[1]-lo[1],hi[2]-lo[2])/2*1.0001+.05],b*4)}}
   draw(k,see){const B=this.B,N=this.index.length;let a=0,b=0,n=0;for(let q=0;q<this.nb;q++){const o=q*4;if(!see.ball(B[o],B[o+1],B[o+2],B[o+3]))continue;const x=q*BUNCH,y=min(N,x+BUNCH);if(x===b){b=y;continue}if(b>a){k.drawIndexed(b-a,1,a);n+=b-a}a=x;b=y}if(b>a){k.drawIndexed(b-a,1,a);n+=b-a}return n/3}
 }

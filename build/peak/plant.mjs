@@ -1,0 +1,69 @@
+// What stands on the land of the snow course: spruces, houses, stones, poles, nets, gates, the lift, the rocks one flies between, and the walls cut through the snow. Kept in build/cache/peak.   node build/peak/plant.mjs
+import {OUT,RUN,path,place,GATE,LIP,LAND,FINISH,drop,wider,half,RHW,ARCHES,Grid,lap,save,read,mix,cl,sst,fbm,vn,h2,min,max,abs,hypot,floor,exp,sin,cos,PI,round,ceil,atan2,dice,nrm,cross,sub} from './base.mjs';import {ground,su,edge,CLIFF,EDGE,HOUSES,CUTS,cut,wood,TOP} from './site.mjs';import {stack} from './cliffs.mjs';import {KIT} from './kit.mjs';import * as T_ from './things.mjs';import fs from 'node:fs';
+const A=new Grid(2049,1,-824,-24,read('A.f32')),B=new Grid(1025,4,-1848,-1048,read('B.f32')),Z=(x,y)=>A.has(x,y,2)?A.at(x,y):B.has(x,y,4)?B.at(x,y):-900,H=(a,b=0,c=0)=>{const v=sin(a*127.1+b*311.7+c*74.7)*43758.5453;return v-floor(v)};
+const slope=(x,y,e=1.5)=>hypot(Z(x+e,y)-Z(x-e,y),Z(x,y+e)-Z(x,y-e))/2/e,taken=new Map(),free=(x,y,r,k=.7,put=true)=>{const a=floor(x/8),b=floor(y/8);for(let i=a-1;i<=a+1;i++)for(let j=b-1;j<=b+1;j++)for(const q of taken.get(i*65536+j)||[])if(hypot(q[0]-x,q[1]-y)<(q[2]+r)*k)return false;if(put){const K=a*65536+b;(taken.get(K)||taken.set(K,[]).get(K)).push([x,y,r])}return true},block=(x,y,r)=>{const n=max(1,ceil(r/4));for(let i=-n;i<=n;i++)for(let j=-n;j<=n;j++)if(hypot(i,j)<=n)free(x+i*r/n,y+j*r/n,r/n*1.1,0)};
+const heading=s=>path.at(s).h,turnOf=h=>((-h/(2*PI))%1+1)%1,own=(s,u)=>{const p=place(path,s,u);return[p[0],p[1],p[2]-drop(s)+(abs(u)<RHW?RUN.make?0:0:0)]};
+// ---------- houses: one mesh, twelve numbers a corner. what is far off comes without its small parts
+{const V=[],I=[];let id=0;for(const h of HOUSES){const K=KIT[h.k](h.near),c=cos(h.h),s=sin(h.h),near=h.s!==null&&h.u!==null&&hypot(h.x-place(path,h.s,0)[0],h.y-place(path,h.s,0)[1])<75;for(const q of near?[K.main,K.small]:[K.main]){const o=V.length/12;for(let i=0;i<q.V.length;i+=12){const x=q.V[i],y=q.V[i+1],nx=q.V[i+3],ny=q.V[i+4];V.push(h.x+x*c+y*s,h.y-x*s+y*c,h.z-.15+q.V[i+2],nx*c+ny*s,-nx*s+ny*c,q.V[i+5],q.V[i+6],q.V[i+7],q.V[i+8],(id%60)*16+q.V[i+9]%16,0,0)}for(const i of q.I)I.push(o+i)}h.near_=near;id++;block(h.x,h.y,h.r*.95)}
+ save('town.v',new Float32Array(V));save('town.i',new Uint32Array(I));lap(`${HOUSES.length} houses, ${I.length/3} triangles`)}
+// ---------- eyes along the course: what none of them can see needs not stand there
+const eyes=[];for(let s=30;s<FINISH+60;s+=22){const p=path.at(s);eyes.push([p.x,p.y,p.z+4]);if(s>LIP&&s<LAND-20)eyes.push([p.x-15,p.y,p.z+14],[p.x+15,p.y,p.z-3])}
+const seen=(x,y,z)=>{for(const e of eyes){const dx=x-e[0],dy=y-e[1],dz=z-e[2],d=hypot(dx,dy);let t=6,ok=true;while(t<d-9){const k=t/d;if(Z(e[0]+dx*k,e[1]+dy*k)>e[2]+dz*k){ok=false;break}t=t*1.09+1.5}if(ok)return true}return false};
+// ---------- things beside the course. each: x y z size turn tint metre
+const things={},put=(k,s,u,dz=0,size=1,turn=0,tint=H(s,u))=>{const p=place(path,s,u),z=abs(u)<=half(s)?p[2]-drop(s)-.02:Z(p[0],p[1]);(things[k]??=[]).push([p[0],p[1],z+dz,size,((turn%1)+1)%1,tint*.97,s])},t=s=>turnOf(heading(s)),e_=half;
+// poles and flags, every 13 m, red on the right and blue on the left as pistes have them. where a wall is cut they stand before it
+for(let s=GATE+16,i=0;s<FINISH-12;s+=13,i++){if(s>LIP-14&&s<LAND+12)continue;for(const o of[-1,1])put(i%3===0?(o>0?'gateRed':'gateBlue'):i%3===1?'marker':o>0?'poleRed':'poleBlue',s,o*(e_(s)+(cut(s,o)>.6?.05:.75)),0,1,t(s)+(o<0&&i%3===0?.5:0),.5)}
+// by the road: wooden snow poles, a rail where it falls away
+for(let s=26,i=0;s<GATE-14;s+=22,i++)for(const o of[-1,1])put('marker',s+(o>0?6:0),o*(e_(s)+.95),0,1.05,t(s),.5);
+for(const[a,b,o]of[[150,206,-1],[352,396,-1],[676,700,1],[1010,1040,1]])for(let s=a;s<b;s+=3)put(H(s,3)<.12?'railB':'rail',s,o*(e_(s)+1.6),0,1,t(s),.4);
+// nets on the outside of the bends and along both sides before the lip
+for(let s=GATE+30;s<FINISH-10;s+=3){if(s>LIP-3&&s<LAND+20)continue;const b=heading(min(path.len-2,s+12))-heading(max(0,s-12));const before=s>LIP-42&&s<LIP;if(abs(b)<.16&&!before)continue;for(const o of before?[-1,1]:[b>0?-1:1])if(cut(s,o)<.4)put('netwires',s,o*(e_(s)+1.9),0,1,t(s),.5)}
+for(const s of[GATE+4,LIP-24,FINISH-6])for(const o of[-1,1])put('column',s,o*(e_(s)+1.7),0,1,t(s),.5);
+for(const s of[GATE+72,GATE+470,LAND+96])put('bunting',s,0,0,(e_(s)+1.5)/8.5,t(s),.5);
+put('logs',GATE+232,e_(GATE+232)+8,0,1,.2);put('logs',LAND+66,-(e_(LAND+66)+7),0,1,.7);put('logs',300,-9,0,1,.45);
+// the gates: onto the snow, over the edge, the finish
+for(const[k,s]of[['portalA',GATE-7],['portalB',LIP-1.6],['portalC',FINISH],['portalE',GATE+172]])put(k,s,0,0,1,t(s),.5);
+// boulders under the cliffs and stones in the banks
+const stone=(k,x,y,dz,size,s)=>(things[k]??=[]).push([x,y,Z(x,y)+dz,size,H(x,y),H(y,x)*.97,s]);
+for(let i=0;i<EDGE.length;i+=5){const c=CLIFF(i);if(c<.5)continue;const a=EDGE[max(0,i-4)],b=EDGE[min(EDGE.length-1,i+4)],l=hypot(b[0]-a[0],b[1]-a[1]),n=[(b[1]-a[1])/l,-(b[0]-a[0])/l];for(let q=0;q<2;q++){if(H(i,q,3)>.5)continue;const d=12+22*H(i,q)**1.5,x=EDGE[i][0]+n[0]*d,y=EDGE[i][1]+n[1]*d,k=su(x,y);if(!k||abs(k[1])<e_(k[0])+3||abs(k[1])>150)continue;if(!free(x,y,3))continue;stone(['boulA','boulB'][i%2],x,y,-.7,1.6+3.4*H(i,q,5)**2,k[0])}}
+for(let s=30,i=0;s<FINISH+80;s+=5,i++)for(const o of[-1,1]){if(H(i,o,5)>.34||s>LIP-10&&s<LIP+30||cut(s,o)>.3)continue;const a=2.8+30*H(i,o,6)**1.5,u=o*(e_(s)+a),n=1+floor(3*H(i,o,8)),p=place(path,s,u);if(!free(p[0],p[1],1.8))continue;for(let q=0;q<n;q++){const p=place(path,s+q*1.8,u+o*q*.9);stone(q?['rockA','rockB'][q%2]:['boulA','boulB'][floor(2*H(i,o,9))],p[0],p[1],-.16,q?mix(1.1,2.4,H(i,q)):mix(.8,2.1,H(i,o,4)),s)}}
+lap('furniture and stones');
+// ---------- the lift: from the village over the run up to the right
+const lift=[],ropes=[[],[]],up_=[[34,908],[360,372]],L=hypot(up_[1][0]-up_[0][0],up_[1][1]-up_[0][1]),hd=atan2(up_[1][0]-up_[0][0],up_[1][1]-up_[0][1]),spans=[0,74,148,205,262,340,418,500,580,L];
+for(const d of spans){const x=up_[0][0]+sin(hd)*d,y=up_[0][1]+cos(hd)*d,z=Z(x,y),q=su(x,y);lift.push([x,y,z,d]);(things.pylon??=[]).push([x,y,z,1,turnOf(hd),.5,q?q[0]:700]);block(x,y,3);for(const o of[0,1])ropes[o].push([x+cos(hd)*(o?1:-1)*T_.ROPE.x,y-sin(hd)*(o?1:-1)*T_.ROPE.x,z+T_.ROPE.z])}
+// from edge to edge of the valley a second rope with a red cabin, high over the flight
+const cab=[[170,1090,Z(170,1090)+24],[470,1010,Z(470,1010)+60]];
+{const V=[],I=[];const add=P=>{const w=T_.wire(P,.024),o=V.length/10;V.push(...w.V);for(const i of w.I)I.push(i+o)},C=ropes.map(r=>T_.cable(r,600,5));C.forEach(add);
+ for(const[o,c]of C.entries()){let run=0,next=9+o*7;for(let i=1;i<c.length;i++){const l=hypot(...sub(c[i],c[i-1]));while(next<run+l){const f=(next-run)/l,p=c[i-1].map((v,j)=>mix(v,c[i][j],f)),q=su(p[0],p[1]);if(lift.every(k=>hypot(k[0]-p[0],k[1]-p[1])>5)&&next>16)(things.chair??=[]).push([...p,1,(turnOf(hd)+(o?.5:0)+.004*(H(next)-.5))%1,.5,q?q[0]:700]);next+=17}run+=l}}
+ // the ropes with pennants between the pillars of the second gate in the air hang there as well
+ const g=ARCHES[1],a=place(path,g.at,g.u-g.w-2.2),b=place(path,g.at,g.u+g.w+2.2);for(const dz of[g.hi+1.4,g.hi+3.2])add(T_.cable([[a[0],a[1],a[2]+dz],[b[0],b[1],b[2]+dz]],90,1.5));
+ save('wires.v',new Float32Array(V));save('wires.i',new Uint32Array(I));save('ropes.v',new Float32Array(ropes.flat(2)))}lap('the lift');
+// ---------- what one flies between: rock that stands up from the floor of the valley. rings of points along a line, pushed in and out as the cliffs are
+{const V=[],I=[],tube=(C,m,seed)=>stack(C,m,seed,R=>{const o=V.length/12;R.forEach((r,i)=>r.forEach((p,k)=>{const a=R[i][(k+1)%m],b=R[i][(k+m-1)%m],c=R[max(0,i-1)][k],d=R[min(R.length-1,i+1)][k];let n=nrm(cross(sub(a,b),sub(d,c)));const u=sub(p,C[i].p);if(n[0]*u[0]+n[1]*u[1]+n[2]*u[2]<0)n=n.map(v=>-v);V.push(...p,...n,0,0,5.4,-90,0,0)}));for(let i=0;i<R.length-1;i++)for(let k=0;k<m;k++){const a=o+i*m+k,b=o+i*m+(k+1)%m,c=a+m,d=b+m;I.push(a,d,b,a,c,d)}
+   for(const[i,flip]of[[0,0],[R.length-1,1]]){const c=C[i].p,k0=V.length/12;V.push(...c,0,0,1,0,0,5.4,-90,0,0);for(let k=0;k<m;k++){const a=o+i*m+k,b=o+i*m+(k+1)%m;flip?I.push(k0,a,b):I.push(k0,b,a)}}});
+ const pillar=(s,u,top,r0,r1,seed)=>{const p=place(path,s,u),z0=Z(p[0],p[1])-4,h=p[2]+top-z0,n=ceil(h/.34),C=[];for(let i=0;i<=n;i++){const f=i/n,w=1.1*vn(f*3+seed,2);C.push({p:[p[0]+w*(1-f)*.8,p[1]+vn(f*3,seed)*1.2,z0+h*f],r:mix(r0,r1,f**.8)*(1+.13*vn(f*7,seed+4))*(f>.95?1-.38*((f-.95)/.05)**2:1)})}tube(C,72,seed);block(p[0],p[1],r0+1)};
+ // the first: an arch the frost has left standing
+ {const g=ARCHES[0],a=place(path,g.at,g.u),h=heading(g.at),cx=cos(h),cy=-sin(h),C=[],W_=g.w+4.6,top=g.hi+4.9,base=-(drop(g.at)+5),n=260;for(let i=0;i<=n;i++){const f=i/n*2-1,k=abs(f);let u,z;const leg=.52;if(k>leg){const q=(k-leg)/(1-leg);u=W_+q*3.2+.9*vn(q*3,f>0?3:8);z=mix(top-8.2,base,q)}else{const q=k/leg,g_=q*PI/2;u=W_*sin(g_)**.86;z=top-8.2+8.2*cos(g_)**.8}u*=Math.sign(f)||1;const p=[a[0]+cx*u,a[1]+cy*u+.8*vn(i/19,4),a[2]+z];C.push({p,r:mix(3.3,6.4,k**2.6)*(1+.14*vn(i/11,1))})}tube(C,64,1);for(const o of[-1,1]){const p=place(path,g.at,g.u+o*(W_+3));block(p[0],p[1],8)}}
+ {const g=ARCHES[1];pillar(g.at,g.u-g.w-5.6,g.hi+4.5,6.2,3.1,2);pillar(g.at+2,g.u+g.w+5.9,g.hi+2.2,7,3.4,3);pillar(g.at+13,g.u+g.w+13,-1,5,2.2,6)}
+ {const g=ARCHES[2];pillar(g.at,g.u-g.w-5.2,1.6,6.6,3.9,4);pillar(g.at,g.u+g.w+5.2,1.2,7.2,3.8,5);pillar(g.at-9,g.u-g.w-11,-5,4.4,2.4,7);things.portalD=[];const p=place(path,g.at,g.u);things.portalD.push([p[0],p[1],p[2],1,t(g.at),.5,g.at])}
+ {const g=ARCHES[1],p=place(path,g.at,g.u);things.pennants=[[p[0],p[1],p[2],1,t(g.at),.5,g.at]]}
+ save('rocks.v',new Float32Array(V));save('rocks.i',new Uint32Array(I));lap(`rocks in the air, ${I.length/3} triangles`)}
+// ---------- the walls cut through the snow. a = [metres along, metres up the face, 5, how much of it is still cut]
+{const V=[],I=[],prof=[[-.55,-.25,0],[-.10,-.02,.2],[.06,.16,.75],[.10,.5,1],[.05,1.2,1],[.02,2.0,1],[.03,2.5,1],[.09,2.95,1],[.24,3.22,.85],[.55,3.42,.45],[1.05,3.46,.15],[1.9,3.38,0],[3.1,3.10,0]];
+ for(const[a,b,o]of CUTS){let prev=null;for(let s=a-2;s<=b+2.01;s+=.4){const h=cut(s,o),p0=path.at(s),hd=p0.h,w0=e_(s)+.34+.13*vn(s/5.2,o*7)+.05*vn(s/1.1,o*3),k=h/3.46;let up=0,l=null;
+   const pts=prof.map(([out,z,c],i)=>{const slump=sst(.35,.75,vn(s/4.3+a,o*2.7)*.5+.5)*sst(.18,.55,1-abs(z/3.46-.9)*1.6),n=(.13*vn(s/2.1,z*k*1.3+o*9)+.05*vn(s/.6,z*k*4))*c;const O=w0+out*mix(.55,1.15,cl(k))+n+(z>2.6?slump*.5:-slump*.06),u=o*O,q=place(path,s,u),zz=q[2]-drop(s)-.02+z*k+(z>3?.10*vn(s/2.7,o):0);if(l)up+=hypot(O-l[0],zz-l[1]);l=[O,zz];return{P:[q[0],q[1],zz],up,c:c*(1-slump*.8)}});
+   const row={pts,s};if(prev){}row.i=V.length/12;for(const q of pts)V.push(...q.P,0,0,0,s,q.up,5,q.c,0,0);if(prev){const m=prof.length;for(let i=0;i<m-1;i++){const A_=prev.i+i,B_=prev.i+i+1,C_=row.i+i,D_=row.i+i+1;o>0?I.push(A_,D_,C_,A_,B_,D_):I.push(A_,C_,D_,A_,D_,B_)}}prev=row}}
+ const F=new Float32Array(V);for(let i=0;i<I.length;i+=3){const[a,b,c]=[I[i]*12,I[i+1]*12,I[i+2]*12],n=cross([F[b]-F[a],F[b+1]-F[a+1],F[b+2]-F[a+2]],[F[c]-F[a],F[c+1]-F[a+1],F[c+2]-F[a+2]]);for(const v of[a,b,c])for(let j=0;j<3;j++)F[v+3+j]+=n[j]}let up=0;for(let i=0;i<F.length;i+=12){const n=nrm([F[i+3],F[i+4],F[i+5]]);F.set(n,i+3);up+=n[2]>0?1:-1}if(up<0)for(let i=0;i<F.length;i+=12)for(let j=3;j<6;j++)F[i+j]*=-1;save('cut.v',F);save('cut.i',new Uint32Array(I));lap(`walls cut through the snow, ${I.length/3} triangles`)}
+// ---------- spruces. where the woods are: patches, thinner toward the tree line, ragged where a clearing begins, none where it is steeper than a tree can hold, none before a window or in the way of who flies
+const trees=[];
+{const tryAt=(x,y,c,far_)=>{const z=Z(x,y);if(z<150)return;const q=su(x,y),u=q?abs(q[1]):1e9,s=q?q[0]:0,hw=q?e_(s):0;if(u<hw+3.2)return;if(q&&s>LIP-26&&s<LIP+16&&u<23)return;if(q&&s>LIP&&s<LAND&&u<hw+4.5)return;const E=edge(x,y);if(abs(E[0])<2.4&&CLIFF(E[1])>.2||E[0]<0&&E[0]>-13&&CLIFF(E[1])>.2)return;const sl=slope(x,y);if(sl>1.12)return;
+   const w=wood(x,y,z,sl);let p=w*.80;
+   // along the run there are always some, alone or a few together, so that one sees how fast one goes
+   if(q&&u<hw+46)p=max(p*mix(.55,1,sst(6,26,u-hw)),.17*sst(.5,.62,.5+.5*vn(x/13,y/13))+.07);const a=H(x*.37,y*.71);if(a>p)return;if(q&&cut(s,q[1]>0?1:-1)>.5&&u<hw+3.8)return;
+   const age=.5+.5*vn(x/42+7,y/42),r=H(x,y,9);const k=w<.32&&r<.6||u<hw+9&&r<.42?'tree7':r+.35*(age-.5)>.46?'tree8':'tree9',h=mix(.62,1.18,.45*age+.55*r)*(z>TOP-90?mix(1,.62,sst(TOP-90,TOP+60,z)):1),size=(.86+.28*H(y,x,3))*(k==='tree7'?mix(.5,1.25,r):h),R=(k==='tree8'?3.3:k==='tree9'?2.5:1.9)*size;if(u-R*.8<hw+.8)return;if(!free(x,y,R*.8,far_?1.02:.90))return;if(hypot(x-250,y-1000)>240&&u>70&&!seen(x,y,z+14*size*.8))return;
+   trees.push([['tree7','tree8','tree9'].indexOf(k),x,y,z-.14-.10*sl*R,size,H(x,y,2),H(y,x,5)*.97,u<62&&s<FINISH+120?s:-1]);
+   if(k==='tree7'||w<.6&&H(x,y,21)<.22)for(let i=0;i<1+3*H(x,y,22);i++){const X=x+(H(i,x,y)-.5)*9,Y=y+(H(i,y,x)-.5)*9,q2=su(X,Y);if(q2&&abs(q2[1])<e_(q2[0])+2.6||!free(X,Y,.9)||slope(X,Y)>1)continue;trees.push([0,X,Y,Z(X,Y)-.1,mix(.28,.66,H(i,X,7)),H(X,i),H(Y,i)*.97,q2&&abs(q2[1])<62&&q2[0]<FINISH+120?q2[0]:-1])}};
+ for(let y=-24,j=0;y<2020;y+=3.6,j++)for(let x=-820,i=0;x<1220;x+=3.6,i++){const X=x+2.9*(H(i,j)-.5),Y=y+2.9*(H(i,j,3)-.5),q=su(X,Y);if(q&&abs(q[1])<230)tryAt(X,Y,1,false)}
+ for(let y=-1000,j=0;y<3000;y+=5.6,j++)for(let x=-1820,i=0;x<2200;x+=5.6,i++){const X=x+4.4*(H(i,j,5)-.5),Y=y+4.4*(H(i,j,8)-.5),q=su(X,Y);if(!(q&&abs(q[1])<230))tryAt(X,Y,1,true)}}
+const near=trees.filter(t=>t[7]>=0).length;save('trees.f32',new Float32Array(trees.flat()));lap(`${trees.length} spruces, ${near} of them by the course`);
+fs.writeFileSync(OUT+'/things.json',JSON.stringify({things,cab}));console.log(Object.entries(things).map(([k,l])=>k+' '+l.length).join(', '));
