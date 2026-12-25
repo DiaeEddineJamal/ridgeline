@@ -1,4 +1,4 @@
-// The sea of clouds that lies in the valley beside and before the snow course, the bright air over it, and wisps that climb the cliff. Only for a run that says so (RUN.CLOUDSEA, see run-peak.js); no road loads this file.
+// The sea of clouds that lies in the valley beside and before the snow course, the bright air over it, and wisps that climb the cliff. For a run that says so (RUN.CLOUDSEA, see run-peak.js), and for the roads that have low clouds or sea mist (mist.js), which put in numbers that change on the way: see ROAD.
 // after Thin Air by Hridya Agrawal (github.com/hridaya423/thinair), used with permission: how the cloud is built up, lit and drawn (src/world/clouds.ts), and the recipe of its noise (pipeline/sky/air.py). the shade on the land, the map of the ground, wisps and beams are ours
 // How it goes: a layer between two heights is walked through along every line of sight, at half the size of the picture. what does not change from picture to picture (how much cloud lies between a place and the sun, and over it, and whether a mountain stands before the sun) is kept in a box of cells, one layer of which is worked out anew each time.
 //   tN  noise that repeats, 96 cells a side, made on the card when loading: red lumps, green small round cells, blue shreds, alpha broad and smooth
@@ -28,6 +28,23 @@ fn raw_(p:vec3f)->vec4f{let c4=cell_(p,4,11u);let c8=cell_(p,8,12u);let c16=cell
  return vec4f((m-w)/(1.-w),c8*.6+c16*.3+c24*.1,oct_(p,8,3,.9,30u)*(1.+1.2*clamp(.5+oct_(p,3,3,.5,50u)*.9,0.,1.)),oct_(p,3,4,.47,40u));}
 @compute @workgroup_size(4,4,4) fn make(@builtin(global_invocation_id) g:vec3u){let r=raw_((vec3f(g)+.5)/${NOISE}.);textureStore(oN,vec3i(g),clamp((r-UNL)/(UNH-UNL),vec4f(0.),vec4f(1.)));}
 `.replace('UN0','.62').replaceAll('UNL','vec4f(-.55,.203,-1.30,-.48)').replaceAll('UNH','vec4f(.95,.771,1.30,.49)');
+// ---------- on a road (o.road, mist.js) the sun stands elsewhere and moves with the time of day, the wind changes, and there is more cloud or less of it: what is fixed for the snow course comes from the buffer U there, for the box and for the picture alike. the air before the cloud and the glow round the sun are left out, for the roads have both already (finish.js)
+//   sun: where to, and how much of the cloud there is at all (w). run: how far the wind has carried it, east and north, how far along its own way, and how much of the sky it covers. way: metres the top lies higher or lower, how much of the sun it gets, how much of its light it takes from the land, free
+const LIVE='struct UL{t:f32,z:f32,w:f32,d:f32,sun:vec4f,run:vec4f,way:vec4f};';
+const ROAD=(o,s,at=0)=>{if(!o.road)return s;const put=(a,b)=>{if(!s.includes(a))throw new Error('clouds on a road: not found: '+a.slice(0,60));s=s.replaceAll(a,()=>b)};
+  put('return WD*WS*now_();','return U.run.xy;');put('WS*now_()','U.run.z');s=s.replace(/const SUN_=[^;]*;/,'').replace(/const WS=[^;]*;/,'').replace(/const COVER=[^;]*;/,'').replace(/const TOP=/,'const TOP_=').replace(/\bTOP\b/g,'(TOP_+U.way.x)').replace(/\bCOVER\b/g,'U.run.w').replace(/\bSUN_/g,'U.sun.xyz').replace(/fn warm_\(mu:f32\)->vec3f\{[^\n]*/,'fn warm_(mu:f32)->vec3f{return vec3f(U.way.y);}');
+  // never near the road: nobody rides blind
+  put('return prof*1.39',`return -4.*on*smoothstep(${f(o.clear[1])},${f(o.clear[0])},L.a)+prof*1.39`);put('*mix(1.,smoothstep(-4.,16.,above),on)',`*mix(1.,smoothstep(-4.,16.,above)*smoothstep(${f(o.clear[0])},${f(o.clear[0]+40)},landAt(p.xy).a),on)`);
+  put('-.62*on*smoothstep(150.',`-${f(+(o.thin*.86).toFixed(3))}*on*smoothstep(150.`);put('(1.-.72*shore)',`(1.-${f(o.thin)}*shore)`);
+  // small heads far off would only be sand in the picture: there are long looks across the sea here
+  put('(1.+.8*min(fine,0.))','(1.+min(fine,0.))');put('mix(1.3,3.2,crisp)','mix(1.3,3.2,crisp*(1.+.85*min(fine,0.)))');
+  if(at){s=s.replace('struct UL{t:f32,z:f32,w:f32,d:f32};',LIVE);return s}
+  put('fn now_()',LIVE+'\n@group(1) @binding(7) var<uniform> U:UL;\nfn now_()');put('-smoothstep(1500.,6500.,t);','-smoothstep(800.,3000.,t);');put('let sg=min(d,1.)*','let sg=U.sun.w*min(d,1.)*');
+  s=s.replace(/ \/\/ the air before the cloud, then the glow[^\n]*\n[^\n]*\n[^\n]*/,' return vec4f(c,T);}');
+  put('*mix(.62,.25,up);let low=','*mix(.46,.22,up);let low=');
+  // most dots of a road's picture have no cloud: they are done here
+  put(' var s=vec4f(0.);var w=0.;for(var i=0;i<4;i++){let z=lz(',' if(min(min(a[0].a,a[1].a),min(a[2].a,a[3].a))>.999){return vec4f(0.,0.,0.,1.);}\n var s=vec4f(0.);var w=0.;for(var i=0;i<4;i++){let z=lz(');
+  put('a=2.5*smoothstep(HI,LO,P.z);','a=0.;');put('let k=1.-exp(-a*.75);','let k=(1.-exp(-a*.75))*inside_(P.xy)*U.sun.w*U.way.z;');return s};
 // ---------- what cloud there is at a place. the same text for the box (compute) and for the picture. now_(): seconds
 const consts=(o,q)=>/*wgsl*/`
 const SUN_=${v3(SUN)};const TOP=${f(o.top)};const LO=${f(o.bottom-LOW)};const HI=${f(o.top+HIGH)};const SPAN=${f(o.span)};const MID=vec2f(${o.mid.map(f)});const WD=vec2f(${(l=>o.wind.map(x=>f(x/l)))(Math.hypot(...o.wind))});const WS=${f(o.speed)};const COVER=${f(o.cover)};const RICH=${!!q.rich};const WISP=${!!q.wisp};const SIGMA=.062;const PUFF=vec3f(780.,560.,210.);
@@ -62,16 +79,16 @@ fn dens_(p:vec3f,base:f32,fine:f32)->f32{if(base<-.45){return 0.;}let w=flow_();
  return clamp(d*mix(1.3,3.2,crisp),0.,1.)*pat*mix(1.,smoothstep(-4.,16.,above),on)*(1.-.72*shore);}
 `;
 // ---------- the box, one layer at a time: how much cloud lies toward the sun and overhead
-export const light=(o,q)=>/*wgsl*/`
+export const light=(o,q)=>ROAD(o,/*wgsl*/`
 struct UL{t:f32,z:f32,w:f32,d:f32};@group(0) @binding(0) var<uniform> U:UL;@group(0) @binding(1) var sR:sampler;@group(0) @binding(2) var sL:sampler;@group(0) @binding(3) var tN:texture_3d<f32>;@group(0) @binding(4) var tH:texture_2d<f32>;@group(0) @binding(5) var oV:texture_storage_3d<rgba16float,write>;
 fn now_()->f32{return U.t;}${consts(o,q)}${CLOUD}
 @compute @workgroup_size(8,8,1) fn box(@builtin(global_invocation_id) g:vec3u){let z=(g.z+u32(U.z))%u32(U.d);let p=vec3f(MID+((vec2f(g.xy)+.5)/U.w-.5)*SPAN,LO+(f32(z)+.5)/U.d*(HI-LO));
  var a=0.;var t0=0.;var t=12.;for(var i=0;i<9;i++){let r=p+SUN_*t;if(r.z<HI+8.){a+=dens_(r,coarse_(r),0.)*(t-t0);}t0=t;t*=1.75;}
  var b=0.;t0=0.;let UP=array<f32,4>(10.,26.,52.,92.);for(var i=0;i<4;i++){let r=p+vec3f(0.,0.,UP[i]);if(r.z<HI+8.){b+=dens_(r,coarse_(r),0.)*(UP[i]-t0);}t0=UP[i];}
  let s=landAt(p.xy).b;textureStore(oV,vec3i(vec3u(g.xy,z)),vec4f(a*SIGMA,b*SIGMA,coarse_(p),smoothstep(s-10.,s+14.,p.z)));}
-`;
+`,1);
 // ---------- the picture. to be put behind COMMON (shaders.js), so that it has the camera, the sky and the air of the run
-export const picture=(o,q)=>/*wgsl*/`
+export const picture=(o,q)=>ROAD(o,/*wgsl*/`
 @group(1) @binding(0) var dep:texture_depth_2d;@group(1) @binding(1) var tN:texture_3d<f32>;@group(1) @binding(2) var tH:texture_2d<f32>;@group(1) @binding(3) var tV:texture_3d<f32>;@group(1) @binding(4) var tS:texture_2d<f32>;@group(1) @binding(5) var vlT:texture_2d<f32>;@group(1) @binding(6) var sR:sampler;
 fn now_()->f32{return F.t.x;}${consts(o,q)}const STEPS=${q.steps};const DIV=${f(q.div)};const VEIL=${q.veil};const RAYS=${q.rays};${CLOUD}
 struct SO{@builtin(position) p:vec4f};
@@ -122,48 +139,53 @@ fn veil_(dir:vec3f,reach:f32,j:f32)->vec4f{let mu=dot(dir,SUN_);let E=F.sunE.rgb
 @fragment fn fsSeaS(o:SO)->@location(0) vec4f{near_(F.brd.x,.5);let q=vec2i(o.p.xy);let z=lz(q);if(z>2e4){return vec4f(1.);}let P=F.cam.xyz+way_(o.p.xy)*z;if(P.z>HI){return vec4f(1.);}let uv=hUV(P.xy);
  var a=0.;if(all(abs(uv-.5)<vec2f(.488))){let r=P+SUN_*max((LO+4.-P.z)/SUN_.z,0.);let u2=hUV(r.xy);a=textureSampleLevel(tV,sL,vec3f(u2,(max(r.z,LO)-LO)/(HI-LO)),0.).r;}else{a=2.5*smoothstep(HI,LO,P.z);}
  let k=1.-exp(-a*.75);if(k<.01){return vec4f(1.);}let v=textureLoad(vlT,q,0);var am=v.w;if(am<=.01){am=.3;}if(abs(v.z-.985)<.004){return vec4f(1.);}let A=env(vec3f(0.,0.,1.),0);let L=vec3f(.2126,.7152,.0722);let x=am*A/dot(A,L);let y=(1.-am)*F.sunE.rgb/dot(F.sunE.rgb,L);return vec4f((x+y*(1.-.92*k))/(x+y),1.);}
-`.replace('HAZEAMB','grey_(env(vec3f(0.,0.,1.),0))*vec3f(1.02,1.,1.06)').replace('HAZE*','.00008*').replace('GLOW','.30*exp(-an/5.)+.10*exp(-an/11.)');
+`.replace('HAZEAMB','grey_(env(vec3f(0.,0.,1.),0))*vec3f(1.02,1.,1.06)').replace('HAZE*','.00008*').replace('GLOW','.30*exp(-an/5.)+.10*exp(-an/11.)'));
 // ---------- the land under it, in n x n cells. first what needs the land itself, height(x,y) in metres. G: its height, B: the height at which the sun's light begins. the bake keeps both in a file (assets-peak/clouds_land.dat, see build/peak/clouds.mjs)
-export function landGrids(height,o=SEA,n=512){const c=o.span/n,x0=o.mid[0]-o.span/2+c/2,y0=o.mid[1]-o.span/2+c/2,N=n*n,G=new Float32Array(N),{max,min,floor,abs}=Math;
+export function landGrids(height,o=SEA,n=512){const c=o.span/n,x0=o.mid[0]-o.span/2+c/2,y0=o.mid[1]-o.span/2+c/2,N=n*n,G=new Float32Array(N),{max,abs}=Math;
   // the mean of four places in a cell, so that no lonely rock decides
   for(let j=0;j<n;j++)for(let i=0;i<n;i++){const x=x0+i*c,y=y0+j*c,e=c/4;G[j*n+i]=(height(x-e,y-e)+height(x+e,y-e)+height(x-e,y+e)+height(x+e,y+e))/4}
+  return{mid:[...o.mid],span:o.span,n,G,B:swept(G,n,c,SUN,(i,j,lx,ly)=>{const x=x0+i*c,y=y0+j*c;let b=-1e4;for(let t=c;t<14000;t*=1.12)b=max(b,height(x+lx*t,y+ly*t)-SUN[2]/max(abs(SUN[0]),abs(SUN[1]))*t);return b})}}
+// the height at which the sun's light begins over each cell, from the heights G. rim: what stands beyond the edge
+export function swept(G,n,c,SUN,rim=()=>-1e4){const N=n*n,{max,abs,floor,min}=Math;
   // swept away from the sun, each cell from the one that lies nearer to it. what stands beyond the rim is looked for once, along the way to the sun
-  const ax=abs(SUN[0])>abs(SUN[1]),m=max(abs(SUN[0]),abs(SUN[1])),lx=SUN[0]/m,ly=SUN[1]/m,dz=SUN[2]/m*c,B=new Float32Array(N).fill(-1e4),rim=(x,y)=>{let b=-1e4;for(let t=c;t<14000;t*=1.12)b=max(b,height(x+lx*t,y+ly*t)-SUN[2]/m*t);return b};
-  for(let k=0;k<n;k++){const a=(ax?lx:ly)>0?n-1-k:k;for(let q=0;q<n;q++){const i=ax?a:q,j=ax?q:a,x=i+lx,y=j+ly,e=j*n+i;if(x<0||y<0||x>n-1||y>n-1){B[e]=rim(x0+i*c,y0+j*c);continue}const i0=floor(x+1e-6),j0=floor(y+1e-6),t=ax?y-j0:x-i0,p=j0*n+i0,o=ax?min(n-1,j0+1)*n+i0:j0*n+min(n-1,i0+1);B[e]=max(G[p],B[p])*(1-t)+max(G[o],B[o])*t-dz}}
-  return{mid:[...o.mid],span:o.span,n,G,B}}
+  const ax=abs(SUN[0])>abs(SUN[1]),m=max(abs(SUN[0]),abs(SUN[1])),lx=SUN[0]/m,ly=SUN[1]/m,dz=SUN[2]/m*c,B=new Float32Array(N).fill(-1e4);
+  for(let k=0;k<n;k++){const a=(ax?lx:ly)>0?n-1-k:k;for(let q=0;q<n;q++){const i=ax?a:q,j=ax?q:a,x=i+lx,y=j+ly,e=j*n+i;if(x<0||y<0||x>n-1||y>n-1){B[e]=rim(i,j,lx,ly);continue}const i0=floor(x+1e-6),j0=floor(y+1e-6),t=ax?y-j0:x-i0,p=j0*n+i0,o=ax?min(n-1,j0+1)*n+i0:j0*n+min(n-1,i0+1);B[e]=max(G[p],B[p])*(1-t)+max(G[o],B[o])*t-dz}}
+  return B}
 // that file, squeezed: four numbers (middle, width, cells a side), then both grids in quarters of a metre from -3000 up, each number less what its three neighbours before it let one expect, all low bytes first
 export async function landFrom(bytes){const u=new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer()),[x,y,span,n]=new Float32Array(u.buffer,0,4),N=n*n;
   const grid=o=>{const v=new Uint16Array(N),a=new Float32Array(N);for(let j=0,k=0;j<n;j++)for(let i=0;i<n;i++,k++){v[k]=(u[o+k]|u[o+N+k]<<8)+(i?v[k-1]:0)+(j?v[k-n]:0)-(i&&j?v[k-n-1]:0);a[k]=v[k]/4-3000}return a};return{mid:[x,y],span,n,G:grid(16),B:grid(16+2*N)}}
 // then what follows from it and from the line that is ridden and flown, a list of [x,y]. four numbers a cell: see tH above
-export function landCells({mid,span,n,G,B},line){const c=span/n,x0=mid[0]-span/2+c/2,y0=mid[1]-span/2+c/2,N=n*n,A=new Float32Array(N*4),{max,min,round,ceil,floor,hypot}=Math;
+export function landCells({mid,span,n,G,B},line,R=220){const c=span/n,x0=mid[0]-span/2+c/2,y0=mid[1]-span/2+c/2,N=n*n,A=new Float32Array(N*4),{max,min,round,ceil,floor,hypot}=Math;
   // the wall next to it: the highest land within some 36 m, then evened out over some 24
   const pass=(a,f)=>{const b=new Float32Array(N),d=new Float32Array(N);for(let j=0;j<n;j++)for(let i=0;i<n;i++)b[j*n+i]=f(k=>a[j*n+min(n-1,max(0,i+k))]);for(let j=0;j<n;j++)for(let i=0;i<n;i++)d[j*n+i]=f(k=>b[min(n-1,max(0,j+k))*n+i]);return d};
   const r=max(1,round(36/c)),g=24/c,s=ceil(g*2),w=Array.from({length:2*s+1},(_,k)=>Math.exp(-.5*((k-s)/g)**2)),sw=w.reduce((a,b)=>a+b,0);const W=pass(pass(G,at=>{let m=-1e9;for(let k=-r;k<=r;k++)m=max(m,at(k));return m}),at=>{let t=0;for(let k=-s;k<=s;k++)t+=at(k)*w[k+s];return t/sw});
-  for(let i=0;i<N;i++)A[i*4+3]=999;const R=220;for(const[x,y]of line)for(let j=max(0,floor((y-R-y0)/c));j<=min(n-1,(y+R-y0)/c);j++)for(let i=max(0,floor((x-R-x0)/c));i<=min(n-1,(x+R-x0)/c);i++){const e=(j*n+i)*4+3,d=hypot(x0+i*c-x,y0+j*c-y);if(d<A[e])A[e]=d}
+  for(let i=0;i<N;i++)A[i*4+3]=999;for(const[x,y]of line)for(let j=max(0,floor((y-R-y0)/c));j<=min(n-1,(y+R-y0)/c);j++)for(let i=max(0,floor((x-R-x0)/c));i<=min(n-1,(x+R-x0)/c);i++){const e=(j*n+i)*4+3,d=hypot(x0+i*c-x,y0+j*c-y);if(d<A[e])A[e]=d}
   for(let i=0;i<N;i++){A[i*4]=G[i];A[i*4+1]=W[i];A[i*4+2]=B[i]}return A}
 const half=x=>{const s=x<0?32768:0,v=new Uint32Array(new Float32Array([Math.abs(x)]).buffer)[0],e=(v>>>23&255)-112;return e<=0?s:e>30?s|31743:s|e<<10|v>>>13&1023};
 // ---------- the way in, from main.js: await cloudSea({..}) with load as there. the run says RUN.CLOUDSEA={land:'assets-peak/clouds_land.dat'}, and whatever of SEA it wants otherwise
 export async function cloudSea(q){const f=q.run.CLOUDSEA.land;return new CloudSea({...q,land:f?await landFrom(new Uint8Array(await(await q.load(f,'blob')).arrayBuffer())):null})}
 // the pictures, the box and the passes. once a picture light() and draw(), before the pass that lays haze over it, and in that pass over(); size() whenever the size changes
 export class CloudSea{
-  constructor({D,L,phone,mod,fgl,common,hdrF,jobs,path,run,land}){const o=this.o={...SEA,...run.CLOUDSEA,...(land?{mid:land.mid,span:land.span}:{})},q=this.q=LEVEL[phone?(L.name==='low'?'low':'medium'):L.name]||LEVEL.medium,TU=GPUTextureUsage,BU=GPUBufferUsage,C=GPUShaderStage.COMPUTE,Fr=GPUShaderStage.FRAGMENT;this.D=D;
+  constructor({D,L,phone,mod,fgl,common,hdrF,jobs,path,run,land,steps}){const o=this.o={...SEA,...run.CLOUDSEA,...(land?{mid:land.mid,span:land.span}:{})},q=this.q={...(LEVEL[phone?(L.name==='low'?'low':'medium'):L.name]||LEVEL.medium),...steps},TU=GPUTextureUsage,BU=GPUBufferUsage,C=GPUShaderStage.COMPUTE,Fr=GPUShaderStage.FRAGMENT;this.D=D;
     const line=[];for(let s=0;s<path.len;s+=12){const p=path.at(s);if(s>(run.LIP||0)-150)line.push([p.x,p.y,p.z-(run.drop?.(s)||0)])}
     // without land of its own the sea lies in an empty basin that begins beside the course
-    const basin=(x,y)=>{let d=1e9,z=0;for(const p of line){const e=(p[0]-x)**2+(p[1]-y)**2;if(e<d){d=e;z=p[2]}}d=Math.sqrt(d);return d<60?z:Math.max(-150,z-(d-60)*1.4)},l=land||landGrids(basin,o,128),n=l.n,A=landCells(l,line),H=new Uint16Array(A.length);for(let i=0;i<A.length;i++)H[i]=half(A[i]);
+    const basin=(x,y)=>{let d=1e9,z=0;for(const p of line){const e=(p[0]-x)**2+(p[1]-y)**2;if(e<d){d=e;z=p[2]}}d=Math.sqrt(d);return d<60?z:Math.max(-150,z-(d-60)*1.4)},l=land||landGrids(basin,o,128),n=l.n,A=this.A=landCells(l,line,o.road?o.clear[1]+90:220),H=new Uint16Array(A.length);for(let i=0;i<A.length;i++)H[i]=half(A[i]);
     const tH=this.tH=D.createTexture({size:[n,n],format:'rgba16float',usage:TU.TEXTURE_BINDING|TU.COPY_DST});D.queue.writeTexture({texture:tH},H,{bytesPerRow:n*8},[n,n]);
     const tN=this.tN=D.createTexture({size:[NOISE,NOISE,NOISE],dimension:'3d',format:'rgba8unorm',usage:TU.TEXTURE_BINDING|TU.STORAGE_BINDING}),tV=this.tV=D.createTexture({size:[q.wide,q.wide,DEEP],dimension:'3d',format:'rgba16float',usage:TU.TEXTURE_BINDING|TU.STORAGE_BINDING});
     const sR=this.sR=D.createSampler({magFilter:'linear',minFilter:'linear',addressModeU:'repeat',addressModeV:'repeat',addressModeW:'repeat'}),sL=D.createSampler({magFilter:'linear',minFilter:'linear'}),v3=t=>t.createView({dimension:'3d'}),lay=(...e)=>D.createBindGroupLayout({entries:e}),grp=(layout,l)=>D.createBindGroup({layout,entries:l.map((resource,binding)=>({binding,resource}))});this.v3=v3;
     const lN=lay({binding:0,visibility:C,storageTexture:{access:'write-only',format:'rgba8unorm',viewDimension:'3d'}}),lB=lay({binding:0,visibility:C,buffer:{}},{binding:1,visibility:C,sampler:{}},{binding:2,visibility:C,sampler:{}},{binding:3,visibility:C,texture:{viewDimension:'3d'}},{binding:4,visibility:C,texture:{}},{binding:5,visibility:C,storageTexture:{access:'write-only',format:'rgba16float',viewDimension:'3d'}});
-    this.u=D.createBuffer({size:16,usage:BU.UNIFORM|BU.COPY_DST});this.gN=grp(lN,[v3(tN)]);this.gB=grp(lB,[{buffer:this.u},sR,sL,v3(tN),tH.createView(),v3(tV)]);
-    const dep={binding:0,visibility:Fr,texture:{sampleType:'depth'}},t3=b=>({binding:b,visibility:Fr,texture:{viewDimension:'3d'}}),t2=b=>({binding:b,visibility:Fr,texture:{}});this.lay=lay(dep,t3(1),t2(2),t3(3),t2(4),t2(5),{binding:6,visibility:Fr,sampler:{}});
+    this.u=D.createBuffer({size:o.road?64:16,usage:BU.UNIFORM|BU.COPY_DST});this.gN=grp(lN,[v3(tN)]);this.gB=grp(lB,[{buffer:this.u},sR,sL,v3(tN),tH.createView(),v3(tV)]);
+    const dep={binding:0,visibility:Fr,texture:{sampleType:'depth'}},t3=b=>({binding:b,visibility:Fr,texture:{viewDimension:'3d'}}),t2=b=>({binding:b,visibility:Fr,texture:{}});this.lay=lay(dep,t3(1),t2(2),t3(3),t2(4),t2(5),{binding:6,visibility:Fr,sampler:{}},...(o.road?[{binding:7,visibility:Fr,buffer:{}}]:[]));
     const pl=(...l)=>D.createPipelineLayout({bindGroupLayouts:l}),cp=(l,m,e,set)=>jobs.push(D.createComputePipelineAsync({layout:pl(l),compute:{module:m,entryPoint:e}}).then(set)),M=mod(common+picture(o,q),'clouds'),one=(srcFactor,dstFactor)=>({srcFactor,dstFactor,operation:'add'});
     cp(lN,D.createShaderModule({code:SHAPE,label:'cloud noise'}),'make',p=>this.pN=p);cp(lB,D.createShaderModule({code:light(o,q),label:'cloud light'}),'box',p=>this.pB=p);
     const full=(e,set,blend)=>jobs.push(D.createRenderPipelineAsync({layout:pl(fgl,this.lay),vertex:{module:M,entryPoint:'vsV'},fragment:{module:M,entryPoint:e,targets:[{format:hdrF,...(blend?{blend}:{})}]},primitive:{topology:'triangle-list'},...(blend?{depthStencil:{format:'depth32float',depthCompare:'always',depthWriteEnabled:false}}:{})}).then(set));
     full('fsSea',p=>this.p=p);full('fsSeaUp',p=>this.pUp=p,{color:one('one','src-alpha'),alpha:one('zero','one')});full('fsSeaS',p=>this.pS=p,{color:one('dst','zero'),alpha:one('zero','one')});this.n=0;this.t=-1e9;this.fresh=true}
   // new pictures for a new size. make: as in setSize (main.js), which also throws them away
-  size(w,h,dep,vl,make){const d=this.q.div,t=make(Math.ceil(w/d),Math.ceil(h/d),'rgba16float'),none=make(1,1,'rgba16float'),v=x=>x.createView(),g=s=>this.D.createBindGroup({layout:this.lay,entries:[v(dep),this.v3(this.tN),v(this.tH),this.v3(this.tV),v(s),v(vl),this.sR].map((resource,binding)=>({binding,resource}))});this.view=v(t);this.g0=g(none);this.g1=g(t)}
-  // one layer of the box a picture; all of it at the start and whenever the clock has jumped
-  light(e,clock){const all=this.fresh||Math.abs(clock-this.t)>3;this.t=clock;this.D.queue.writeBuffer(this.u,0,new Float32Array([clock,all?0:this.n=(this.n+1)%DEEP,this.q.wide,DEEP]));const k=e.beginComputePass();if(this.fresh){k.setPipeline(this.pN);k.setBindGroup(0,this.gN);k.dispatchWorkgroups(NOISE/4,NOISE/4,NOISE/4);this.fresh=false}k.setPipeline(this.pB);k.setBindGroup(0,this.gB);k.dispatchWorkgroups(Math.ceil(this.q.wide/8),Math.ceil(this.q.wide/8),all?DEEP:1);k.end()}
+  size(w,h,dep,vl,make){const d=this.q.div,t=make(Math.ceil(w/d),Math.ceil(h/d),'rgba16float'),none=make(1,1,'rgba16float'),v=x=>x.createView(),g=s=>this.D.createBindGroup({layout:this.lay,entries:[v(dep),this.v3(this.tN),v(this.tH),this.v3(this.tV),v(s),v(vl),this.sR,...(this.o.road?[{buffer:this.u}]:[])].map((resource,binding)=>({binding,resource}))});this.view=v(t);this.g0=g(none);this.g1=g(t)}
+  // the heights at which the sun's light begins, once it stands elsewhere (a road only)
+  lit(B){const{A,D}=this,n=Math.sqrt(B.length),H=new Uint16Array(A.length);for(let i=0;i<B.length;i++)A[i*4+2]=B[i];for(let i=0;i<A.length;i++)H[i]=half(A[i]);D.queue.writeTexture({texture:this.tH},H,{bytesPerRow:n*8},[n,n])}
+  // now: twelve numbers for a road, see ROAD. one layer of the box a picture; all of it at the start and whenever the clock has jumped
+  light(e,clock){const all=this.fresh||Math.abs(clock-this.t)>3;this.t=clock;this.D.queue.writeBuffer(this.u,0,new Float32Array([clock,all?0:this.n=(this.n+1)%DEEP,this.q.wide,DEEP,...(this.now||[])]));const k=e.beginComputePass();if(this.fresh){k.setPipeline(this.pN);k.setBindGroup(0,this.gN);k.dispatchWorkgroups(NOISE/4,NOISE/4,NOISE/4);this.fresh=false}k.setPipeline(this.pB);k.setBindGroup(0,this.gB);k.dispatchWorkgroups(Math.ceil(this.q.wide/8),Math.ceil(this.q.wide/8),all?DEEP:1);k.end()}
   draw(e,frame){const k=e.beginRenderPass({colorAttachments:[{view:this.view,loadOp:'clear',storeOp:'store'}]});k.setPipeline(this.p);k.setBindGroup(0,frame);k.setBindGroup(1,this.g0);k.draw(3);k.end()}
   // into the pass that lays haze over the picture; the frame's own group 0 is set there already
   over(k){k.setBindGroup(1,this.g1);k.setPipeline(this.pS);k.draw(3);k.setPipeline(this.pUp);k.draw(3)}

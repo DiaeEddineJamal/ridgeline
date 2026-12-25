@@ -7,6 +7,7 @@ import {Fine,more,can,sizeOf} from './fine.js';
 import {Ocean} from './ocean.js';
 import {TIMES,time,timed,lampShape} from './times.js';
 import {lit,picture,has} from './finish.js';
+import {misty} from './mist.js';
 import {Shift} from './shift.js';
 import {unpacking} from './unpack.js';
 import {wagon} from './car.js';
@@ -293,7 +294,9 @@ async function boot(){
   const full=(set,fs,blend,format=hdrF)=>jobs.push(D.createRenderPipelineAsync({layout:pl(fgl,dgl),vertex:{module:fM,entryPoint:'vsV'},fragment:{module:fM,entryPoint:fs,targets:[{format,...(blend?{blend}:{})}]},primitive:{topology:'triangle-list'},...(blend?{depthStencil:ds('always',false)}:{})}).then(set));
   if(L.mirror&&RUN.WEATHER){full(p=>P.mirror=p,'fsR');full(p=>P.mirrorUp=p,'fsRU',{color:one('one','one'),alpha:one('zero','one')})}full(p=>P.haze=p,'fsV');full(p=>P.hazeUp=p,'fsU',{color:one('one','src-alpha'),alpha:one('zero','one')});full(p=>P.ao=p,'fsA',null,'rg16float');full(p=>P.aoUp=p,'fsB',{color:one('dst','zero'),alpha:one('zero','one')});
   // the sea of clouds beside the snow course (peak-clouds.js)
-  const sea_=RUN.CLOUDSEA?await(await import('./peak-clouds.js')).cloudSea({D,L,phone,mod,fgl,common:COMMON,hdrF,jobs,path,run:RUN,load}):null;
+  const sea_=RUN.CLOUDSEA?await(await import('./peak-clouds.js')).cloudSea({D,L,phone,mod,fgl,common:COMMON,hdrF,jobs,path,run:RUN,load}):
+    // and the low clouds, the sea mist and the dust of the roads (mist.js)
+    has(RUN.name)?await misty({D,L,phone,mod,fgl,common:COMMON,hdrF,jobs,path,run:RUN,WJ,WB,now:TNOW,finish:FINISH,times:()=>moving?.ready?[TIME,moving.name,moving.t]:[TIME]}):null;
   // light thrown from thing to thing, and the fine shade of the sun, found in the picture (bounce.js)
   const glow_=L.bounce&&Q.get('ao')!=='0'?new Bounce({D,L,mod,fgl,common:COMMON,hdrF,jobs,ts,dbg:+(Q.get('dbg')||0)}):null;
   const uniq={};for(const w of world){const k=(w.inst?'I':'')+w.fs;(uniq[k]=uniq[k]||[]).push(w)}
@@ -496,6 +499,7 @@ async function boot(){
     {const b=cur.birds;gulls.own=b?Math.min(9,b.list.length):0;if(b){b.list.slice(0,9).forEach((q,i)=>flock.set([...q.x,b.age<0?1e6:clock-b.age+q.wait,q.h,0,q.k,q.r],i*8));D.queue.writeBuffer(gulls.vb,gulls.n*32,flock)}}
     {const l=cur.loose||[],d=loose.pack(l,!prev);if(loose.n)D.queue.writeBuffer(loose.buf,0,d);loose.shades(l,c.c,fA,280)}
     if(RUN.frame){const w=RUN.frame(cur,c);w[10]=L.woods||0;w[13]=TNOW.night;w[14]=TNOW.fog;put(332,w)}
+    if(sea_?.see){sea_.see(cur,dt);if(sea_.dust)put(334,[sea_.dust]);if(sea_.fog!==undefined)put(346,[sea_.fog])}
     {const q=cur.rush||0;put(188,[1.1+Math.min(.65,.65*q),.24-.15*Math.min(1.2,q),.52-.11*Math.min(1.2,q),.45*Math.min(1,q)])}   // how much longer things streak toward the edges of the picture, from where to where that grows, and how much longer everywhere
     {const e=cur.look,w=e?Math.max(e.w,e.near):0;if(w>0)fA[189]=-w}   // on snow the blur goes by the distance from the middle of the picture (shaders.js, rim_)
     for(const{i,Z,v}of all){const w=look.n+cast[i]+(v.wear?JSON.stringify(v.wear):'');if(w!==Z.dressed){Z.dressed=w;for(const b of[Z.f,Z.fs])D.queue.writeBuffer(b,SA,look.of(cast[i],v.wear))}}
