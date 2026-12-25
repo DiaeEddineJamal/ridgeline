@@ -24,8 +24,8 @@ export function grey({ground,kind,shade,rows,blocks=[],sun,sunE,Es,low=[.30,.30,
   return{WJ:{sun,sunE,Es,ns,mesh:{far:{off:off[0],n:F.length/12,stride:48,ioff:off[1],ni:X.length}},inst:{},sky:{off:off[2],w:SW,h:SH},env:{off:off[3],w:EW,h:EH,layers:ns*6}},WB:B.buffer,LJ:{ds:Math.ceil(path.len),n:2,u:[-3.6,3.6],h:[.22,1.25],light:btoa(t)}}}
 // ---------- one plain surface for land, boxes and ramps, with a line every two metres and a stronger one every twenty, to see speed and height by. under whoever flies lies a dark spot (F.mate[1]: where, how wide, how dark)
 export const plain=(l,s)=>{const swap=(a,b)=>{if(s.split(a).length!==2)throw new Error('grey: not in the shaders ('+l+'): '+a);s=s.replace(a,()=>b)};
-  // on snow the wheels and what holds them are gone (F.mate[0].x)
-  if(l==='rider'){swap('o.p.z*=o.p.w/(o.p.w+bk);return o;}','o.p.z*=o.p.w/(o.p.w+bk);if(F.mate[0].x>.5&&(o.id==7u||o.id==8u)){o.p=vec4f(0.,0.,2.,1.);}return o;}');swap('@vertex fn vsS(@builtin(vertex_index) i:u32)->@builtin(position) vec4f{','@vertex fn vsS(@builtin(vertex_index) i:u32)->@builtin(position) vec4f{let id_=u32(rst[i].w+.5);if(F.mate[0].x>.5&&(id_==7u||id_==8u)){return vec4f(0.,0.,2.,1.);}');return s}
+  // on snow the longboard is gone, and the pucks on his gloves (F.mate[0].x)
+  if(l==='rider'){swap('o.p.z*=o.p.w/(o.p.w+bk);return o;}','o.p.z*=o.p.w/(o.p.w+bk);if(F.mate[0].x>.5&&o.id>5u&&o.id<11u){o.p=vec4f(0.,0.,2.,1.);}return o;}');swap('@vertex fn vsS(@builtin(vertex_index) i:u32)->@builtin(position) vec4f{','@vertex fn vsS(@builtin(vertex_index) i:u32)->@builtin(position) vec4f{let id_=u32(rst[i].w+.5);if(F.mate[0].x>.5&&id_>5u&&id_<11u){return vec4f(0.,0.,2.,1.);}');return s}
   if(l!=='world')return s;const a=s.indexOf('@fragment fn fsFar(o:VO)->FO{'),b=s.indexOf('\n// gulls: thirteen',a);if(a<0||b<0)throw new Error('grey: no fsFar');
   s=s.slice(0,a)+`fn rule_(x:f32,e:f32,w:f32)->f32{let f=abs(fract(x-.5)-.5);return 1.-smoothstep(0.,1.,(f-w)/max(e,1e-4));}
 fn greyed(o:VO,g:f32)->FO{let L=F.sun.xyz;let E=F.sunE.rgb;let N=normalize(o.n);let P=o.w;let e=fwidth(o.a.xy)*F.cF.w;near_(F.brd.x,.5);
@@ -51,10 +51,3 @@ export const wing=({cells=19,span=5.6,chord=1.75,high=4.6,arc=1.9,loop=20,g=.30}
   for(let i=1;i<n;i+=4)for(const p of[.08,.42]){const o=i<n/2?-1:1;line([o*.20,.02,.02],rows[i][under(i,p)])}
   for(const o of[-1,1])for(const f of[.12,.28,.44])line([o*.32,o<0?.20:.10,.46],rows[Math.round(n/2+o*n*f)][under(0,.97)]);
   return{v:new Float32Array(V),i:new Uint32Array(I),canopy}};
-// a short ski under the deck of the board, on two blocks: its sole lies where the wheels touched the road. x to the right, y ahead, z up, from the middle of the deck
-export const ski=(g=.16)=>{const V=[],I=[],put=(p,N)=>{V.push(...p,...N,g,g,9,g);return V.length/10-1},box=(c,b)=>{for(let a=0;a<3;a++)for(const o of[1,-1]){const N=[0,0,0];N[a]=o;const p=(a+1)%3,q=(a+2)%3,v=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([i,j])=>{const x=c.slice();x[a]+=o*b[a];x[p]+=i*b[p];x[q]+=j*b[q];return put(x,N)});o>0?I.push(v[0],v[1],v[2],v[0],v[2],v[3]):I.push(v[0],v[2],v[1],v[0],v[3],v[2])}};
-  // the sole, bent up at both ends
-  const n=14,L=.60,W=.075,at=i=>{const y=(i/n*2-1)*L,k=Math.max(0,(Math.abs(y)-.42)/(L-.42));return[y,-.118+.085*k*k]};
-  for(const[z0,o]of[[0,-1],[.016,1]]){const r=[];for(let i=0;i<=n;i++){const[y,z]=at(i),[a,b]=at(Math.max(0,i-1)),[c,d]=at(Math.min(n,i+1)),l=Math.hypot(c-a,d-b),N=[0,-(d-b)/l*o,(c-a)/l*o];r.push([put([-W,y,z+z0],N),put([W,y,z+z0],N)])}for(let i=0;i<n;i++){const[a,b]=r[i],[c,d]=r[i+1];o>0?I.push(a,b,d,a,d,c):I.push(a,d,b,a,c,d)}}
-  for(const o of[-1,1]){const r=[];for(let i=0;i<=n;i++){const[y,z]=at(i);r.push([put([o*W,y,z],[o,0,0]),put([o*W,y,z+.016],[o,0,0])])}for(let i=0;i<n;i++){const[a,b]=r[i],[c,d]=r[i+1];o>0?I.push(a,c,d,a,d,b):I.push(a,d,c,a,b,d)}}
-  for(const y of[-.30,.30])box([0,y,-.057],[.04,.055,.045]);return{v:new Float32Array(V),i:new Uint32Array(I)}};

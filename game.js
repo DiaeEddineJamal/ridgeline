@@ -6,7 +6,7 @@ import {Rocks,Cones,dice} from './rocks.js';
 import {Feel,STYLES,drift} from './motion.js';
 import {riders,RIDERS} from './riders.js';
 import {Ramps,FALL,GAP} from './ramps.js';
-import {Jump,perform} from './tricks.js';
+import {Jump,perform,TRICKS,SNOW} from './tricks.js';
 import {Balance,touch,over as trips,thrown} from './contact.js';
 import {medium,extra,drop,dip,bed,ROAD} from './world.js';
 import {start,fly as glide,pilot} from './glide.js';
@@ -305,6 +305,7 @@ export class Ride{
   get guided(){return!this.manual&&this.s<(RUN.GUIDED??138)&&!this.mine}              // the first bend steers and slides by itself, keys only nudge it: nobody falls in the first two seconds. who has ridden before can take over at once (mine)
   get intro(){return!this.party&&!this.manual&&RUN.ENTRY!=='tuck'&&this.time<1.5&&this.s<START[0]+60}   // the opening slide holds itself until the rider is steered
   step(dt,inp){ // inp: steer -1..1 (right +), slide bool, tuck bool, side: force which hand goes down (+1 right)
+    if(this.air)this.air.list=this.strapped?SNOW:TRICKS;
     const P=this.path,p=P.at(this.s),v=this.v,k=p.k;this.time+=dt;this.ps=this.s;if(this.safe>0)this.safe-=dt;if(this.shed){if((this.shed.t+=dt)>GONE)this.shed=null;else this.adrift(dt)}const W=this.wx;W?.step(dt,this);if(this.crash){this.crash+=dt;this.sprawl(dt);this.traffic.step(dt,this);if(!this.alone){this.rocks.step(dt,this);this.cones.step(dt,this)}this.mate?.step(dt);this.camera(dt);return}
     // over the line: up on the board, slowing down, on into the sun
     // the line. on a road of several rounds it is crossed at the end of each, and lines keeps the second of every time
@@ -391,6 +392,8 @@ export class Ride{
   hung(){const F=this.wing,q=this.shed,r=this.root(),k=F?sst(.05,2.2,this.y+drop(this.s)):0,a=F?this.airy(F.roll*k,(F.nod*sst(1.6,2.6,F.t)+curve(NOD,F.t))*k):q.was,w=F?sst(.02,.45,F.t):1-sst(0,.3,q.t),f=nrm(add(mul(r.f,1-w),mul(a.f,w))),up0=add(mul(r.up,1-w),mul(a.up,w)),R=nrm(cross(f,up0)),up=cross(R,f),z=HANG*(RIDERS[this.who]||RIDERS.me).size[2],P=F?add(r.P,mul(sub([0,0,z],mul(up,z)),w*k)):r.P;return{...r,P,r:R,f,up,m:new Float32Array([...R,0,...f,0,...up,0,...P,1])}}
   // on snow: the board has no wheels there
   get ski(){return!!RUN.GATE&&this.s>RUN.GATE+5}
+  // the boots are in the bindings, or will be before he is down again: from the ramp at the gate on (board.js, tricks.js)
+  get strapped(){return!!RUN.KIT&&this.s>RUN.GATE-14}
   get snow(){return medium(this.s)!==ROAD}
   // under the wing. up and down is reckoned in the world (F.w), y and vy follow from it: over the line of the path
   soar(dt,inp,p){{const B=this.bal;if(B.on>0)for(const k of['x','v','y','w','on'])B[k]=ease(B[k],0,3,dt)}   // he hangs on lines: whatever had him off balance dies away
