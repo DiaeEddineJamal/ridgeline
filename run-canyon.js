@@ -43,7 +43,7 @@ export default{...weather,
 WOODS:'fine',LUSH:[[['gE'],1.8,5,20,.45,.95,65,6,1],[['shrub4','shrub5','shrub6'],1.6,6,40,.5,1.3,110,9,1],[['shrub1','shrub2','shrub3'],.6,6.5,44,.5,1.5,150,15,1]],
 GROVE:{kinds:[['tree4',3,.55,1.2],['tree5',.6,.45,.8],['tree1',1,.5,.95],['tree2',.9,.55,1.05],['tree3',.7,.6,1.1]],cover:[.24,.38],step:5.7,steep:.63,lo:6.8,land:120,far:800,near:[20,68],gap:.16,edge:.97,over:16.5},
 SCRUB:[[['gE'],1.6,.5,1.05,105,0,80],[['shrub4','shrub5','shrub6'],3,.55,1.4,170,0,150,14],[['shrub1','shrub2','shrub3'],1.6,.6,1.8,240,0,190,21]],
-WEATHER:{from:255,odds:{clear:4,wind:4,rain:1.5,storm:1},first:'clear',gale:1.05,sand:true},name:'canyon',EV:.72,N,WINDS:true,title:'Ridgeline',dir:'assets-canyon/',own:/^(world|probes|clouds\.jpg|air\.dat|p\d\d[._])/,ROAD:AT,
+WEATHER:{from:255,odds:{clear:4,wind:4,rain:1.5,storm:1},first:'clear',gale:1.05,sand:true},name:'canyon',EV:.72,N,WINDS:true,title:'Ridgeline',dir:'assets-canyon/',own:/^(far\.bin|rel_|world|probes|clouds\.jpg|air\.dat|p\d\d[._])/,ROAD:AT,
 START:[START,20,-.3],ENTRY:'tuck',GUIDED:up(1,.5),OPENING:{up:1.04,back:3.0,level:.6,room:.45},
 // only the first sharp bend is announced in words. after that the signs and the shake are enough
 BENDS:[UP.at[6]].map(p=>({at:Math.round(p.from-20),end:Math.round(p.to-10),v:.92*Math.sqrt(15*p.R)})),TIPS:[START+20,up(2,.45)],

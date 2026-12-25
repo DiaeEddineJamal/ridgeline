@@ -4,6 +4,7 @@
 //   over(road, paint)                 the two together, for a road's file.   picture(): the file of the sky
 //   numbers(road)                     what holds for that road on the level that was told to lit()
 // Files of a road, by day and in the morning, each in the folder of its time: air.dat, the clear sky, and clouds.jpg, which says of the clouds only how much they hide (red), how much sun reaches them (green) and how high in them one looks (blue). build: skybake.mjs. evening and night keep their scanned skies (sky.jpg): an amber evening is worth more than new clouds. which of the two the picture holds the shader sees from F.wx[3].y, which goes over by itself when the time of day changes during a ride (shift.js)
+import {farther} from './farther.js';
 const f=(v,n=4)=>Number(v).toFixed(n),v3=(a,n=4)=>`vec3f(${a.map(x=>f(x,n)).join()})`,e3=v=>v.toExponential(3);
 const swapper=(what,label,s)=>[(a,b,n=1)=>{const k=s.split(a).length-1;if(k!==n)throw new Error(`finish (${what}, ${label}): ${k} times in the shaders, wanted ${n}: `+a.slice(0,90));s=s.split(a).join(b)},()=>s];
 const mean=c=>c[0]*.2126+c[1]*.7152+c[2]*.0722,merge=(a,b)=>{const o={...a};for(const k in b||{})o[k]=b[k]&&typeof b[k]==='object'&&!Array.isArray(b[k])?merge(a?.[k]||{},b[k]):b[k];return o};
@@ -103,10 +104,7 @@ fn sea_(dir:vec3f,far:f32,j:f32)->vec4f{let zc=F.cam.z;let over=smoothstep(${f(f
  for(var i=0;i<N;i++){let u=(f32(i)+j)/f32(N);let t=t0+span*u*(.35+.65*u);let dt=span*(.35+1.3*u)/f32(N);let P=F.cam.xyz+dir*t;let near=smoothstep(5200.,900.,t);let d=lies_(P,near,dt);if(d.x<.004){continue;}let s1=lies_(P+F.sun.xyz*${f(70*size,1)},0.,${f(200*size,1)}).x;let s2=lies_(P+F.sun.xyz*${f(290*size,1)},0.,${f(500*size,1)}).x;let od=(d.x*.6+s1*1.9+s2*3.9+1.2*(1.-clamp(d.y,0.,1.)))*${f(Math.max(thick,.008)*80,3)};let sun=exp(-od)*ph+exp(-od*.35)*.060+exp(-od*.10)*.026;
   let c=E*sun*${f(lit,3)}*${v3(tint,3)}+mix(up*.34,up*.62+rim_*.20,clamp(d.y,0.,1.));let a=1.-exp(-d.x*${f(thick,4)}*dt);L+=c*T*a;seen+=t*T*a;wt+=T*a;T*=1.-a;if(T<.03){break;}}
  if(wt<.002){return vec4f(0.);}let far_=smoothstep(${f(to,1)},${f(to*.55,1)},seen/wt)*smoothstep(${f(from,1)},${f(from*1.9,1)},seen/wt);let k=over*far_;return vec4f(fog(L/wt,F.cam.xyz+dir*(seen/wt))*(1.-T)*k,(1.-T)*k);}`};
-// ---------- 6. RELIEF of the far land: a point of its mesh stands every 30 to 200 m, two pictures say what lies between them (build: relief.mjs). red, green: slope to the east and to the north, blue: how far a place stands out or lies in. from 150 m on, fully from 520 m. mid: where their middle lies, wide: metres of the near one and of the far one, at: the layer of tGN the near one lies in, the far one behind it (RUN.RELIEF:['rel_0.jpg','rel_1.jpg'], see PLAN.md)
-export const relief=(label,s,{mid=[1500,1500],wide=[8192,24576],at=12,deep=1}={})=>{if(label!=='world')return s;const[swap,out]=swapper('relief',label,s),m='N=normalize(N-cd.yzw*(2.3*veg+.22+1.7*rock)*.256';
-  swap(m,' {let rl_=relief_(P.xy,px);let rk_=smoothstep(150.,520.,d)*rl_.w*select(1.,0.,stk);N=normalize(mix(N,normalize(vec3f(-rl_.xy,1.)),rk_));alb*=mix(1.,mix(.66,1.24,rl_.z),rk_);}'+m);
-  return out()+`\nfn relief_(p:vec2f,px:f32)->vec4f{let q=p-vec2f(${mid.map(x=>f(x,1)).join()});let n=f32(textureDimensions(tGN).x);let a=q/${f(wide[0],1)}+.5;let b=q/${f(wide[1],1)}+.5;let e=max(abs(a.x-.5),abs(a.y-.5));let g=max(abs(b.x-.5),abs(b.y-.5));if(g>.499){return vec4f(0.);}var t=vec3f(.5);if(e<.495){t=textureSampleLevel(tGN,sL,a,${at},max(log2(px*n/${f(wide[0],1)}),0.)).rgb;}if(e>.44){t=mix(t,textureSampleLevel(tGN,sL,b,${at+1},max(log2(px*n/${f(wide[1],1)}),0.)).rgb,smoothstep(.44,.49,e));}return vec4f((t.xy-.5)*4.*${f(deep,2)},clamp(t.z,0.,1.),smoothstep(.498,.46,g));}`};
+// ---------- 6. THE LAND FAR OFF: ribs, paint and the mountains to the horizon are in farther.js
 // ---------- the numbers
 // light. r: how many times the light of the sky the sun gives level ground, by day, morning, evening. calm: near the ground a low sun is red, and eyes take some of that away: each channel goes toward the common brightness by this power. what: the sky's own light on level ground, over pi (the baked light of coast and canyon by day comes from an older builder, .23)
 // why at all: build/sky.mjs works Es out as light over pi, but sunE as light, and sets sunE * height = Es * outweigh. so the sun gives level ground 0.3 to 0.4 times what the sky gives, where 1.05 to 1.25 was wanted (Thin Air: 5): an overcast day. coast and canyon by day have 1.1
@@ -121,15 +119,14 @@ export const ROADS={
 export const LEVELS={lean:{steps:['light','film','haze','sky'],film:{looks:1}},low:{steps:['light','film','haze','sky'],film:{looks:1}},medium:{steps:['light','film','haze','sky','shade'],film:{looks:5}},high:{steps:['light','film','haze','sky','shade','low'],low:{steps:9}},ultra:{steps:['light','film','haze','sky','shade','low'],low:{steps:13}}};
 // said by lit(), before any shader is made. sky: whether the files of the new sky were found
 const now={level:'high',sky:false,steps:null};
-// where the pictures of the relief lie: north and east of the start as the road counts, and behind which other pictures. switched on with ?finish=...,relief, or in LEVELS once the road has them
-const REL={khenifra:[[1100,1900],24576,12],agadir:[[1400,1400],32768,12],taghazout:[[1000,800],32768,12],canyon:[[1200,-600],40960,9],coast:[[0,-800],40960,9]};
-export const numbers=(road,o={})=>{const L=merge(LEVELS[o.level||now.level]||LEVELS.high,o),n=merge(ROADS[road],L),[mid,far,at]=REL[road];n.relief={mid,wide:[8192,far],at};n.steps=(now.steps||L.steps).filter(k=>o.sky??now.sky?true:k!=='sky'&&k!=='shade');
+export const numbers=(road,o={})=>{const L=merge(LEVELS[o.level||now.level]||LEVELS.high,o),n=merge(ROADS[road],L);n.road=road;n.steps=(now.steps||L.steps).filter(k=>o.sky??now.sky?true:k!=='sky'&&k!=='shade');
   if(n.steps.includes('sky')){n.haze={...n.haze,both:true};n.film={...n.film,land:n.film.land2,sky:n.film.sky2}}else n.haze={...n.haze,glow:n.haze.glow*.3};// a scanned sky has its own light round the sun, and no more of it may come from the haze before the land than there is behind it
   return n};
 // for a road's file: shaders:over('agadir',what it had)
 export const over=(road,paint)=>(l,s)=>finish(l,paint(l,s),numbers(road));
-const PUT={relief,film,haze,sky,shade,low:lowcloud};
-export const finish=(label,text,n)=>{for(const k of n.steps)if(PUT[k])text=PUT[k](label,text,n[k]);return text};
+const PUT={film,haze,sky,shade,low:lowcloud};
+export const finish=(label,text,n)=>{for(const k of n.steps)if(PUT[k])text=PUT[k](label,text,n[k]);
+  return farther(label,text,n.road,now.level==='low'?0:1)};
 // the sun of a road for one time of day, stronger, and how exposure follows: norm, so that sunlit ground stays as bright as it was, and dull: how much of that is taken back under a closed sky, where the sun has no part in it
 export const strong=(road,W,time='day')=>{const q=ROADS[road].light,i=['day','morning','evening'].indexOf(time),r=q.r[i],was=W.sunE[1]*W.sun[2]+W.Es[1];if(!r)return{sunE:W.sunE,norm:was,dull:1};
   const what=q.what?.[i]??W.Es[1],l=mean(W.sunE),c=W.sunE.map(x=>x*(l/x)**q.calm),k=r*what*Math.PI/(c[1]*W.sun[2]),sunE=c.map(x=>x*k),on=e=>e[1]*W.sun[2]/Math.PI+what,dull=on(sunE)/on(W.sunE);return{sunE,norm:was*dull,dull}};
