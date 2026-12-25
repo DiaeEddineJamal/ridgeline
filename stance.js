@@ -33,7 +33,7 @@ export const aimRide=(S,g,t,dt)=>{const C=g.edge,B=S.snow??={tip:new_(),hip:new_
   // hips: into the bend before the shoulders, over the nose as it begins, over the tail as it ends and in deep snow
   spring(B.hip,(e>0?.085:.115)*e*(1-.55*across),2.0,.72,dt);spring(B.fore,.35*clamp(B.tip.v*sign(l)*.10,-.10,.12)-.07*soft*q-.03*across+.03*fold,1.7,.8,dt);spring(B.look,skew,3.4,1,dt);
   const E=toe?TOE:HEEL,X=toe?STOPT:STOPH;for(let i=0;i<N;i++)o[i]=EASY[i]+edge*E[i]+across*X[i]+fold*DOWN[i]+soft*SOFT[i];
-  {const w=g.alone?0:(g.cam?.eye||0)*(1-.8*across);if(w>0){for(const i of ARMS)o[i]+=(SEEN[i]-o[i])*.85*w;const tip=.26*l*w;o[at.Pz]-=tip;o[at.Qz]+=tip;if(g.air){o[at.Pz]+=.14*w;o[at.Qz]+=.14*w;o[at.bz]+=.26*w;o[at.by]+=.20*w;o[at.bp]+=.34*w}}}
+  {const w=g.alone?0:(g.cam?.eye||0)*(1-.8*across);if(w>0){for(const i of ARMS)o[i]+=(SEEN[i]-o[i])*.85*w;const tip=.26*l*w;o[at.Pz]-=tip;o[at.Qz]+=tip;if(g.air){const up=w*sst(.18,.60,g.air.left??0);o[at.Pz]+=.14*w;o[at.Qz]+=.14*w;o[at.bz]+=.24*up;o[at.by]+=.18*up;o[at.bp]+=.32*up}}}
   // never still: the snow comes up through the knees, the hands feel for the balance. on ice the edge chatters
   const w=(.35+.65*q)*(1-.4*turn),r=C.strain;o[at.hz]+=w*(.016*wave(t*2.1,1)+.010*soft*wave(t*1.2,2))+r*.012*sin(t*61);o[at.cr]+=w*.035*wave(t,3);o[at.ct]+=w*.05*wave(t*.8,4);o[at.Pz]+=w*.035*wave(t*1.3,5);o[at.Qz]+=w*.035*wave(t*1.3,6);o[at.Py]+=w*.025*wave(t,7);o[at.Qy]+=w*.025*wave(t,8);
   // between two bends he comes up, and the arms swing through
