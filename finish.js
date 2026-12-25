@@ -4,6 +4,7 @@
 //   over(road, paint)                 the two together, for a road's file.   picture(): the file of the sky
 //   numbers(road)                     what holds for that road on the level that was told to lit()
 // Files of a road, by day and in the morning, each in the folder of its time: air.dat, the clear sky, and clouds.jpg, which says of the clouds only how much they hide (red), how much sun reaches them (green) and how high in them one looks (blue). build: skybake.mjs. evening and night keep their scanned skies (sky.jpg): an amber evening is worth more than new clouds. which of the two the picture holds the shader sees from F.wx[3].y, which goes over by itself when the time of day changes during a ride (shift.js)
+import {nature,NATURE} from './nature.js';
 const f=(v,n=4)=>Number(v).toFixed(n),v3=(a,n=4)=>`vec3f(${a.map(x=>f(x,n)).join()})`,e3=v=>v.toExponential(3);
 const swapper=(what,label,s)=>[(a,b,n=1)=>{const k=s.split(a).length-1;if(k!==n)throw new Error(`finish (${what}, ${label}): ${k} times in the shaders, wanted ${n}: `+a.slice(0,90));s=s.split(a).join(b)},()=>s];
 const mean=c=>c[0]*.2126+c[1]*.7152+c[2]*.0722,merge=(a,b)=>{const o={...a};for(const k in b||{})o[k]=b[k]&&typeof b[k]==='object'&&!Array.isArray(b[k])?merge(a?.[k]||{},b[k]):b[k];return o};
@@ -129,6 +130,8 @@ export const numbers=(road,o={})=>{const L=merge(LEVELS[o.level||now.level]||LEV
 // for a road's file: shaders:over('agadir',what it had)
 export const over=(road,paint)=>(l,s)=>finish(l,paint(l,s),numbers(road));
 const PUT={relief,film,haze,sky,shade,low:lowcloud};
+// trees, grass, earth and water (nature.js): the last step on every level
+PUT.nature=nature;for(const k in LEVELS){LEVELS[k].steps.push('nature');LEVELS[k].nature={level:k}}for(const k in ROADS)ROADS[k]={...ROADS[k],nature:NATURE[k]};
 export const finish=(label,text,n)=>{for(const k of n.steps)if(PUT[k])text=PUT[k](label,text,n[k]);return text};
 // the sun of a road for one time of day, stronger, and how exposure follows: norm, so that sunlit ground stays as bright as it was, and dull: how much of that is taken back under a closed sky, where the sun has no part in it
 export const strong=(road,W,time='day')=>{const q=ROADS[road].light,i=['day','morning','evening'].indexOf(time),r=q.r[i],was=W.sunE[1]*W.sun[2]+W.Es[1];if(!r)return{sunE:W.sunE,norm:was,dull:1};
