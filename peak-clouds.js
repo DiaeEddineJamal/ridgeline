@@ -34,10 +34,12 @@ const LIVE='struct UL{t:f32,z:f32,w:f32,d:f32,sun:vec4f,run:vec4f,way:vec4f};';
 const ROAD=(o,s,at=0)=>{if(!o.road)return s;const put=(a,b)=>{if(!s.includes(a))throw new Error('clouds on a road: not found: '+a.slice(0,60));s=s.replaceAll(a,()=>b)};
   put('return WD*WS*now_();','return U.run.xy;');put('WS*now_()','U.run.z');s=s.replace(/const SUN_=[^;]*;/,'').replace(/const WS=[^;]*;/,'').replace(/const COVER=[^;]*;/,'').replace(/const TOP=/,'const TOP_=').replace(/\bTOP\b/g,'(TOP_+U.way.x)').replace(/\bCOVER\b/g,'U.run.w').replace(/\bSUN_/g,'U.sun.xyz').replace(/fn warm_\(mu:f32\)->vec3f\{[^\n]*/,'fn warm_(mu:f32)->vec3f{return vec3f(U.way.y);}');
   // never near the road: nobody rides blind
-  put('return prof*1.39',`return -7.*on*smoothstep(${f(o.clear[1])},${f(o.clear[0])},L.a)+prof*1.39`);
-  put('(1.-.72*shore)',`(1.-${f(o.thin)}*shore)`);
+  put('return prof*1.39',`return -4.*on*smoothstep(${f(o.clear[1])},${f(o.clear[0])},L.a)+prof*1.39`);put('*mix(1.,smoothstep(-4.,16.,above),on)',`*mix(1.,smoothstep(-4.,16.,above)*smoothstep(${f(o.clear[0])},${f(o.clear[0]+40)},landAt(p.xy).a),on)`);
+  put('-.62*on*smoothstep(150.',`-${f(+(o.thin*.86).toFixed(3))}*on*smoothstep(150.`);put('(1.-.72*shore)',`(1.-${f(o.thin)}*shore)`);
+  // small heads far off would only be sand in the picture: there are long looks across the sea here
+  put('(1.+.8*min(fine,0.))','(1.+min(fine,0.))');put('mix(1.3,3.2,crisp)','mix(1.3,3.2,crisp*(1.+.85*min(fine,0.)))');
   if(at){s=s.replace('struct UL{t:f32,z:f32,w:f32,d:f32};',LIVE);return s}
-  put('fn now_()',LIVE+'\n@group(1) @binding(7) var<uniform> U:UL;\nfn now_()');put('let sg=min(d,1.)*','let sg=U.sun.w*min(d,1.)*');
+  put('fn now_()',LIVE+'\n@group(1) @binding(7) var<uniform> U:UL;\nfn now_()');put('-smoothstep(1500.,6500.,t);','-smoothstep(800.,3000.,t);');put('let sg=min(d,1.)*','let sg=U.sun.w*min(d,1.)*');
   s=s.replace(/ \/\/ the air before the cloud, then the glow[^\n]*\n[^\n]*\n[^\n]*/,' return vec4f(c,T);}');
   put('*mix(.62,.25,up);let low=','*mix(.46,.22,up);let low=');put('a=2.5*smoothstep(HI,LO,P.z);','a=0.;');put('let k=1.-exp(-a*.75);','let k=(1.-exp(-a*.75))*inside_(P.xy)*U.sun.w*U.way.z;');return s};
 // ---------- what cloud there is at a place. the same text for the box (compute) and for the picture. now_(): seconds

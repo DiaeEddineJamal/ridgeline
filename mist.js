@@ -7,21 +7,21 @@ const {min,max,abs,floor,hypot}=Math,clamp=(x,a,b)=>min(b,max(a,x)),mix=(a,b,t)=
 // top, bottom: metres, as heights are counted on the road. mid, span: middle and width of the part whose land is known; the whole road and 900 m round it have to lie in there. sea: how high the water stands
 // when: how much of the sky it covers, at the start and at the finish of a ride, for each time of day: it clears while he rides. under .2 there is none. wet: how much more after rain. sink: when he comes down to it, it goes down before him, by so many metres at most
 // thin: how much less of it there is close to the ground. wind: where to it mostly goes. speed: metres a second in a light breeze. clear: nearer than the first there is none, from the second on all of it, metres from the road
-const NEAR=[420,650],SEA={top:-68,bottom:-149,sea:-150,span:8192,clear:NEAR,speed:3,when:{day:[.30,.26],morning:[.62,.50],evening:[.44,.48],night:[.46,.46]},wet:.10,sink:26,thin:.6};
+const NEAR=[400,470],SEA={top:-68,bottom:-149,sea:-150,span:8192,clear:NEAR,speed:3,when:{day:[.30,.26],morning:[.82,.78],evening:[.56,.60],night:[.46,.46]},wet:.10,sink:12,thin:.6};
 export const MISTS={
- khenifra:{top:1205,bottom:1045,mid:[1300,2200],span:8192,clear:NEAR,speed:1.6,wind:[.92,-.38],when:{day:[.55,.48],morning:[.84,.76],evening:[.58,.62],night:[.64,.64]},wet:.14,sink:0,thin:.25},
+ khenifra:{top:1205,bottom:1045,mid:[1300,2200],span:8192,clear:NEAR,speed:1.6,wind:[.92,-.38],when:{day:[.55,.48],morning:[.92,.86],evening:[.68,.74],night:[.72,.72]},wet:.14,sink:0,thin:.25},
  coast:{...SEA,top:-62,mid:[-2200,-700],wind:[.80,.60],when:{day:[.28,.24],morning:[.68,.60],evening:[.46,.50],night:[.46,.46]}},
- taghazout:{...SEA,mid:[600,0],wind:[.86,-.50]},
- agadir:{...SEA,mid:[700,200],wind:[.86,-.50]}};
+ taghazout:{...SEA,top:-54,mid:[600,0],wind:[.86,-.50]},
+ agadir:{...SEA,top:-60,mid:[700,200],wind:[.86,-.50]}};
 // how many looks along a line of sight, and what else of LEVEL (peak-clouds.js) is another on a road: there the clouds are far off, and the picture has less time for them
 const STEPS={medium:{steps:18,rich:false},high:{steps:26,rich:false},ultra:{steps:44,rich:true}};
 const asked=()=>{try{const q=new URLSearchParams(location.search.slice(1)+'&'+location.hash.slice(1)).get('finish');return q===null?null:q.split(',')}catch(e){return null}};
 const runs=(road,level)=>!!MISTS[road]&&!!STEPS[level]&&(asked()?.includes('mist')??true);
 export const misted=(road,steps,level)=>{const a=asked(),l=runs(road,level)?steps.filter(k=>k!=='low'):steps;return road==='canyon'&&(a?a.includes('dust'):true)?[...l.filter(k=>k!=='dust'),'dust']:l};
 // ---------- dust. it lies on the floor of the canyon, thins out going up, and takes the colour of the ground
-const DUST={floor:60,H:120,much:2.6e-4,tint:[1.16,.98,.76]};
+const DUST={floor:60,H:170,much:5.2e-4,tint:[1.16,.98,.76]};
 export const dusty=(label,s)=>{const a='fn fog(c:vec3f,P:vec3f)->vec3f{',i=s.indexOf(a);if(i<0)return s;const r='return mix(c,hz,k);',j=s.indexOf('let k=1.-exp(-e',i),x=s.indexOf(';',j),k=s.indexOf(r,i);if(j<0||k<j)throw new Error('mist: no haze to put the dust in');const H=DUST.H+'.';
-  return s.slice(0,j)+`let dq=select((P.z-F.cam.z)/${H},.002,abs(P.z-F.cam.z)<.24);let du=F.wx[0].z*${DUST.much.toExponential(2)}*exp(-max((F.cam.z-${DUST.floor}.)/${H},-.4))*(1.-exp(-max(dq,-6.)))/dq*d;${s.slice(j,x+1)}`+s.slice(x+1,k)+`hz=mix(hz,dot(hz,vec3f(.2126,.7152,.0722))*vec3f(${DUST.tint.join()}),clamp(du/max(e.y+du,1e-6),0.,1.)*.85);return mix(c,hz,1.-(1.-k)*exp(-du));`+s.slice(k+r.length)};   // the line of k stays word for word: times.js looks for it
+  return s.slice(0,j)+`let dq=select((P.z-F.cam.z)/${H},.002,abs(P.z-F.cam.z)<.24);let du=F.wx[0].z*(.35+1.3*vn2(P.xy*.0014-F.wx[2].xy*.56))*${DUST.much.toExponential(2)}*exp(-max((F.cam.z-${DUST.floor}.)/${H},-.4))*(1.-exp(-max(dq,-6.)))/dq*d;${s.slice(j,x+1)}`+s.slice(x+1,k)+`hz=mix(hz,dot(hz,vec3f(.2126,.7152,.0722))*vec3f(${DUST.tint.join()}),clamp(du/max(e.y+du,1e-6),0.,1.)*.85);return mix(c,hz,1.-(1.-k)*exp(-du));`+s.slice(k+r.length)};   // the line of k stays word for word: times.js looks for it
 const N=256;
 // how high the land lies, in N x N cells: the far land of the road's own files is drawn from above into them, so whatever is changed about it counts here too. what is cut away under the road has the height of the road, other holes grow shut from their rims
 export function landOf(WJ,WB,path,o){const c=o.span/N,x0=o.mid[0]-o.span/2,y0=o.mid[1]-o.span/2,G=new Float32Array(N*N).fill(-1e9),m=WJ.mesh.far;
@@ -48,7 +48,7 @@ class Mist{
 class Dust{constructor(){this.dust=0;this.st=null}
   size(){}light(){}draw(){}over(){}
   // it takes a while until the wind has raised it, and rain lays it at once
-  see(cur,dt){const w=cur.wx||{},st=w.st??.2;this.st=this.st===null?st:this.st+(st-this.st)*(1-Math.exp(-clamp(dt||0,0,.1)/7));this.dust=sst(.34,.85,this.st)*(1-sst(.05,.5,w.wet||0))}}
+  see(cur,dt){const w=cur.wx||{},st=w.st??.2;this.st=this.st===null?st:this.st+(st-this.st)*(1-Math.exp(-clamp(dt||0,0,.1)/7));this.dust=sst(.24,.56,this.st)*(1-sst(.05,.5,w.wet||0))}}
 export async function misty(X){const{L,phone,run,WJ,WB,path}=X,level=phone||L.lean?'low':L.name;if(run.name==='canyon')return new Dust();if(!runs(run.name,level))return null;
   const{CloudSea,swept}=await import('./peak-clouds.js'),o={...MISTS[run.name],road:true},land=landOf(WJ,WB,path,o),c=o.span/N,sweep=sun=>swept(land.G,N,c,sun);land.B=sweep(WJ.sun);
   const m=new Mist(new CloudSea({...X,land,run:{...run,CLOUDSEA:o,LIP:0,drop:null},steps:STEPS[level]}),o,X);m.sweep=sweep;return m}
