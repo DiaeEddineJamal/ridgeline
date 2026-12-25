@@ -11,6 +11,7 @@
 //   shirt           steps a second for the cloth, his own and the other rider's
 //   corners, haze   shade in corners; how many looks along each line of sight for the sunlit haze. air: how much of that haze there is
 //   taps            how many looks a soft edge of a rider's shade takes, near1: single leaves drawn right before the camera
+//   bounce         light thrown from thing to thing and the fine shade of the sun, found in the picture (bounce.js). it takes the place of the shade in corners
 //   woods, lush     up to how many metres the woods on the slopes are real trees and not pictures of them, how much more grass and undergrowth stands beside the road, and wild: on the land beyond that (wild.js; runs with WOODS)
 //   rain, mirror    how many drops fall, and whether a wet road mirrors what stands beside it
 //   lite            the ground plain: its colour from above and one grain over it (real.js)
@@ -21,6 +22,11 @@ const DESK={
   medium:{area:1600*900, min:.6, max:1,   out:0,    tex:1,shade:2048,rider:1024,fine:true, lod:.62,reach:.8, body:.6,shirt:[240,120], corners:true, haze:10,air:.8, taps:8, near1:true, snow:1,track:1024,windows:2,woods:0,  lush:.4, rain:.6},
   high:  {res:2048,area:1920*1080,min:.65,max:1,   out:5.4e6,tex:1,shade:2048,rider:2048,fine:true, lod:1,  reach:1,  body:1, shirt:[240,180],corners:true, haze:14,air:1,  taps:12,near1:true,snow:2,track:1536,windows:3,sea:true,woods:240,lush:1.8,wild:1.6,  rain:1,mirror:true},
   ultra: {res:4096,area:1920*1080,min:.85,max:1.4, out:8.3e6,tex:1,shade:4096,rider:2048,fine:true, lod:1.9,reach:1.6,body:1.8,shirt:[240,240],corners:true, haze:20,air:1.1,taps:12,near1:true,snow:3,track:2048,windows:3,sea:true,woods:380,lush:2.4,wild:2.2,  rain:1.6,mirror:true}};
+DESK.medium.bounce={slices:1,steps:5,light:false,touch:0};
+DESK.high.bounce={slices:1,steps:10,light:true,touch:9};
+DESK.ultra.bounce={slices:2,steps:10,light:true,touch:14};
+DESK.high.calm=DESK.ultra.calm=true;   // thin things hold still (calm.js)
+for(const l of Object.values(DESK))if(l.bounce)l.corners=false;
 // a phone: a small screen with very fine dots, little memory, and a chip that gets warm. textures of trees, cliffs and props at half their width (all the screen can show), those of the road and the riders in full. the picture is built up to nearly the dots of the screen
 const PHONE={
   low:   {...DESK.low,   area:.56e6,min:.6, lod:.4, reach:.6},
@@ -29,6 +35,7 @@ const PHONE={
   ultra: {...DESK.high,  area:1.7e6,min:.7, max:1.15,out:3.7e6,tex:2,snow:1,track:1536,windows:2,lod:1.1,reach:1.1,woods:90,lush:.5,wild:0,rain:.8,mirror:false}};
 // a phone that ran out of memory while loading: the smallest picture, and textures of trees, cliffs and props at a quarter of their width
 const LEAN={...PHONE.low,tex:4,lean:true};
+for(const l of Object.values(PHONE))if(l.bounce){l.corners=true;delete l.bounce}   // phones keep the old shade in corners
 export const LEVELS=phone?PHONE:DESK;
 export const NAMES=Object.keys(LEVELS),WORDS={auto:'Auto',low:'Low',medium:'Medium',high:'High',ultra:'Ultra'};
 const KEY='low-sun-quality',read=()=>{try{return JSON.parse(localStorage.getItem(KEY))||{}}catch(e){return{}}};
