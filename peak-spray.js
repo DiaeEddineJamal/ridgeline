@@ -1,7 +1,7 @@
 // Snow in the air on the snow course, in the hands of main.js: its buffers, its ways of drawing and when each part comes. how much is thrown and where it flies is in powder.js, how it looks in powder.wgsl.js
 import {Powder,SNOW,PHONE,N,thrower} from './powder.js';import {POWDER} from './powder.wgsl.js';
 import {place} from './world.js';
-import {snowAt} from './snowkind.js';
+import {snowAt,depthOf} from './snowkind.js';
 import {Shade,PUFFS} from './puffshade.js';
 import {SUN} from './peak-const.js';
 const {min,max,random,hypot}=Math;
@@ -19,7 +19,7 @@ export class Spray{
   get box(){return this.box_}
   // the numbers of one picture. cur: what the game shows, c: its camera, dt: seconds since the last one, slowed as the ride is. shut: how long the shutter stands open
   step(cur,c,dt,shut){this.at=cur.r.s;this.u=cur.r.u;const W=this.powder,run=this.run,path=this.path,t=this.t+=dt,cam=c.c,all=[cur,...(cur.mates||[])],cut=[];W.wind=[1.4,.9,0];const lies=v=>snowAt(v.s??v.r.s,v.r.u??0);const under=s=>run.drop?.(s)||0;
-    if(dt>0)for(let i=0;i<all.length;i++){const v=all[i],s=v.s??v.r.s;if(!v.ski||v.air||v.wing&&!v.down||v.fall){W.last.delete(i);continue}const q=thrower(v,path,i,cam,lies(v));if(q.far>165)continue;const press=W.ride(t,dt,q);if(cut.length<4)cut.push([q,press])}
+    if(dt>0)for(let i=0;i<all.length;i++){const v=all[i],s=v.s??v.r.s;if(!v.ski||v.air||v.wing&&!v.down||v.fall){W.last.delete(i);continue}const q=thrower(v,path,i,cam,{...lies(v),depth:depthOf(lies(v).loose,lies(v).ice,v.v)});if(q.far>165)continue;const press=W.ride(t,dt,q);if(cut.length<4)cut.push([q,press])}
     // he comes down: what the road calls thuds
     if(cur.ski&&cur.thuds?.length){const P=[cur.r.m[12],cur.r.m[13],cur.r.m[14]],s=cur.r.s,p=path.at(s),h=p.h+(cur.slip||0);for(const k of cur.thuds.splice(0))if(k>1.6)W.land(t,P,[Math.sin(h)*cur.v,Math.cos(h)*cur.v,-p.g*cur.v],k,{gz:P[2],sx:-p.g*Math.sin(p.h),sy:-p.g*Math.cos(p.h),deep:lies(cur).loose,ice:lies(cur).ice})}
     // off the snow: it trickles from the board for a moment
