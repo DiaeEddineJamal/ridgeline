@@ -21,10 +21,12 @@ const wave=(t,k)=>sin(t*(1.7+.37*k)+k*2.4)*.6+sin(t*(3.1-.21*k)+k*4.1)*.4;
 const spring=(o,goal,f,z,dt)=>{const w=2*PI*f;o.v+=(w*w*(goal-o.x)-2*z*w*o.v)*dt;o.x+=o.v*dt;return o.x},new_=()=>({x:0,v:0});
 // what of it all is wanted now. S: his Feel, where the springs of the lean are kept (S.snow). g: the ride. gives the poses, or nothing where he isn't on snow
 const o=new Float64Array(N);
-export const aimRide=(S,g,t,dt)=>{const C=g.edge,B=S.snow??={tip:new_(),hip:new_(),fore:new_(),stop:new_(),fold:new_(),soft:new_(),look:new_()};
-  B.on=!!C;if(!C||g.crash||g.wing){if(C&&g.wing)spring(B.tip,S.bank.x,1.5,1,dt);else{B.tip.x=S.bank.x;B.tip.v=S.bank.v}for(const k of['hip','fore','stop','fold','soft','look'])spring(B[k],0,2,1,dt);return null}
+export const aimRide=(S,g,t,dt)=>{const C=g.edge,B=S.snow??={tip:new_(),hip:new_(),fore:new_(),stop:new_(),fold:new_(),soft:new_(),look:new_(),in:0};
+  B.on=!!C;if(!C||g.crash||g.wing){if(C&&g.wing)spring(B.tip,S.bank.x,1.5,1,dt);else{B.tip.x=S.bank.x;B.tip.v=S.bank.v}for(const k of['hip','fore','stop','fold','soft','look'])spring(B[k],0,2,1,dt);B.in=0;B.old=null;return null}
   // the lean goes by what the edge gives, seen from the board: in a stop he leans back up the hill. the key itself is felt a moment before the board has answered
-  const skew=C.aside(g),push=g.air?0:C.load*(abs(skew)>.01?sign(skew):0),want=clamp(atan2(push,G)*.94+.10*C.hand*(1-C.over),-TIP,TIP),l=spring(B.tip,want,2.35,.80,dt),e=l/TIP;
+  const skew=C.aside(g),push=g.air?0:C.load*(abs(skew)>.01?sign(skew):0),want=clamp(atan2(push,G)*.94+.10*C.hand*(1-C.over),-TIP,TIP),across_=spring(B.old??={x:B.tip.x,v:B.tip.v},want,2.35,.80,dt);
+  // carving, he leans by the very spring that turns the board (lean.js), so body, board and picture move as one. only with the board thrown across does his weight go its own way. in: the first moment on snow, over from however he stood before
+  B.in=min(1,B.in+dt/.25);const one=sst(0,1,B.in)*(1-C.over),was=B.tip.x,l=B.tip.x=mix(across_,clamp(C.bank*.74,-TIP,TIP),one),e=l/TIP;B.tip.v=dt>0?(l-was)/dt:0;
   const turn=clamp(abs(e)*1.05,0,1)**1.25,across=spring(B.stop,sst(.35,1.1,abs(skew)),3,.9,dt),toe=l>0?1:0,edge=turn*(1-across),fold=spring(B.fold,g.tuck*(1-.55*turn),2.2,.9,dt),soft=spring(B.soft,sst(.3,1,max(C.kind.loose,C.deep)),1.4,1,dt),q=sst(4,24,g.v);
   // hips: into the bend before the shoulders, over the nose as it begins, over the tail as it ends and in deep snow
   spring(B.hip,(e>0?.085:.115)*e*(1-.55*across),2.0,.72,dt);spring(B.fore,.35*clamp(B.tip.v*sign(l)*.10,-.10,.12)-.07*soft*q-.03*across+.03*fold,1.7,.8,dt);spring(B.look,skew,3.4,1,dt);
