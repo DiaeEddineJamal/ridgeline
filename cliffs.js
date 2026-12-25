@@ -61,7 +61,7 @@ ${looks>2?` if(e<.035){let w=smoothstep(.035,.010,e);l*=mix(1.,lum3(gd(2,uv/1.13
 `;
 const WALL=(c,looks)=>/*wgsl*/`
 fn crags_(P:vec3f,G:vec3f,V:vec3f,l:vec4f,hor:f32,T:vec3f,a:vec2f,b:vec2f,d:f32,j:f32,ao:f32,ge:f32,rub:f32,uv:vec2f,ga:vec2f,gb:vec2f)->array<vec3f,2>{let px=d*F.cR.w*F.cF.w;var r:Crag;if(rub>.02){r=scree_(P,G,uv,ga,gb);}else{r=crag_(P,G,hor,T,a,b,px,1.,ge);}let L=F.sun.xyz;let E=F.sunE.rgb;let N=r.n;
- let sh=shadowW(P,G,j,${looks>1?6:4},l.w)*carS(P)*looS(P);let un=under(P,G);let sr=shadowR(P,N,vec2f(j*64.,j*37.)).x*bodS(P)*pressed(un);let s=sh*sr;let wet=F.wx[1].x;let nt=smoothstep(.15,1.,F.wx[3].y);let alb=mix(r.alb,vec3f(lum3(r.alb))*vec3f(1.02,1.,.97),.70*nt)*mix(1.,.62,wet);   // eyes see little colour by moonlight
+ let sh=shadowW(P,G,j,${looks>1?6:4},l.w)*carS(P)*looS(P);let un=under(P,G);let sr=shadowR(P,N,vec2f(j*64.,j*37.)).x*bodS(P)*pressed(un);let s=sh*sr;let wet=F.wx[1].x;let nt=smoothstep(.15,1.,F.wx[3].y);let alb=mix(r.alb,vec3f(lum3(r.alb))*vec3f(.80,.785,.76),.70*nt)*mix(1.,.62,wet);   // eyes see little colour by moonlight
 
  let open=sat(lum3(l.rgb)/up0());let li=lift(l.rgb,P);let dir=${looks>1?'clamp(lum3(env(N,0))/max(lum3(env(G,0)),1e-5),.45,1.8)':'(.80+.30*N.z)'};
  // what the sunny road and the slope across it throw back up at the wall, most at what leans over
