@@ -6,7 +6,7 @@ const {min,max,hypot,round}=Math,clamp=(x,a,b)=>min(b,max(a,x)),num=x=>round(x).
 // ---------- out of the numbers on the tape comes again what main.js can draw. mem: what goes on from one picture to the next: the sails, and which part of a fallen body lay on the ground
 export const revive=(v,mem,rate=1)=>{v.look=null;v.rush=0;v.slow=rate;v.fall=null;
   const sail=(w,k)=>{if(!w)return;const s=mem.sails.get(k)||new Sail();mem.sails.set(k,s);const q=w.sail;Object.assign(s,q);s.off=q.off;s.q=q.q??0;w.sail=s};sail(v.wing,0);for(const m of v.mates||[]){sail(m.wing,m.at);m.fall=null}
-  const d=v.down;if(d){const S=d.sim,on=mem.on??={},N={},hits=[],blows=[];for(const k in S.N){const q=S.N[k],n=N[k]={n:k,x:q.slice(0,3),v:q.slice(3,6),on:q[6]>.5,g:q[7]>-9e3?{z:q[7],soft:q[8]>.5}:null,soil:q[9],r:q[10],m:1,big:/^[hsnd]/.test(k)},was=on[k];
+  const d=v.down;if(d){const S=d.sim,on=mem.on??={},N={},hits=[],blows=[];for(const k in S.N){const q=S.N[k],n=N[k]={n:k,x:q.slice(0,3),v:q.slice(3,6),on:q[6]>.5,g:q[7]>-9e3?{z:q[7],soft:q[8]>.5,n:q.slice(11,14)}:null,soil:q[9],r:q[10],m:1,big:/^[hsnd]/.test(k)},was=on[k];
       // what strikes the ground just now throws snow or dust, and is heard
       if(n.on&&was&&!was.on){const k_=min(1,Math.abs(was.vz)/5);hits.push({x:n.x.slice(),v:n.v.slice(),k:k_,soft:!!n.g?.soft});blows.push({n:k,x:n.x,v:Math.abs(was.vz),on:n.g?.soft?'earth':'road',t:S.t})}on[k]={on:n.on,vz:n.v[2]}}
     v.fall={by:null,s:d.s,u:d.u,off:d.off,t0:d.t0,P:d.P,V:d.V,v:d.V,trick:false,sim:{N,B:[],C:[],P:d.P,V:d.V,rest:S.rest,apart:S.apart,go:S.go,t:S.t,jolt:0,hits,blows,at:{by:null},bone:S.bone,to(){},among(){},put(Q){Q.forEach((q,i)=>{for(let j=0;j<7;j++)q[j]=S.Q[i*7+j]})},soils:Fall.prototype.soils}}}else mem.on=null;return v};
@@ -28,7 +28,7 @@ export class Replay{
   open(from=''){if(!this.ready)return false;const A=this.api;this.from=from;this.room=A.room();this.was=A.paused();this.list=this.clips.slice();this.n=0;this.on=true;if(!this.room)A.pause(true);A.shut();A.snd.rest(false);A.snd.wake();this.start();this.ui?.show(true);A.can?.().then(ok=>{this.able=ok;this.ui?.draw()});return true}
   // stays: something else has already taken the screen
   close(stays){if(!this.on)return;this.stop();this.on=false;this.ui?.show(false);const A=this.api;A.cut();if(!this.room)A.pause(this.was);A.snd.rest(!this.room&&this.was);if(this.from==='pause'&&!stays)A.pausing()}
-  start(){const A=this.api;this.clip=this.list[this.n];this.film=new Film(this.clip,A.world(),{calm:A.calm});this.mem={sails:new Map()};this.t=0;this.step=0;this.shot=-1;this.seen=-1;this.air=false;this.fell=false;this.dark=1;this.ui?.draw()}
+  start(){const A=this.api;this.clip=this.list[this.n];this.film=new Film(this.clip,A.world(),{calm:A.calm});this.mem={sails:new Map()};this.t=0;this.step=0;this.shot=-1;this.seen=-1;this.air=false;this.fell=false;this.dark=1;this.ui?.fade(1);this.ui?.draw()}
   // another moment of the same ride
   turn(d){if(!this.on||this.saving||this.list.length<2)return;this.n=(this.n+d+this.list.length)%this.list.length;this.start()}
   again(){if(this.on&&!this.saving)this.start()}

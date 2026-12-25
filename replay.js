@@ -46,7 +46,7 @@ const NEAR=90;   // friends farther away than this are left out
 // what a sail looks like right now, as numbers. the object itself lives on and changes
 const SAIL=['t','now','b','c','d','q','off'],sailed=w=>{if(!w)return w;const o={...w,sail:{}};for(const k of SAIL){const x=w.sail?.[k];if(x!==undefined)o.sail[k]=x}return o};
 // a body that has fallen moves by dice (fall.js), so it can't be reckoned again: where every joint and bone is gets written down. Q: the bones of the figure, just drawn
-const fallen=(f,Q)=>{const S=f?.sim;if(!S||!Q)return null;return{s:f.s,u:f.u,off:f.off||0,t0:f.t0||0,P:S.P,V:S.V,car:!!f.by,sim:{rest:S.rest||0,apart:S.apart||0,go:S.go?1:0,t:S.t,bone:S.bone,Q:Float32Array.from({length:Q.length*7},(_,i)=>Q[i/7|0][i%7]),N:Object.fromEntries(Object.entries(S.N).map(([k,p])=>[k,[...p.x,...p.v,p.on?1:0,p.g?p.g.z:-1e4,p.g?.soft?1:0,p.soil||0,p.r]]))}}};
+const fallen=(f,Q)=>{const S=f?.sim;if(!S||!Q)return null;return{s:f.s,u:f.u,off:f.off||0,t0:f.t0||0,P:S.P,V:S.V,car:!!f.by,sim:{rest:S.rest||0,apart:S.apart||0,go:S.go?1:0,t:S.t,bone:S.bone,Q:Float32Array.from({length:Q.length*7},(_,i)=>Q[i/7|0][i%7]),N:Object.fromEntries(Object.entries(S.N).map(([k,p])=>[k,[...p.x,...p.v,p.on?1:0,p.g?p.g.z:-1e4,p.g?.soft?1:0,p.soil||0,p.r,...(p.g?.n||[0,0,1])]]))}}};
 export class Reel{
   // rate: pictures a second that are kept
   constructor({rate=60}={}){this.step=1/rate-.004;this.tape=new Tape();this.clear();this.last=[]}
@@ -58,8 +58,8 @@ export class Reel{
     if(v.thuds?.length)this.loud.push(...v.thuds);if(T-this.T<this.step)return false;
     const f=g.crash?fallen(g.fall,Q):null;if(g.crash&&!f)return false;const P=f?f.P:v.r.P,was=this.P,dt=min(.2,T-this.T);
     // he has been set back on the road, or come round to its beginning: what was before is another piece
-    if(was&&hypot(P[0]-was[0],P[1]-was[1],P[2]-was[2])>3+dt*90)this.break(this.T);
-    this.T=T;this.P=[P[0],P[1],P[2]];const o={...v,wing:sailed(v.wing),fall:null,thuds:this.loud,mates:(v.mates||[]).filter(m=>!m.fall&&hypot(m.r.P[0]-P[0],m.r.P[1]-P[1])<NEAR).map(m=>m.wing?{...m,wing:sailed(m.wing)}:m),
+    if(was&&(this.lay&&!g.crash||hypot(P[0]-was[0],P[1]-was[1],P[2]-was[2])>3+dt*90))this.break(this.T);
+    this.T=T;this.lay=!!g.crash;this.P=[P[0],P[1],P[2]];const o={...v,wing:sailed(v.wing),fall:null,thuds:this.loud,mates:(v.mates||[]).filter(m=>!m.fall&&hypot(m.r.P[0]-P[0],m.r.P[1]-P[1])<NEAR).map(m=>m.wing?{...m,wing:sailed(m.wing)}:m),
       down:f,ear:{v:g.v,slide:g.slideW,snow:!!g.snow,crash:g.crash||0,s:g.s,u:g.u,lean:g.lean||0,acc:g.acc||0,hand:g.moves?.clip?1:0,strain:g.strain||0,big:!!g.air?.big,wing:g.wing?[g.wing.t,g.wing.w,g.wing.bank,g.wing.brake,g.wing.dive,g.wing.open0,g.wing.open]:null,cars:(g.traffic?.list||[]).filter(q=>!q.parked&&abs(q.s-g.s)<140).map(q=>({id:q.id,s:q.s,u:q.u,v:q.v,dir:q.dir,stop:q.stop?1:0}))}};
     this.tape.write(T,o);this.loud=[];this.watch(g,T,dt);return true}
   // which moment is it
