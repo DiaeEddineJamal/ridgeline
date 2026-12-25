@@ -9,7 +9,7 @@ const {abs,min,max,floor,ceil,hypot,sign,sin,cos}=Math,NONE={ice:0,loose:0,deep:
 const lines=()=>{const p=new Path(),{GATE:G,LIP:E,LAND:L}=RUN,ice=[],lanes=[],bends=[];let b=null;for(let s=G+30;s<FINISH;s+=2){if(s>E&&s<L)continue;const k=p.at(s).k;if(abs(k)>.004){if(!b)b={a:s,o:sign(k)};b.b=s}else if(b){if(b.b-b.a>24)bends.push(b);b=null}}
   const clear=(s,l)=>(RUN.RAMPS||[]).every(r=>s-l>r.s+r.len+34||s+l<r.s-24||0)&&s+l<E-22||s-l>L+18,put=(s,u,l,w)=>{if(clear(s,l)||abs(u)-w>3.6)ice.push([s,u,l,w])};
   for(const{a,b,o}of bends){const m=(a+b)/2,W=(RUN.wider?.(m)||0)+EDGE;put(m+4,o*W*.36,(b-a)*.27,2.3);lanes.push([a-22,b+16,o,W*.52])}
-  put(G+100,-3.4,17,2.6);put(G+252,-4.2,18,2.5);put(G+462,5.6,18,2.0);put(E-42,-3.6,15,2.4);put(L+72,5.0,20,3.1);put(L+232,-4.6,20,2.9);put(L+296,3.8,17,2.7);
+  put(G+100,-3.4,17,2.6);put(G+252,-4.2,18,2.5);put(G+462,5.6,18,2.0);put(E-42,-3.6,15,2.4);put(L+72,5.0,20,3.1);put(L+232,-4.6,20,2.9);put(L+296,3.8,17,2.7);put(L+356,-3.8,18,2.8);put(L+436,3.9,18,2.7);put(L+588,3.4,18,2.7);
   // a drift across the piste now and then: a soft tongue one can cut through or go round
   const tongues=[[G+178,3.8,15,2.0],[G+440,-6.4,20,2.2],[L+118,-5,16,2.6],[L+262,5.6,14,2.2]];return{ice,lanes,tongues}};
 // how much ice and how much powder. n makes their outlines ragged, along the course more than across it

@@ -12,7 +12,7 @@ export const course=({GATE,LIP,LAND,FINISH})=>{
   // the grade the line of the path has at a place, where g is what its pieces say (world.js, Path)
   const slope=(s,g)=>among(SLOPE,s)?on(SLOPE,s):among(REST,s)?on(REST,s):g;
   // the ride pulls 2.9 times as hard as a real slope does (game.js), which is right for a road of 8 %. on ground as steep as this it would end at 150 km/h: a part of the pull is taken back here, m/s2. steep places stay the quick ones. fast: on the quick side of the fork the snow is pressed hard and holds back less
-  const EVEN=.17,MEAN=.29,KEEP=.42,hold=(s,g,u)=>{if(s<GATE||s>LIP&&s<LAND)return 0;const k=s<LIP?sst(GATE,GATE+30,s):sst(LAND,LAND+30,s),e=EVEN+KEEP*(g-MEAN),quick=u>4?sst(FORK.from,FORK.from+20,s)*(1-sst(FORK.to-15,FORK.to+10,s)):0;return k*(9.81*2.9*max(0,g-e)-1.7*quick)};
+  const EVEN=.18,MEAN=.29,KEEP=.42,hold=(s,g,u)=>{if(s<GATE||s>LIP&&s<LAND)return 0;const k=s<LIP?sst(GATE,GATE+30,s):sst(LAND,LAND+30,s),e=EVEN+KEEP*(g-MEAN),quick=u>4?sst(FORK.from,FORK.from+20,s)*(1-sst(FORK.to-15,FORK.to+10,s)):0;return k*(9.81*2.9*max(0,g-e)-1.7*quick)};
   // ---------- the fork: a wood in the middle, the high side on the left, the quick one on the right. nose: where the sign stands. room: how much wider than elsewhere it is there
   const FORK={from:LAND+146,to:LAND+326,nose:LAND+142,isle:3.6,left:-10.6,right:10.2,room:6};
   // ---------- the gates. way: only for who has chosen that side, -1 left and 1 right. col: B blue, R red, O orange. mark: no gate, only where the line goes that the rival and the autopilot ride
