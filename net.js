@@ -1,4 +1,5 @@
 // The line to friends: a room on the server (server/worker.js) that passes on what each one says. A room has a code of five letters and takes six riders.
+import {wired} from './wing.js';
 // HOST: where the rooms are. ?net=local in the address: on this very computer, to work on them (npm run dev in server/)
 const HOST='ridgeline.ridgeline-game.workers.dev',LOCAL=new URLSearchParams(location.search).get('net')==='local'||location.host==='127.0.0.1:8787';
 export const BASE=LOCAL?'http://127.0.0.1:8787':HOST&&`https://${HOST}`,online=!!BASE,MOST=6,CODE=5,ROUNDS=10;
@@ -30,7 +31,10 @@ export class Net{
 // where a rider is and what he is doing, in 24 bytes: kind, flags, steering, who (put in by the server), then second of the race, metres ridden along the road, all rounds together, metres across it, speed, speed across
 // in the air (AIR) nobody slides, so there the upper three flags and RIGHT hold the number of the trick (tricks.js). versions from before there were ramps don't look at those and see a rider who goes on along the road. nobody steers in the air either, so there the third byte is the grab that is on, and above it how many turns he means to make if it is more than one (from version 4 on, see tell): somebody can turn over and hold the board at the same time
 const S=1,T=2,DOWN=4,RIGHT=8,AIR=16;
-export const pack=(g,a)=>{const b=new ArrayBuffer(24),v=new DataView(b);v.setUint8(0,1);const n=g.air?.big&&!g.crash?g.air.id:-1;v.setUint8(1,n>=0?AIR|(a.tuck?T:0)|(n&7)<<5|(n&8?RIGHT:0):(g.held?S:0)|(a.tuck&&!g.held?T:0)|(g.crash?DOWN:0)|(g.held>0?RIGHT:0));v.setInt8(2,n>=0?g.air.grip|Math.min(3,g.air.turn?.n>1?g.air.turn.n:0)<<4:Math.round((a.steer||0)*127));[g.time,g.way,g.u,g.v,g.vu].forEach((x,i)=>v.setFloat32(4+i*4,x));return b};
+export const pack=(g,a)=>{const b=new ArrayBuffer(24),v=new DataView(b);v.setUint8(0,1);
+  // under the wing: numbers of tricks that nobody can do on snow say what it does (wing.js, wired)
+  if(g.wing&&!g.crash){const{id,more}=wired(g);v.setUint8(1,AIR|(a.tuck?T:0)|(id&7)<<5|(id&8?RIGHT:0));v.setInt8(2,more);[g.time,g.way,g.u,g.v,g.vu].forEach((x,i)=>v.setFloat32(4+i*4,x));return b}
+  const n=g.air?.big&&!g.crash?g.air.id:-1;v.setUint8(1,n>=0?AIR|(a.tuck?T:0)|(n&7)<<5|(n&8?RIGHT:0):(g.held?S:0)|(a.tuck&&!g.held?T:0)|(g.crash?DOWN:0)|(g.held>0?RIGHT:0));v.setInt8(2,n>=0?g.air.grip|Math.min(3,g.air.turn?.n>1?g.air.turn.n:0)<<4:Math.round((a.steer||0)*127));[g.time,g.way,g.u,g.v,g.vu].forEach((x,i)=>v.setFloat32(4+i*4,x));return b};
 // two riders have touched, told by the one on whose screen it happened to the other: kind 2, whether it threw both, for whom, who (put in by the server), then second of the race, and the push the other one got across the road and along it, m/s. versions from before this don't know kind 2 and leave it alone
 export const packBump=(to,t,c)=>{const b=new ArrayBuffer(24),v=new DataView(b);v.setUint8(0,2);v.setUint8(1,c.hard?1:0);v.setInt8(2,to);[t,-c.side,-c.ahead].forEach((x,i)=>v.setFloat32(4+i*4,x));return b};
 const readBump=v=>{const x=[0,1,2].map(i=>v.getFloat32(4+i*4));return x.every(Number.isFinite)?{bump:true,hard:v.getUint8(1)===1,to:v.getInt8(2),id:v.getUint8(3),t:x[0],side:Math.min(9,Math.max(-9,x[1])),ahead:Math.min(9,Math.max(-9,x[2]))}:null};

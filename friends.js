@@ -1,5 +1,6 @@
 // A race against friends. Each of them rides on their own computer; what is seen of them here is a rider who is given the same keys a moment later and is drawn gently to where they say they are.
 import {Ride,START} from './game.js';
+import {winged} from './wing.js';
 import {RHW,RUN,extra,clamp,sst} from './world.js';
 import {pack,packBump} from './net.js';
 import {touch,thrown} from './contact.js';
@@ -32,7 +33,7 @@ class Friend{
     if(r.crash&&t-this.felled<FELL&&t>=this.felled){r.step(dt,q);r.events.length=0;return}
     if(r.crash||abs(at-r.s)>45){this.base+=r.time+1;this.lost=false;this.put(r.path.ring?at:max(at,START[0]+.01),q.v,q.u);r.vu=q.vu;this.ds=this.du=0}
     // where they are by now, if they went on as they last said
-    const old=clamp(t-q.t,0,.7),go=r.edge&&!r.wing?Math.sqrt(max(0,q.v*q.v-q.vu*q.vu)):q.v,s=at+go*old,u=clamp(q.u+q.vu*min(old,.25),-RHW-.15-out(at),RHW+.15+out(at));r.v+=(q.v-r.v)*(1-exp(-dt*7));r.vu+=(q.vu-r.vu)*(1-exp(-dt*5));this.fly(q,old,dt);r.step(dt,{...q,trick:this.ask,hold:!!this.grip});r.events.length=0;
+    const old=clamp(t-q.t,0,.7),go=r.edge&&!r.wing?Math.sqrt(max(0,q.v*q.v-q.vu*q.vu)):q.v,s=at+go*old,u=clamp(q.u+q.vu*min(old,.25),-RHW-.15-out(at),RHW+.15+out(at));r.v+=(q.v-r.v)*(1-exp(-dt*7));r.vu+=(q.vu-r.vu)*(1-exp(-dt*5));const air_=winged(r,q);if(!air_)this.fly(q,old,dt);r.step(dt,air_||{...q,trick:this.ask,hold:!!this.grip});r.events.length=0;
     // the rest of the way there on a soft spring: news that comes late or in a bunch moves them over without a jolt
     const pull=(k,e,w)=>{const c=this[k]=clamp(this[k]+(w*w*e-2*w*this[k])*dt,-9,9);return c*dt};r.s+=pull('ds',s+go*dt-r.s,3.6);r.u+=pull('du',u+q.vu*dt-r.u,6)}
   // they go over the same ramps here and leave the ground by themselves. whoever is said to be in the air and came past the ramp here is put where the jump would have them by now. a trick begins when they are first heard to do it, and again if they are still at it when it is over here. a turn and a grab go on side by side. grip: the grab they are holding
@@ -40,7 +41,7 @@ class Friend{
     if(!r.air&&old<.3&&!r.ramps.on(r.s,r.u)){const b=r.ramps.list.find(b=>{const d=r.s-b.s-b.len;return !b.little&&d>0&&d<60});if(b){const t=(r.s-b.s-b.len)/max(8,r.v),vy=min(b.up,r.ramps.slope(b.s+b.len-.05,b.u)*r.v),y=b.h+vy*t-FALL*t*t/2;if(y>.4){r.y=y;r.vy=vy-FALL*t;r.flung=true}}}
     const A=r.air,at=A?.turn?.q.id||0,has=A?.grab?.held&&A.grab.q.id||0;if(!turn)this.on=0;if(!grip)this.had=0;this.rest=at||turn!==this.on?0:this.rest+dt;this.idle=has||grip!==this.had?0:this.idle+dt;if(!A)return;A.loose=true;if(turn&&at&&turn!==at&&A.next!==turn){A.follow(turn);this.on=turn;return}
     if(turn&&!at&&!A.next&&(turn!==this.on||this.rest>.21)){this.ask=turn;this.on=turn}else if(turn&&turn===at&&this.full&&q.turns>A.turn.n)this.ask=turn;if(!this.ask&&grip&&grip!==has&&!A.next&&!(A.grab&&A.grab.to)&&(grip!==this.had||this.idle>.15)){this.ask=grip;this.had=grip}}
-  view(){const r=this.r,f=r.fall;return{at:this.at,who:this.who,wear:this.wear,t:this.base+r.time,r:f?r.root():r.turned(),cur:f?f.cur:r.moves.cursors(),life:f?f.life:r.life(),lean:f?f.lean:r.tilt,fall:f,v:r.v,s:r.s,grit:f?0:sst(2.45,2.95,r.u)*r.slideW,depth:r.slideW,side:r.moves.clip?-1:1,...(r.ski?{ski:true,acc:r.acc||0,slip:r.slip}:{})}}
+  view(){const r=this.r,f=r.fall;return{...(r.canopy?.()?{wing:r.canopy(),down:!r.wing}:{}),at:this.at,who:this.who,wear:this.wear,t:this.base+r.time,r:f?r.root():r.turned(),cur:f?f.cur:r.moves.cursors(),life:f?f.life:r.life(),lean:f?f.lean:r.tilt,fall:f,v:r.v,s:r.s,grit:f?0:sst(2.45,2.95,r.u)*r.slideW,depth:r.slideW,side:r.moves.clip?-1:1,...(r.ski?{ski:true,acc:r.acc||0,slip:r.slip}:{})}}
 }
 export class Room{
   // d: what the server said for the start, see worker.js
