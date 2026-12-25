@@ -77,7 +77,7 @@ fn snowAt(P:vec3f,G:vec3f,V:vec3f,su:vec2f,ins:f32,deep:f32,d:f32,j:f32,bl:f32,u
  // larger shapes: a slab here and there, and far off the wind's own relief, which the coarse land has not got
  let slab=sn_(1,tn_(p)/11.3+.19,ta/11.3,tb/11.3);var broad=bk_(slab.rg-.5)*mid*.12;var swell=.5;if(far>.01&&SNOWQ>0){let q=sn_(1,tn_(p)/83.+.61,ta/83.,tb/83.);swell=q.b;broad+=bk_(q.rg-.5)*far*.95;if(SNOWQ>1){broad+=(sn_(1,p/236.+.23,ga/236.,gb/236.).rg-.5)*far*.75;}}
  if(SNOWQ>1&&wild*near>.02){broad+=bk_(sn_(1,tn_(hit)/3.7+.43,ta/3.7,tb/3.7).rg-.5)*wild*near*.4*(1.-.35*lose);}
- let cr_=normalize(uw.xy+vec2f(1e-6,0.));let ah_=vec2f(-cr_.y,cr_.x);var pil=vec2f(0.);if(lose>.01){pil=(nz_(p,9.4,.23,ga,gb).rg-.5)*.85*smoothstep(400.,60.,d)+(fine.rb-.5)*.42*mid;broad=mix(broad,broad*.6+pil,lose);broad-=(cr_*K.z+ah_*K.w)*(.26+.14*rag)*smoothstep(-.3,.6,ins)*(1.-deep)*mix(1.,1.6,high);}
+ let cr_=normalize(uw.xy+vec2f(1e-6,0.));let ah_=vec2f(-cr_.y,cr_.x);var pil=vec2f(0.);if(lose>.01){pil=(nz_(p,9.4,.23,ga,gb).rg-.5)*1.35*smoothstep(520.,90.,d)+(fine.rb-.5)*.50*mid;broad=mix(broad,broad*.6+pil,lose);broad-=(cr_*K.z+ah_*K.w)*(.44+.24*rag)*smoothstep(-.3,.6,ins)*(1.-deep)*mix(1.,1.6,high);}
  // ice: ground flat by many edges. it lies in long low swells and is scored along the way everybody goes
  var ice_=vec2f(0.);var score=0.;if(icy>.01){let c=vec2f(1./7.5,1./.62);let q=vec2f(su.x+su.y*.23,su.y+.16*sin(su.x*.19))*c;let a2=vec2f(dot(ga,ah_),dot(ga,cr_))*c;let b2=vec2f(dot(gb,ah_),dot(gb,cr_))*c;let t1=textureSampleGrad(tGN,sW,q,SNOW_+4,a2,b2).rgb;score=smoothstep(.56,.74,t1.r)*smoothstep(.36,.60,t1.g*.6+part.b*.4)*smoothstep(150.,30.,d);ice_=cr_*(t1.b-.5)*.10*smoothstep(90.,10.,d)+(slow.rg-.5)*.10+(fine.rg-.5)*.035*near;}
  // ribs the wind has cut: longer along it than across
@@ -102,8 +102,10 @@ fn snowAt(P:vec3f,G:vec3f,V:vec3f,su:vec2f,ins:f32,deep:f32,d:f32,j:f32,bl:f32,u
  let tint=slow.r*.6+part.r*.4;let pack=(smoothstep(.33,.68,slow.b+(part.r-.5)*.18)-.5)*.24*gr*mid*(1.-used);let glaze=(smoothstep(.18,.77,slow.g)*.32+.17+tr.w*.24)*gr*near;
  o.alb=mix(mix(OLDSNOW,NEWSNOW,tint*.6+.4),mix(mix(OLDSNOW,NEWSNOW,clamp((tint+(tex.b-.3)*.7)*.6,0.,1.)),vec3f(.735,.772,.802),scraped*.55),gr)*(1.+pack*.35*(1.-icy))*mix(vec3f(1.),vec3f(.955,.974,.988),max(min(trench*.6+hollow*.3,1.),glaze*.6))*(1.+cd.y);
  // blue ice: the light goes in deep, only what the edges have ground to dust is white. darker than any snow, so that it is seen from far
- let old_=smoothstep(.42,.72,part.g*.55+fine.r*.45);let dusty=clamp(score*.62+smoothstep(.50,.78,slow.b*.4+fine.b*.6)*.32*near+used*.30,0.,1.);o.alb=mix(o.alb,mix(mix(vec3f(.115,.270,.400),vec3f(.250,.425,.550),old_),vec3f(.68,.76,.83),dusty*.8),icy*.95);o.alb=mix(o.alb,vec3f(.955,.950,.945),lose*.8*(1.-used*.5))*(1.-.075*gr*(1.-icy));
- let polish0=max(max(max(scraped,-4.*pack),crusted*wild*.76)*(1.-.9*used),shine);o.rough=clamp(mix(mix(.80,.72,gr),.44,polish0)+(tex.b-.4)*.3,.30,.95);o.rough=mix(o.rough,mix(.235,.55,dusty),icy);o.open=mix(o.open,1.,icy*.7);o.sun=mix(o.sun,max(o.sun,.92*self_),icy*.8);
+ let old_=smoothstep(.42,.72,part.g*.55+fine.r*.45);let dusty=clamp(score*.62+smoothstep(.50,.78,slow.b*.4+fine.b*.6)*.32*near+used*.30,0.,1.);o.alb=mix(o.alb,mix(mix(vec3f(.066,.235,.380),vec3f(.170,.375,.520),old_),vec3f(.68,.76,.83),dusty*.8),icy*.95);o.alb=mix(o.alb,vec3f(.955,.950,.945),lose*.8*(1.-used*.5))*(1.-.125*gr*(1.-icy));
+ let polish0=max(max(max(scraped,-4.*pack),crusted*wild*.76)*(1.-.9*used),shine);o.rough=clamp(mix(mix(.80,.72,gr),.44,polish0)+(tex.b-.4)*.3,.30,.95);o.rough=mix(o.rough,mix(.215,.55,dusty),icy);o.open=mix(o.open,1.,icy*.7);o.sun=mix(o.sun,max(o.sun,.92*self_),icy*.8);
+ // the pillows stand out by their shade as well: at noon on white snow nothing else tells one white from the other
+ o.sun*=1.+lose*clamp(dot(broad,ld)*1.9,-.55,.22);o.open*=1.+lose*clamp(dot(broad,ld)*.7,-.22,.16);
  o.glint=crystals(hit,V,o.n,px,d)*2.6*(1.-.6*scraped)*(1.-.93*icy)*(1.+1.5*lose);return o;}
 // snow that runs along the ground in the wind, in ribbons
 fn drifting(p:vec2f,V:vec3f,G:vec3f,d:f32,a:vec2f,b:vec2f)->f32{if(SNOWQ<2||F.free[3].x<.01){return 0.;}let q=vec2f(dot(p,WDIR),dot(p,WSIDE));let t=F.t.x;let bend=sin(q.x/31.-t*.21+sin(q.y/23.)*1.3)*1.5+sin(q.x/11.7+q.y/8.3-t*.5)*.42;let e=max(length(a),length(b));
