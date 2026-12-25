@@ -29,8 +29,8 @@ export class Spray{
     const n=this.num;n.fill(0);n.set([t,shut,W.lim,run.FLURRY||0,...W.wind.slice(0,2),0,1,cur.r.m[12],cur.r.m[13],cur.r.m[14]+.9,cur.fall?0:1.05]);if(this.was&&dt>0){const d=cam.map((x,j)=>(x-this.was[j])/dt);if(hypot(...d)<90)n.set(d,12)}this.was=cam.slice();
     cut.forEach(([q,k],i)=>n.set([...q.a,k,...q.b,q.deep,...q.out,random()],16+i*12));this.riders=cut.length;if(this.shade&&this.box&&dt>0&&(this.turn=!this.turn)&&this.shade.fill(W.mist.d,t,W.wind,SUN,[cur.r.m[12],cur.r.m[13],cur.r.m[14]]))this.shade.send(this.D,this.box.map,this.box.many);
     this.D.queue.writeBuffer(this.ub,0,n)}
-  // a body strikes the snow. x: where, v: how it flies, k: how hard, about 0 to 1.5
-  hit(x,v,k){const s=this.at||0,p=this.path.at(s);if(k>.08)this.powder.land(this.t,x,v,1.4+5*k,{gz:x[2],sx:-p.g*Math.sin(p.h),sy:-p.g*Math.cos(p.h),deep:max(.35,snowAt(s,this.u||0).loose),ice:.5*snowAt(s,this.u||0).ice})}
+  // a body strikes the snow. x: where, v: how it flies, k: how hard, about 0 to 1.5. half a cloud: the camera looks at him through it (film.js, fallen)
+  hit(x,v,k){const s=this.at||0,p=this.path.at(s);if(k>.08)this.powder.land(this.t,x,v,1.4+5*k,{few:.5,gz:x[2],sx:-p.g*Math.sin(p.h),sy:-p.g*Math.cos(p.h),deep:max(.35,snowAt(s,this.u||0).loose),ice:.5*snowAt(s,this.u||0).ice})}
   // with the dust of a road: laid over the picture before it is steadied
   soft(k){const{P,L}=this;k.setBindGroup(2,this.bg);if(P.shade){k.setPipeline(P.shade);k.setVertexBuffer(0,this.mist);k.draw(6,Math.floor(L.mist/8))}if(P.curl&&this.riders){k.setPipeline(P.curl);k.draw(6,48*this.riders)}k.setPipeline(P.mist);k.setVertexBuffer(0,this.mist);k.draw(6,L.mist)}
   // grains and flakes come after it, or they would leave trails
