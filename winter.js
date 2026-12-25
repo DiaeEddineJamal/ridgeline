@@ -162,7 +162,7 @@ fn kitMat(o:KO,px:f32,ff:bool)->Mat{let r=o.r;let k=u32(o.k.x+.5);let n=fb2(r.xy
 @fragment fn fsK(o:KO,@builtin(front_facing) ff:bool)->FO{if(distance(F.cam.xyz,o.w)<.20){discard;}let V=normalize(F.cam.xyz-o.w);var N=normalize(o.n);if(dot(N,V)<0.&&!ff){N=-N;}let gn=N;let px=distance(F.cam.xyz,o.w)*F.cR.w;let S=KT[o.i];let k=u32(o.k.x+.5);
  var m=kitMat(o,px*F.cF.w*.7,ff);
  // snow: most on the top of the board, where nothing wipes it off but the boots, none on the base that runs on it
- var a=0.;if(k==0u){a=S.b.x*(.62+.40*smoothstep(.40,.62,abs(o.r.y))+.22*smoothstep(.34,.16,abs(abs(o.r.y)-.265)))-.10;}else if(k==3u){a=S.b.x*1.06;}else if(k==4u||k==5u||k==6u){a=S.b.x*.80;}else if(k>9u){a=S.b.y*.80+.06*S.b.x;}
+ var a=0.;if(k==0u){a=S.b.x*(.50+.34*smoothstep(.40,.62,abs(o.r.y))+.22*smoothstep(.34,.16,abs(abs(o.r.y)-.265)))-.10;}else if(k==3u){a=S.b.x*1.06;}else if(k==4u||k==5u||k==6u){a=S.b.x*.80;}else if(k>9u){a=S.b.y*.80+.06*S.b.x;}
  if(a>.02){let h=hung(select(vec3f(o.r.x,o.r.x*.8+o.r.y*.3,o.r.y),o.r,k>2u),N,a,px);frosted(&m,h,o.r,px);if(k==0u){hgt+=.0035*h;}}
  N=bump(o.w,N,hgt);let L=F.sun.xyz;let E=F.sunE.rgb;let nv=max(dot(N,V),.02);near_(F.brd.x,noiseT(o.p.xy+17.));soft_=.0030;let sw=shadowW(o.w,gn,noiseT(vec2f(9.,5.)),8,1.)*carS(o.w);let sr=shadowR(o.w,gn,o.p.xy);let vis=sw*sr.x;let nl=dot(N,L);
  var c=m.alb/PI*E*sat(nl)*smoothstep(0.,.12,nl)*vis+sunSpec(N,V,L,m.rough,m.f0)*E*vis;let sk=u32(F.who.y);let e0=lit(sk,o.w,N);let kd=dot(mix(gn,N,.55),F.key[sk].xyz);let am=o.oc.x*m.occ*mix(mix(.34,.55,sw),1.45,sat(kd*.62+.38)*mix(.35,1.,o.oc.y));c+=m.alb*e0*am;

@@ -51,10 +51,3 @@ export const wing=({cells=19,span=5.6,chord=1.75,high=4.6,arc=1.9,loop=20,g=.30}
   for(let i=1;i<n;i+=4)for(const p of[.08,.42]){const o=i<n/2?-1:1;line([o*.20,.02,.02],rows[i][under(i,p)])}
   for(const o of[-1,1])for(const f of[.12,.28,.44])line([o*.32,o<0?.20:.10,.46],rows[Math.round(n/2+o*n*f)][under(0,.97)]);
   return{v:new Float32Array(V),i:new Uint32Array(I),canopy}};
-// a short ski under the deck of the board, on two blocks: its sole lies where the wheels touched the road. x to the right, y ahead, z up, from the middle of the deck
-export const ski=(g=.16)=>{const V=[],I=[],put=(p,N)=>{V.push(...p,...N,g,g,9,g);return V.length/10-1},box=(c,b)=>{for(let a=0;a<3;a++)for(const o of[1,-1]){const N=[0,0,0];N[a]=o;const p=(a+1)%3,q=(a+2)%3,v=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([i,j])=>{const x=c.slice();x[a]+=o*b[a];x[p]+=i*b[p];x[q]+=j*b[q];return put(x,N)});o>0?I.push(v[0],v[1],v[2],v[0],v[2],v[3]):I.push(v[0],v[2],v[1],v[0],v[3],v[2])}};
-  // the sole, bent up at both ends
-  const n=14,L=.60,W=.075,at=i=>{const y=(i/n*2-1)*L,k=Math.max(0,(Math.abs(y)-.42)/(L-.42));return[y,-.118+.085*k*k]};
-  for(const[z0,o]of[[0,-1],[.016,1]]){const r=[];for(let i=0;i<=n;i++){const[y,z]=at(i),[a,b]=at(Math.max(0,i-1)),[c,d]=at(Math.min(n,i+1)),l=Math.hypot(c-a,d-b),N=[0,-(d-b)/l*o,(c-a)/l*o];r.push([put([-W,y,z+z0],N),put([W,y,z+z0],N)])}for(let i=0;i<n;i++){const[a,b]=r[i],[c,d]=r[i+1];o>0?I.push(a,b,d,a,d,c):I.push(a,d,b,a,c,d)}}
-  for(const o of[-1,1]){const r=[];for(let i=0;i<=n;i++){const[y,z]=at(i);r.push([put([o*W,y,z],[o,0,0]),put([o*W,y,z+.016],[o,0,0])])}for(let i=0;i<n;i++){const[a,b]=r[i],[c,d]=r[i+1];o>0?I.push(a,c,d,a,d,b):I.push(a,d,c,a,b,d)}}
-  for(const y of[-.30,.30])box([0,y,-.057],[.04,.055,.045]);return{v:new Float32Array(V),i:new Uint32Array(I)}};

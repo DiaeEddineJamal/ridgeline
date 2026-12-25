@@ -3,7 +3,7 @@
 //   GATE       from this metre on it is snow (world.js, medium). LIP: the edge of the cliff, where he takes off. LAND: where the line of the path and the ground meet again
 //   drop(s)    how far the ground lies below the line of the path. COURSE is the line that is flown, so that all that follows the road stays smooth over the cliff
 //   wider(s)   how much farther than the road one can ride, to each side.   RAMPS: ramps in fixed places.   ARCHES: {at, u, w: half their width, hi: how high over the line, y: what a rider without a person aims at}
-//   made()     the world, made here instead of read from files (grey.js).   gear(): the shapes a rider can have on him: the wing, and the ski under the deck
+//   made()     the world, made here instead of read from files (grey.js).   KIT: snowboard, winter clothes and pack (board.js, winter.js)
 import {lay} from './course.js';
 import {crown,fbm,place,Path,noise} from './world.js';
 import {grey,plain} from './grey.js';
