@@ -29,7 +29,7 @@ export class Near{
     // his own way of riding: small, and added up
     let back=BACK+.3*o.steep-.35*dart+.35*calm-.10*turn-.35*bend-.10*o.skid+.35*o.loose-.40*o.load,up=UP-.22*dart-.14*turn-.20*bend+.18*hid-.12*o.skid+.20*o.loose-.14*o.ice-.05*o.steep-.18*o.under-.50*o.load,lens=mix(...LENS,sst(16,30,e.v))+4*dart-5*calm+3*o.steep-2*o.skid+4*o.load,low=LOW+.05*o.steep+.04*o.over-.04*o.under-.12*o.skid;
     // the big ones: only the strongest of them counts, or it would end up far away
-    back+=max(1.6*fly,.25*o.over,1.4*o.cliff,1.9*o.out,.9*o.fork);up+=max(.34*o.over,.80*o.cliff,.95*o.out,.65*o.fork)-1.10*hang+.15*come;lens-=max(9*hang,8*o.cliff,7*o.out,3*o.fork);low-=.30*hang;
+    back+=max(1.6*fly,.25*o.over,1.15*o.cliff,1.35*o.out,.9*o.fork);up+=max(.34*o.over,.80*o.cliff,.95*o.out,.65*o.fork)-1.10*hang+.15*come;lens-=max(9*hang,8*o.cliff,7*o.out,3*o.fork);low-=.30*hang;
     // over the line it lets go of him: he rides out into the valley, the lens goes after him
     const gap=7*(1-exp(-(o.past-13*(1-exp(-o.past/13)))/7)),free=sst(0,9,o.past);up+=.35*free;low=mix(low,.22,free);
     if(upright){back*=1+.45*upright;up+=.45*upright}else back+=.8*sst(2.2,3.5,ratio)
@@ -54,7 +54,7 @@ export class Near{
     // ---------- the lens. held upright a window shows less to the sides and more above, a wide one more to the sides: he stays about as large
     const L=t.go('lens',clamp(lens,58,90),3.0,dt)*PI/360,zoom=((BACK+1)/(BACK+1+gap))**.62,TH=min(tan(L)*zoom*(ratio>1.778?(ratio/1.778)**.9:(ratio/1.778)**.55),1.4),T=TH/ratio;
     // ---------- aimed from where it really stands: he in his place, the horizon in the upper third, his board in the picture
-    const far=D+gap,l=t.go('low',low,e.air?7:4,dt),hips=-atan2(c[2]-(y+.75),far)+atan(l*T),ends=k=>min(...[-.78,.78].map(o=>{const p=v.r.f.map(x=>x*o);return-atan2(c[2]-y-p[2],max(.8,(P[0]+p[0]-c[0])*S+(P[1]+p[1]-c[1])*C))}))+atan(k*T),feet=ends(FEET+.14*o.load),sky=-atan(SKY*T),aloft=t.go('aloft',max(fly,free),4,dt),air_=clamp(aloft,0,1),top=-atan((TOP+3*air_+.6*sst(.3,1.3,need-up))*T),z=-least(-least(t.go('aim',mix(least(-least(-hips,-sky,.05),feet,.03),hips,air_),10,dt),ends(EDGE+.35*air_),.015),-top,.02);
+    const far=D+gap,l=t.go('low',low,e.air?7:4,dt),hips=-atan2(c[2]-(y+.75),far)+atan(l*T),ends=k=>min(...[-.78,.78].map(o=>{const p=v.r.f.map(x=>x*o);return-atan2(c[2]-y-p[2],max(.8,(P[0]+p[0]-c[0])*S+(P[1]+p[1]-c[1])*C))}))+atan(k*T),feet=ends(FEET+.14*o.load),sky=-atan(SKY*T),aloft=t.go('aloft',max(fly,free),4,dt),air_=clamp(aloft,0,1),top=-atan((TOP+3*air_+.6*sst(.3,1.3,need-up))*T),z=-least(-least(t.go('aim',mix(least(-least(-hips,-sky,.05),feet,.03),hips,air_),8.5,dt),ends(EDGE+.35*air_),.015),-top,.02);
     let q=h+INTO*into+TO*look*(1-air_)-.55*atan(X/far)*air_;
     // his helmet stays in the picture on both sides as well: leaning over hard in a narrow window he would be out of it
     {const x=atan2(1.5*sin(e.bank)*(1-air_)-X,far)-(q-h),o=abs(x)-atan(HEAD*TH);q+=(x<0?-1:1)*.035*log(1+exp(o/.035))}

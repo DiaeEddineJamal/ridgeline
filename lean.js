@@ -1,20 +1,21 @@
-// The one lean of a rider on snow. A key, a stick or a thumb only says how far over he shall lean; a spring takes him there, and board, body and picture all follow this same spring. So left to right is one movement: nobody of them starts later than the others or swings on alone.
-// The spring and the order of things (key, lean, heading, grip) after Thin Air by Hridya Agrawal (github.com/hridaya423/thinair), used with permission. The numbers are ours
-// A person is no switch: he has to roll some seventy kilos over the board, up from one edge and down onto the other. ROLL: how much of the whole lean he asks of himself in a second, onto an edge and back off it (Will). so a short tap is a small turn, a held key a full one, and from edge to edge takes him about three quarters of a second
-const {exp,sin,cos,sqrt,atan2,min,max,abs,sign}=Math,W=15,Z=.98,G=9.81,ROLL=[2.9,4.4];
-// what he wants to do, made out of what the hands say. fast: 0 to 1, the faster he goes the heavier it gets
+// The one lean of a rider on snow. A key, a stick or a thumb only says how far over he shall lean; he makes up his mind (Will), and a weight on a spring takes him there (Lean). Board, body, turn and picture all follow this one lean, so left to right is one movement: nobody of them starts later than the others or swings on alone.
+// The order of things (key, lean, heading, grip) after Thin Air by Hridya Agrawal (github.com/hridaya423/thinair), used with permission. The numbers are ours
+// A person is no switch: he has to roll some seventy kilos over the board, up from one edge and down onto the other. Two soft things one after the other begin without a jerk, are quickest half way and arrive without one, however the keys are hit. no steady roll and no stop: that is what makes it feel like weight on snow
+const {exp,sin,cos,sqrt,atan2,min,max,abs}=Math,G=9.81,sst=(a,b,x)=>{x=min(1,max(0,(x-a)/(b-a)));return x*x*(3-2*x)};
+// MIND: how soon he wants what the hands ask for, onto an edge and off it, a second. HEAVY: how quick the weight on the spring is, slow and fast, a second: at speed everything he does has to go against more. Z: it runs over its aim by a hair and settles, as a body does
+const MIND=[9.5,11],HEAVY=[9.0,6.3],Z=.84;
+export const heavy=v=>HEAVY[0]+(HEAVY[1]-HEAVY[0])*sst(5,20,v);
 export class Will{
   constructor(x=0){this.x=x}
-  step(to,dt,fast=0){const k=1.12-.24*fast;let d=dt,x=this.x;
-    // off the old edge first, then onto the new one
-    if(x&&x*to<=0||abs(to)<abs(x)){const end=x*to>0?to:0,r=ROLL[1]*k,t=min(d,abs(x-end)/r);x+=sign(end-x)*r*t;d-=t;if(abs(x-end)<1e-9)x=end}
-    if(d>0&&x!==to){const r=ROLL[0]*k*d;x=abs(to-x)<=r?to:x+sign(to-x)*r}return this.x=x}
+  step(to,dt){return this.x=to+(this.x-to)*exp(-MIND[abs(to)<abs(this.x)||to*this.x<0?1:0]*dt)}
 }
+// a key is on or off and no thumb on a stick. a short press is a small turn, and the longer it is held the more he lays himself into it: three quarters at once, all of it after a good second. t: how long it has been held
+export const deepen=t=>.72+.28*sst(.25,1.2,t);
 export class Lean{
   // x: how far over, -1 to 1. v: how fast that changes, a second
   constructor(x=0,v=0){this.x=x;this.v=v}
   // worked out exactly and not in small steps, so it is the same at every number of pictures a second
-  step(to,dt,w=W){const d=this.x-to,q=w*sqrt(1-Z*Z),e=exp(-Z*w*dt),c=cos(q*dt),s=sin(q*dt)/q,v=this.v;this.x=to+e*(d*c+(v+Z*w*d)*s);this.v=e*(v*c-(Z*w*v+w*w*d)*s);return this.x}
+  step(to,dt,w=HEAVY[1],z=Z){const d=this.x-to,q=w*sqrt(1-z*z),e=exp(-z*w*dt),c=cos(q*dt),s=sin(q*dt)/q,v=this.v;this.x=to+e*(d*c+(v+z*w*d)*s);this.v=e*(v*c-(z*w*v+w*w*d)*s);return this.x}
 }
 // an edge gives way softly before it has given all it can. a hard stop there is felt as a jolt in every turn
 export const firm=(q,most)=>q/sqrt(sqrt(1+(q/most)**4));

@@ -47,7 +47,7 @@ export class Eyes{
   // v: what is shown now. head: where his eyes are on him (right, ahead, up from his feet, in the metres of his body), as he was drawn last. tall: how the window is shaped
   // shot: a picture that stands on its own (film.js). cut: nothing of the picture before belongs to this one, for main.js
   see(v,head,dt,tall){this.wide=tall/.85;let s=v.look?.shot;const c=this.both(v,head,dt,tall),cut=s?.id!==this.shot;this.shot=s?.id;if(s?.turns){this.age=cut?0:this.age+(s.still?dt:0);s=s.turns(this.age)}return this.hide(v,s||cut?{...c,...s,...(s?{fov:2*atan(tan(s.fov*PI/360)*min(1,(tall/1.511)**.55))*360/TAU}:{}),cut}:c,dt)}
-  both(v,head,dt,tall){const e=this.now=v.look;if(!e){if(this.on){this.fresh();this.near.fresh()}return v.c}this.on=true;let c=v.c;
+  both(v,head,dt,tall){{const P=v.fall&&(v.fall.P||v.fall.root?.P);if(P)v={...v,r:{...v.r,P}}}/* where his body lies, and not the place on the piste below it */const e=this.now=v.look;if(!e){if(this.on){this.fresh();this.near.fresh()}return v.c}this.on=true;let c=v.c;
     if(e.near>0)c=blend(c,{...c,...this.near.see(e.flip?{...v,r:spun(v.r,e.flip,-1)}:v,e,dt,tall)},e.near);else this.near.fresh();
     if(e.w>0&&head)c=blend(c,{...c,...this.inside(v,e,head,dt,tall)},e.w,.5);else this.p=null;
     // the lens keeps clear of poles and trunks wherever it is on the way, only not in his eyes. on a spring of its own: it is an answer to what comes in the next third of a second

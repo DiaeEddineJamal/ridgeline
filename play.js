@@ -20,6 +20,7 @@ import {install} from './install.js';
 import {TRICKS,PAIRS,SNOW,trickOf as trickBy,perform} from './tricks.js';
 import {Rumble,stick} from './rumble.js';
 import {Even} from './even.js';
+import {deepen} from './lean.js';
 import {VIEW} from './eyes.js';
 import {WingKeys} from './wingkeys.js';
 import {stands,kept,keep as keepQ,NAMES,WORDS,choice,BLURS,blurring} from './quality.js';
@@ -213,6 +214,7 @@ export async function play({level,frame,stats,D,cv,say,Q,setSize,cut,move,ts,lig
   let held='';const p_=new Map();   // p_: which buttons of each gamepad were down the last time
   let fingers=false;const pts=new Map(),touch=()=>{for(const k of['l','r','s'])down.delete('t'+k);for(const x of pts.values())down.add(x<.33?'tl':x>.67?'tr':'ts')};
   cv.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'){snd.wake();return}fingers=true;pts.set(e.pointerId,e.clientX/innerWidth);touch();take(false,'s')});for(const n of['pointerup','pointercancel'])addEventListener(n,e=>{pts.delete(e.pointerId);touch()});
+  let leant=0,leantTo=0;   // how long which of the two arrows has been held on snow
   const input=dt=>{if(g.wing)used.clear();let x=(down.has('r')&&!used.has('r')||down.has('tr')?1:0)-(down.has('l')&&!used.has('l')||down.has('tl')?1:0),sl=down.has('s')&&!used.has('s')||down.has('d')&&!used.has('d')||down.has('ts'),up=down.has('u')||fingers&&!pts.size;
     const grabs=q=>TRICKS[q[0]]?.kind==='grab';if((g.took||0)!==took&&trying&&!grabs(trying)){spun=trying[2];spunBy=trying[4]}   // the arrow that began a turn: as long as it is held he goes on turning (tricks.js, on)
     if((g.took||0)!==took){took=g.took||0;if(trying){used.add(trying[2]);if(trying[3])used.add('s');if(grabs(trying))held=trying[2];asked=asked.filter(q=>q!==trying)}}
@@ -222,7 +224,8 @@ export async function play({level,frame,stats,D,cv,say,Q,setSize,cut,move,ts,lig
     for(const p of navigator.getGamepads?.()||[])if(p){const a=p.axes[0]||0;if(Math.abs(a)>.3)padIn=true;if(Math.abs(a)>.12){x=stick(a);take(true)}const was=p_.get(p.index)||{};PADS.forEach(([a,b,way],i)=>{const on=!!(p.buttons[a]?.pressed||p.buttons[b]?.pressed),k='p'+i;if(on&&!was[k]){padIn=true;used.delete(k);trick_(way,!!p.buttons[5]?.pressed,k)}was[k]=on;if(on)down.add(k);else{down.delete(k);used.delete(k)}});p_.set(p.index,was);
       const go=!!(p.buttons[0]?.pressed&&!used.has('p3')&&!g.air||p.buttons[7]?.value>.3);if(go){sl=true;take(p.was,'s')}p.was=go;if(p.buttons[9]?.pressed&&!p.held&&live)hold(true);p.held=!!p.buttons[9]?.pressed;if(p.buttons[6]?.value>.3||(p.axes[1]||0)<-.6){up=true;take(true)}}
     if(thumbs){if(thumbs.x)x=thumbs.x;sl||=thumbs.slide;up||=thumbs.tuck}
-    if(g.edge)steer=x;   // on snow the lean itself is the spring (lean.js): smoothed here as well he would answer late
+    // on snow the lean itself is the spring (lean.js): smoothed here as well he would answer late. a key that is held lays him over more and more
+    if(g.edge){const key=Math.abs(x)===1&&!padIn&&!thumbs?.x;leant=key&&x===leantTo?leant+dt:0;leantTo=x;steer=key?x=x*deepen(leant):x}
     steer+=(x-steer)*(1-Math.exp(-dt*(x?thumbs?13:assist?9:6.5:14)));let fl=down.has('f');for(const p of navigator.getGamepads?.()||[])if(p&&p.buttons[4]?.pressed)fl=true;
     // one key at a time. in the air whatever was not taken goes to the back, so that the other one gets its turn. hold: a quick second press counts as held until the hand has the board and can go over
     trying=asked[0]||null;if(trying&&g.air?.big){trying[5]=true;asked.push(asked.shift())}

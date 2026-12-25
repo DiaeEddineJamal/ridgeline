@@ -11,7 +11,7 @@ export const along=(s,o)=>{const l=line(o);let i=0;while(i<l.length&&l[i].s<=s)i
 // which side he takes: whoever stands clearly on one of them stays there. else the rival on Hard takes the quick one, and the two of them part, now this way, now that
 export const side=g=>{const F=forkAt(g.s);if(!F)return 1;if(g.s>F.nose-46&&g.s<F.to&&abs(g.u)>2.2)return sign(g.u);const n=(g.foe?.ride??g.ride??1)+(g.foe?.salt??g.salt??0);return g.alone?(g.foe?.skill==='hard'||n%2?1:-1):n%2?-1:1};
 // the place across the course to steer for. it is looked for .7 s ahead, which is what steering takes
-export const lead=g=>{let u=along(g.s+g.v*.7,side(g));if(g.aside)u=g.aside(u,0);
+export const lead=(g,soon=.7)=>{let u=along(g.s+g.v*soon,side(g));if(g.aside)u=g.aside(u,0);
   // round what stands there, on the side where he is
   for(const b of RUN.BLOCKS||[]){const d=b.s-g.s;if(d<-1||d>g.v*1.9)continue;const r=b.r+SIDE+.75,now=g.u+g.vu*min(.5,d/max(6,g.v))-b.u;if(abs(u-b.u)<r)u=b.u+(sign(now)||1)*r}
   const w=RHW+extra(g.s)-.9;return clamp(u,-w,w)};

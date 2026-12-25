@@ -2,7 +2,7 @@
 // The plan (board angle and way of travel kept apart, a board thrown across as the brake, deep slow snow beside the piste) after Downhill by ethanplusai (github.com/ethanplusai/downhill), MIT. The numbers and the lines are our own: about 2 g on the edge where theirs holds more than 3
 import {RUN,RHW,extra,drop,dip,bed,profile as ground,clamp,mix,sst} from './world.js';
 import {snowAt,feel} from './snowkind.js';
-import {Lean,Will,firm,reach} from './lean.js';
+import {Lean,Will,heavy,firm,reach} from './lean.js';
 import {toLip} from './flights.js';
 const {sin,cos,abs,sign,min,max,sqrt,asin,atan2,exp,PI}=Math,G=9.81,TAU=2*PI,near=a=>a-TAU*Math.round(a/TAU);
 // EDGE: how hard the edge holds on a firm piste, m/s2 (19.6 is two g). BITE: how soon the travel follows the board there, a second. BACK: how soon the board lines up again with where he goes. STOP: how hard a board across brakes
@@ -23,7 +23,7 @@ let posts=new Map();export const stand=l=>{posts=new Map();for(const T of l||[])
 export const around=(x,y)=>{const l=[],a=Math.floor(x/8),b=Math.floor(y/8);if(posts.size)for(let i=a-1;i<=a+1;i++)for(let j=b-1;j<=b+1;j++)l.push(...posts.get(i*4096+j)||[]);return l};
 const against=(x,y,z)=>{if(!posts.size)return null;const a=Math.floor(x/8),b=Math.floor(y/8);for(let i=a-1;i<=a+1;i++)for(let j=b-1;j<=b+1;j++)for(const T of posts.get(i*4096+j)||[])if(Math.hypot(T[0]-x,T[1]-y)<min(T[4]??T[2],.9)+.18&&!(T[3]<z+.25))return T;return null};
 export class Carve{
-  constructor(g){this.yaw=g.slip||0;this.way=asin(clamp(g.vu/max(g.v,1),-.98,.98));this.rate=0;this.a=0;this.drag=0;this.skid=0;this.side=1;this.over=0;this.strain=0;this.deep=0;this.load=0;this.let=9;this.was=false;this.kind=snowAt(g.s,g.u);this.hand=0;this.steer=0;this.stop=0;this.rough=0;this.tilt=new Lean();this.will=new Will();this.bank=0;this.old=g.lean||0}
+  constructor(g){this.yaw=g.slip||0;this.way=asin(clamp(g.vu/max(g.v,1),-.98,.98));this.rate=0;this.a=0;this.drag=0;this.skid=0;this.side=1;this.over=0;this.strain=0;this.deep=0;this.load=0;this.let=9;this.was=false;this.kind=snowAt(g.s,g.u);this.hand=0;this.steer=0;this.stop=0;this.rough=0;this.tilt=new Lean();this.will=new Will();this.wound=0;this.bank=0;this.old=g.lean||0}
   // the keys, before the ride makes anything of them. tuck: whether he is folded up. he has let go of it: how long ago, for the push off a ramp
   keys(g,inp,dt){if(this.was&&!inp.tuck)this.let=0;else this.let+=dt;this.was=!!inp.tuck}
   // how fast he can turn the board at this speed, radians a second. sooner than the edge can follow at full key, so that all of it can be had
@@ -34,7 +34,9 @@ export class Carve{
     // ice holds half and lets go late, loose snow gives way softly and catches him again
     const hold=EDGE*(1-.50*ice)*(1-.20*loose)*(1-.22*beside)*mix(1,.62,g.tuck),bite=BITE*(1-.42*ice)*(1-.36*loose),brake=STOP*(1-.45*ice)*(1+.12*loose);
     // how far he leans over: the one spring that board, body and picture follow (lean.js). in the air there is no edge to lean on
-    const l=o.tilt.step(o.will.step(flies?.12*steer:steer,dt,sst(10,32,v)),dt);o.bank=l*reach(.82*Carve.turn(v,g.tuck)*v,hold);
+    const l=o.tilt.step(o.will.step(flies?.12*steer:steer,dt),dt,heavy(v));o.bank=l*reach(.82*Carve.turn(v,g.tuck)*v,hold);
+    // a board and two bent knees that are pressed into a turn are wound up like a spring. letting go of that edge gives it back: it throws him over to the other side and a little ahead
+    let gives=0;{const press=min(1.2,max(0,o.load/G-1));o.wound=min(.6,o.wound+(flies?0:press*1.4*dt))*exp(-.35*dt);if(!flies&&o.wound>.01&&(o.will.x*l<0||abs(o.will.x)<.5*abs(l))){const m=o.wound*(1-exp(-10*dt));o.wound-=m;o.tilt.v+=sign(o.will.x-l)*m*.9;gives=.9*m*sst(5,12,v)/max(dt,1e-4)}}
     if(flies){o.yaw+=near(w-o.yaw)*(1-exp(-4*dt));o.rate=0;o.a=0;o.drag=0;o.way=w;o.skid*=exp(-8*dt);o.strain=0;return 0}
     let skew=near(o.yaw-w);o.over+=((held?1:0)-o.over)*(1-exp(-(held?13:7)*dt));
     // the board. with the slide key it swings across the way he goes, the more he steers into it the less far: a turn cut short instead of a stop
@@ -49,11 +51,11 @@ export class Carve{
     w=clamp(w+((side-hill*sin(w))/v-k*go)*dt,-1.3,1.3);o.way=w;
     o.skid=clamp(sst(.16,1.05,abs(skew))*sst(1.5,5,v),0,1);if(abs(skew)>.1)o.side=sign(skew);
     // what slows him: the board askew, less of the slope when he goes across it, and the snow he has to push aside, the more the deeper he lies in it (snowkind.js, feel). it also gives a skidding board a wall to lean on. ice hardly brakes at all
-    o.drag=min(N,brake)*z*mix(.5,1,sst(.10,.45,z))+hill*(1-cos(w))+deep.drag*(1-floor)-.45*ice+beside*(1.4+.13*v)*sst(2.5,6,v);
+    o.drag=min(N,brake)*z*mix(.5,1,sst(.10,.45,z))+hill*(1-cos(w))+deep.drag*(1-floor)-.45*ice+beside*(1.4+.13*v)*sst(2.5,6,v)-gives;
     return (v*sin(w)-g.vu)/dt}
   // metres beyond what he may ride on, more than .2 is a fall. beside the piste there is deep snow first; what stands there stops him or throws him
   beside(g){this.into='';const o=sign(g.u),t=abs(g.u)-RHW-extra(g.s);if(t<=0){this.stop=0;return-1}const q=stop(g.s,o),out=g.vu*o;
-    if(q&&t>q.at+.25&&out<(q.kind==='net'?NET:WALL)&&!g.air&&!g.done){g.vu=-o*min(7,6*(t-q.at));return-1}if(q&&t>q.at&&out>0){if(out>(q.kind==='net'?NET:WALL)&&!g.done){this.into=q.kind==='net'?'into the net':'into the snow wall';return 1}g.u=o*(RHW+extra(g.s)+q.at);g.vu=-.22*g.vu;g.v=max(3,g.v*(1-.05*out));this.yaw*=.4;if(!this.stop){g.hit=max(g.hit||0,.10+.07*out);if(!g.alone)g.events.push(['knock',min(1,.12*out)])}this.stop=1;return-1}
+    if(q&&t>q.at+.25&&out<(q.kind==='net'?NET:WALL)&&!g.air&&!g.done){g.vu=-o*min(7,6*(t-q.at));return-1}if(q&&t>q.at&&out>0){if(out>(q.kind==='net'?NET:WALL)&&!g.done){this.into=q.kind==='net'?'into the net':'into the snow wall';return 1}g.u=o*max(RHW+extra(g.s)+q.at,abs(g.u)-.05);g.vu=-.22*g.vu;/* never more than a hand in one step: up on a wall a metre to the side is three down */g.v=max(3,g.v*(1-.05*out));this.yaw*=.4;if(!this.stop){g.hit=max(g.hit||0,.10+.07*out);if(!g.alone)g.events.push(['knock',min(1,.12*out)])}this.stop=1;return-1}
     if(!q||t<q.at-.4)this.stop=0;if(t>SOFT)return 1;
     if(posts.size&&!g.alone){const r=g.root().P,T=against(r[0],r[1],r[2]);if(T&&!g.done&&!(g.safe>0)){this.into=/^boul/.test(T[5])?'into a rock':'into a tree';return 1}}return-1}
   // how the ride looks to everybody who asks: picture, tracks, spray, sound
@@ -67,12 +69,14 @@ export class Carve{
 }
 // ---------- whoever rides it by himself: the rival, the rider behind the menu, and friends of nobody. he looks half a second ahead at the line he wants and turns the board so that the way he goes passes through it.
 // g.zeal: how hard he rides, 0 to 1: calm, that is wide turns and up on the board, or straight and folded up
-export const carver=(g,dodge)=>{const P=g.path,v=g.v,s=g.s,z=g.zeal??.72,H=RHW+extra(s),L=min(H-2.1,6),C=g.edge,w=C?C.way:asin(clamp(g.vu/max(v,1),-.98,.98));
+// SOON: a body takes its time to lean over (lean.js), so he steers for where he will be by then and not for where he is. MORE: and asks for a little more than he needs, as everybody does who throws himself into a turn
+const SOON=.25,MORE=.3;
+export const carver=(g,dodge)=>{const P=g.path,v=g.v,z=g.zeal??.72,C=g.edge,l=C&&!g.air?C.tilt.x:0,w0=C?C.way:asin(clamp(g.vu/max(v,1),-.98,.98)),w=clamp(w0+(l*.82*Carve.turn(v,g.tuck)-P.at(g.s+v*SOON*.5).k*v)*SOON,-1.2,1.2),s=g.s+v*cos(w0)*SOON,u0=g.u+v*sin((w0+w)/2)*SOON,H=RHW+extra(s),L=min(H-2.1,6);
   let km=0;for(let a=0;a<v*2.2;a+=5){const k=P.at(s+a).k;if(abs(k)>abs(km))km=k}
   const far=max(8,v*.62),swing=mix(4.2,.55,z)*(1-sst(.004,.014,abs(km)))*sst(0,60,s-RUN.GATE)*sst(8,75,toLip(s));
-  const line_=x=>{const k=P.at(x).k,b=sst(.004,.016,abs(k));let a=clamp(mix(0,sign(k)*L*.62,b)+swing*sin(TAU*x/88),-L,L);if(g.aside)a=g.aside(a,b);if(dodge)a=dodge(g,a);if(g.keep)a=g.keep(a);return clamp(a,.9-H,H-.9)},line=line_(s+far),to=atan2(line-g.u,far);
+  const line_=x=>{const k=P.at(x).k,b=sst(.004,.016,abs(k));let a=clamp(mix(0,sign(k)*L*.62,b)+swing*sin(TAU*x/88),-L,L);if(g.aside)a=g.aside(a,b);if(dodge)a=dodge(g,a);if(g.keep)a=g.keep(a);return clamp(a,.9-H,H-.9)},line=line_(s+far),to=atan2(line-u0,far);
   // the turn that takes him there, with the bend of the piste itself, and what he has to give to have it: the board turns back by itself
-  const k=P.at(s+v*.16).k,S=snowAt(s+v*.3,g.u),need=2*sin(near(to-w))/far*v*1.15+k*v*cos(w),W=Carve.turn(v,g.tuck);let steer=clamp((need*(BITE+BACK)/BITE+.3*sin(w))/W,-1,1);
+  const k=P.at(s+v*.16).k,S=snowAt(s+v*.3,u0),need=2*sin(near(to-w))/far*v*1.15+k*v*cos(w),W=Carve.turn(v,g.tuck);let steer=(need*(BITE+BACK)/BITE+.3*sin(w))/W;steer=clamp(steer+MORE*(steer-l),-1,1);
   // too fast for a bend that comes: up on the board, and if that is not enough, across with it
   const hold=EDGE*(1-.5*S.ice)*(1-.2*S.loose)*.80;let slide=false,free=true,kk=km;for(let a=0;a<v*2.4;a+=6){const k=P.at(s+a).k,m=sqrt(hold*mix(.82,1,z)/max(1e-4,abs(k)));if(v>m){const b=(v*v-m*m)/2/max(a,4);if(b>(g.held?1.8:4.2)&&v>12){slide=true;kk=k;break}if(v>m*mix(.93,.86,g.tuck))free=false}}
   const tuck=free&&!slide&&abs(steer)<(g.tuck>.5?.62:.42)&&v<mix(21,42,z);if(slide)steer=clamp(steer+.35*sign(kk),-1,1);

@@ -38,7 +38,7 @@ export const fly=(r,dt,inp,p)=>{const F=r.wing,h=max(0,over(r)-(r.under||0));F.a
   F.push=max(0,F.push-dt);V=max(6,V+(-G*sin(g)-hold*V*V-turned+O*thin(h,V)*THIN[1]+(F.push>0?4.5:0))*dt);
   g=clamp(g,-1.45,1.2);r.v=max(3,V*cos(g));F.w=V*sin(g);F.V=V;r.vu=r.v*sin(F.psi)};
 // ---------- whoever flies by himself: the rival, the rider behind the menu
-export const pilot=r=>{const F=r.wing,a=(RUN.ARCHES||[]).find(a=>a.at>r.s-2&&a.at-r.s<140),h=over(r),u=a?a.u:RUN.GATES?lead(r):0,to=atan2(u-r.u,max(12,r.v*(h<8?.55:.95))),land=!F.big&&F.age>2.6||F.big&&h<9&&!drop(r.s+30);
+export const pilot=r=>{const F=r.wing,a=(RUN.ARCHES||[]).find(a=>a.at>r.s-2&&a.at-r.s<140),h=over(r),u=a?a.u:RUN.GATES?lead(r,1.3):0,to=atan2(u-r.u,max(12,r.v*(h<8?.55:.95))),land=!F.big&&F.age>2.6||F.big&&h<9&&!drop(r.s+30);
   // he steers for a place about a second ahead, pulls just before he touches down, and where the snow is flat again he goes down to it
   // in a bend he leans as far as the bend asks for before he corrects anything, or he would hang to the outside of it all the way
   const bend=atan(r.path.at(r.s+r.v*.3).k*r.v*r.v/G)/mix(.46,1.1,sst(.4,5,h));

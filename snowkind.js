@@ -3,6 +3,7 @@
 // It is worked out once into a table, two metres along the course (ALONG) and half a metre across. the script reads that table, and the card gets the very same one (packed), read with the very same slope between its points: what is seen is what is felt
 import {RUN,FINISH,Path,sst,fbm,clamp,mix} from './world.js';
 import {flights,flightAt} from './flights.js';
+import {Lean} from './lean.js';
 const {abs,min,max,floor,ceil,hypot,sign,sin,cos,exp}=Math,NONE={ice:0,loose:0,deep:0},WIDE=30,DU=.5,ALONG=2,ROWS=WIDE/DU*2+1,EDGE=3.75;
 // ---------- where it lies. bends are found on the course itself, so that ice and powder go along when it changes; the rest is placed by hand, so that every one of them can be seen in time and has a way round it
 //   ICE    [middle, metres right of the middle of the piste, half its length, half its width]. long, because from a rider's eye 30 m of it are a finger's breadth high. they lie where everybody brakes and nobody's new snow stays: on the steep straights and along the inner line of the bends
@@ -42,7 +43,7 @@ export class Ruts{constructor(){this.at=new Map()}clear(){this.at.clear()}add(s,
 // board and rider lower by that much, both at once, so that his feet never leave it. R: the class Ride (game.js): root() is where everybody else learns where he is. eased by the ride's own clock, for the edge of a drift is no kerb
 export const sinking=R=>{const root=R.prototype.root;R.prototype.root=function(){const q=root.call(this);if(!RUN.GATE||this.s<RUN.GATE||this.fall)return q;const up=this.air||this.wing||this.y>.03,t=this.time,k=this.sunk??=[0,t,0,0,0],dt=t-k[1];if(dt!==0){const jump=dt<0||dt>.3;
   // he comes down: the longer he was in the air, the deeper the snow gives, and it lets him up again within half a second
-  if(jump)k[2]=k[3]=0;else if(up)k[2]+=dt;else{if(k[2]>.25)k[3]=min(1.6,k[2]);k[2]=0;k[3]*=Math.exp(-dt*3.2)}const n=up?0:sink(this.s,this.u,this.v),to=n*(1+.85*k[3]);const w=up?13:k[3]>.1?14:8.5;if(jump){k[0]=to;k[4]=0}else{const e=Math.exp(-w*dt),x=k[0]-to,b=k[4]+w*x;k[4]=(k[4]-w*b*dt)*e;k[0]=to+(x+b*dt)*e}/* a spring that never swings over: he sinks in softly, as fast as the snow lets him */k[1]=t}if(k[0]>1e-4){q.P=[q.P[0],q.P[1],q.P[2]-k[0]];q.m[14]-=k[0]}return q}};
+  if(jump)k[2]=k[3]=0;else if(up)k[2]+=dt;else{if(k[2]>.25)k[3]=min(1.6,k[2]);k[2]=0;k[3]*=Math.exp(-dt*3.2)}const n=up?0:sink(this.s,this.u,this.v),to=n*(1+.85*k[3]);const w=up?13:k[3]>.1?14:8.5;if(jump){k[0]=to;k[4]=0}else{const q=new Lean(k[0],k[4]);q.step(to,dt,w,mix(.98,.46,up?0:snowAt(this.s,this.u).loose));k[0]=max(0,q.x);k[4]=q.v}/* he sinks in softly, as fast as the snow lets him: on the piste without swinging over, in powder he comes up again and floats, once or twice */k[1]=t}if(k[0]>1e-4){q.P=[q.P[0],q.P[1],q.P[2]-k[0]];q.m[14]-=k[0]}return q}};
 // ---------- the same table for the card: strips of STRIP places one under the other, so that it fits into the smallest picture there is (tracks.js lays it behind its windows). ice, loose, how the loose snow rises to the right and ahead, a metre
 export const STRIP=1000;
 export const packed=(levels=4)=>{const t=table(),k=ceil(t.n/STRIP),w=STRIP+4,h=k*(ROWS+3),out=[];let d=new Float32Array(w*h*4);const g=(i,j,c)=>t.d[(clamp(i,0,t.n-1)*ROWS+clamp(j,0,ROWS-1))*2+c];
