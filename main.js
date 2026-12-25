@@ -20,6 +20,7 @@ import {NOISE} from './noise.js';
 import {See,Sheet,Heap,ROW} from './see.js';
 import {Woods,cells} from './woods.js';
 import {Sift} from './sift.js';
+import {Bounce,packing} from './bounce.js';
 import {Spray} from './peak-spray.js';
 import {Eyes} from './eyes.js';
 import {Tracks,before} from './tracks.js';
@@ -80,6 +81,7 @@ async function boot(){
   const ai=ad.info||{},who=`${ai.vendor||''} ${ai.architecture||''} ${ai.description||''}, ${navigator.userAgent.replace(/^.*?(Chrome\/[\d.]+|Version\/[\d.]+|Firefox\/[\d.]+).*$/,'$1')}`;let nbad=0;const bad=t=>{console.error(t);if(lighter())return;window.GPUERR=(window.GPUERR||'')+t+'\n';if(++nbad<=4)say(`The graphics card reported a problem (${who}):\n\n${window.GPUERR.slice(0,2400)}`,1)};D.lost.then(i=>{if(i.reason!=='destroyed')bad('The connection to the graphics card was lost: '+i.message)});D.addEventListener('uncapturederror',e=>bad(e.error.message));
   // ---------- how much picture this card is asked for (quality.js). test pictures are always drawn in full, unless the address says otherwise
   const L=await level(D,ai,Q.get('q')||(STEP?'high':''));
+  packing(D,L);   // surfaces tell how much of their light is the sun's (bounce.js)
   const halved=n=>L.tex>1&&WEB.half[n];if(L.tex>1&&WEB.less)TOTAL-=WEB.less;
   // ---------- sizes: the picture is drawn at RW x RH and shown at the canvas size
   let CW,CH,RW,RH,S=null,prev=null;
@@ -288,6 +290,8 @@ async function boot(){
   if(L.mirror&&RUN.WEATHER){full(p=>P.mirror=p,'fsR');full(p=>P.mirrorUp=p,'fsRU',{color:one('one','one'),alpha:one('zero','one')})}full(p=>P.haze=p,'fsV');full(p=>P.hazeUp=p,'fsU',{color:one('one','src-alpha'),alpha:one('zero','one')});full(p=>P.ao=p,'fsA',null,'rg16float');full(p=>P.aoUp=p,'fsB',{color:one('dst','zero'),alpha:one('zero','one')});
   // the sea of clouds beside the snow course (peak-clouds.js)
   const sea_=RUN.CLOUDSEA?await(await import('./peak-clouds.js')).cloudSea({D,L,phone,mod,fgl,common:COMMON,hdrF,jobs,path,run:RUN,load}):null;
+  // light thrown from thing to thing, and the fine shade of the sun, found in the picture (bounce.js)
+  const glow_=L.bounce&&Q.get('ao')!=='0'?new Bounce({D,L,mod,fgl,common:COMMON,hdrF,jobs,ts,dbg:+(Q.get('dbg')||0)}):null;
   const uniq={};for(const w of world){const k=(w.inst?'I':'')+w.fs;(uniq[k]=uniq[k]||[]).push(w)}
   // the ways of drawing, by kind: whoever comes later takes them from here (dress)
   const ways={};
@@ -512,6 +516,7 @@ async function boot(){
     if(S.mir&&on('MIRROR')&&cur.wx?.wet>.06){{const k=e.beginRenderPass({colorAttachments:[{view:S.mir,loadOp:'clear',storeOp:'store'}]});k.setBindGroup(0,fbg_);k.setBindGroup(1,S.mir0);k.setPipeline(P.mirror);k.draw(3);k.end()}{const k=e.beginRenderPass({colorAttachments:[{view:S.col,loadOp:'load',storeOp:'store'}],depthStencilAttachment:{view:S.dep,depthReadOnly:true}});k.setBindGroup(0,fbg_);k.setBindGroup(1,S.mir1);k.setPipeline(P.mirrorUp);k.draw(3);k.end()}}
     if(sea_&&on('SEACLOUD')){sea_.light(e,clock);sea_.draw(e,fbg_)}
     if(on('HAZE')){const k=e.beginRenderPass({colorAttachments:[{view:S.vol,loadOp:'clear',storeOp:'store'}]});k.setBindGroup(0,fbg_);k.setBindGroup(1,S.dep0);k.setPipeline(P.haze);k.draw(3);k.end()}
+    if(glow_&&on('CORNERS')){glow_.light(e,S,fbg_);stats.light=glow_.ms}
     if(AO&&on('CORNERS')){const k=e.beginRenderPass({colorAttachments:[{view:S.ao,loadOp:'clear',storeOp:'store'}]});k.setBindGroup(0,fbg_);k.setBindGroup(1,S.dep0);k.setPipeline(P.ao);k.draw(3);k.end()}
     {const k=e.beginRenderPass({colorAttachments:[{view:S.col,loadOp:'load',storeOp:'store'}],depthStencilAttachment:{view:S.dep,depthReadOnly:true}});k.setBindGroup(0,fbg_);k.setBindGroup(1,S.dep_);if(AO){k.setPipeline(P.aoUp);k.draw(3)}k.setPipeline(P.hazeUp);k.draw(3);if(dust.mn){k.setPipeline(P.marks);k.setVertexBuffer(0,fxM);k.draw(6,dust.mn)}if(sea_&&on('SEACLOUD')){sea_.over(k);k.setBindGroup(1,S.dep_)}if(dust.n0){k.setPipeline(P.dust);k.setVertexBuffer(0,fxP);k.draw(6,dust.n0)}if(white&&on('SPRAY'))white.soft(k);k.end()}
     const ps=(v,pi,g,o={})=>{const k=e.beginRenderPass({colorAttachments:[{view:v,loadOp:'clear',storeOp:'store'}],...o});k.setPipeline(pi);k.setBindGroup(0,g);k.draw(3);k.end()};
