@@ -72,6 +72,8 @@ export const banked=(s,t,o,x,y)=>{if(t<=0)return 0;const G0=RUN.GATE,snow=sst(G0
   const c=cut(s,o);if(c>.02){const back=sst(2,13,t)*.22*c;h=mix(h,(c-.06)*sst(.42,.62,t)+min(h,1.1)*.45*sst(1,4,t)-back,sst(0,.5,c))}return h};
 // great pillows the wind has laid on the ridges and the glacier: a long soft back, a sharp crest, a steep hollow in its lee
 const pillow=(x,y)=>{const a=x*.42+y*.91+7*fbm(x/60,y/60,3),b=x*.91-y*.42,p=a/37+.5*vn(b/52,3),f=p-floor(p),k=h2(floor(p),floor(b/52+.5*vn(a/80,5))),up=f<.74?sst(0,.74,f)**1.25:1-sst(.74,1,f)**.75;return up*(1.2+3.4*k)*(.55+.45*sst(-.5,.3,vn(b/34+floor(p)*3.1,7)))};
+// cracks in the glacier, across the way the ice flows, wherever it is stretched: 0 none, 1 the middle of one
+export const crack=(x,y,s,t)=>{const k=max(inPart('glacier',s,30),.8*inPart('icefall',s,30));if(k<=0||t<4.5||t>190)return 0;const a=y+.18*x+9*fbm(x/47,y/47,3),v=1-abs(vn(x/74+5,a/19)),on=sst(-.10,.16,fbm(x/120+9,y/95,3));return k*on*sst(.925,.972,v)*sst(4.5,9,t)*(1-sst(150,190,t))};
 // steep places are no smooth ramps: ribs and gullies down the slope, ledges along it, and where it is a wall needles on its crest
 export const craggy=(x,y,z,l,much=1)=>{const st=sst(.62,1.25,l);if(st<=0)return 0;const w=z+.055*x-.035*y,a=fbm(x/90,y/90,4),but=8.5*fbm(x/41,y/41+z/170,4)+3.8*fbm(x/12,y/12+z/50,3)+1.3*fbm(x/4,y/4+z/16,2),n=ridge(x/33+3,y/33-z/210,3)-.45,
   p=(w+26*a+7*fbm(x/24,y/24,3))/17,k=floor(p),q=p-k,T=.25+.75*h2(k,7),on=sst(-.12,.22,fbm(x/57+k*3.7,y/57,3)),led=(sst(.30,.62,q)-q)*17*T*on,p2=(w+9*a+3*fbm(x/19,y/19,3))/4.3,k2=floor(p2),q2=p2-k2,led2=(sst(.3,.75,q2)-q2)*4.3*sst(-.1,.25,fbm(x/21+k2*5.1,y/21,2));return st*much*(but+13*n+led*.75+led2*.55)};
@@ -90,14 +92,15 @@ export function ground(x,y,q=su(x,y),e=edge(x,y),up=0){
   if(z<-1500)return null;
   const mine=q&&q[0]>=CUTS4[k]-.2&&q[0]<=CUTS4[k+1]+.2,s=mine?q[0]:0,u=mine?q[1]:0,t=mine?abs(u)-half(s):1e9,o=u<0?-1:1,A=mine?AM[min(AM.length-1,round_(s/4))]:null,l=hypot(g[0],g[1]);
   // near the way the land goes by the metre of the course he is at, farther off by the smooth mountain
-  let kk=SHAPE(x,y),pipe=0;const lk=y>7e3-2200?lakeAt(x,y):-9,lake=lk>-9?sst(-.32,-.02,lk):0;
-  if(A){pipe=max(A.gully,A.gorge);kk+=(A.ridge*1.0+A.cornices*.8+A.glacier*.7)*(pillow(x,y)-1.2)*sst(3,16,t)*(1-sst(120,230,t))}
+  let kk=SHAPE(x,y),pipe=0;const lk=y>4800?lakeAt(x,y):-9,lake=lk>-9?sst(-.32,-.02,lk):0;
+  if(A){pipe=max(A.gully,A.gorge);kk+=(A.ridge*1.0+A.cornices*.8+A.glacier*1.15)*(pillow(x,y)-1.2)*sst(3,16,t)*(1-sst(120,230,t))}
   const far=1-sst(200,260,t<1e8?t:300);
   if(pipe>0&&t<240){// walls of a gully: towers and notches along their crest
     const nd=ridge(s/58+o*7,t/70+o*3,3)-.42,sp=max(0,1-abs(vn(s/23+o*11,t/34)))**3;kk+=pipe*sst(9,42,t)*(46*nd+30*sp)*(1-sst(150,240,t))}
   if(A&&(A.ridge>0||A.cornices>0)&&t<260)kk-=0;
   const cr=craggy(x,y,z,max(l,pipe>0&&t<130?1.1*pipe:0),1+.4*pipe);kk+=cr;
   kk*=(t<1e8?sst(pipe>.3?1.5:5,pipe>.3?14:34,t):1)*(1-lake);
+  if(A&&(A.glacier>0||A.icefall>0))kk-=7.5*crack(x,y,s,t);
   // what falls from the cliffs lies at their foot, and the snow with it
   if(e&&c>0&&(up?up<0:e[0]<0)){const a=-e[0];if(a>=0&&a<44)kk+=7.5*c*(1-a/44)**1.7*(.75+.6*vn(e[1]/15,a/40))*(mine&&t<6?0:1)}
   let w=0;if(mine&&t<130){const steep=pipe>.3;w=1-sst(steep?14:3,steep?60:34,t);const H=half(s),own=q[2]-drop(s)+(abs(u)<RHW?crown(u):-.02)+across(s,cl(u,-H,H))[0]+(t>0?side(s,o,t)*sst(0,3,t)+(t<8?0:0):0);z=mix(z,own,w)}

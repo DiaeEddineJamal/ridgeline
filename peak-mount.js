@@ -10,14 +10,15 @@ const RHW=3.75;
 const ROAD=lay([[100,.13],[110,24,.13],[95,.15]]),GATE=ROAD.end;
 const RIDGE=lay([[150,.2],[230,-28,.2],[120,.2],[210,32,.2],[110,.2]],GATE,24,24);
 const GULLY=lay([[60,.3],[120,-38,.3],[70,.3],[115,44,.3],[80,.3],[130,-34,.3],[130,.3]],RIDGE.end,24,24),LIP1=GULLY.end;
-const air=(len,turn)=>[[14,0,.24],[36,0,.42],[40,turn,.37],[len-190,turn,.325],[60,0,.30],[40,0,.27]],long=a=>a.reduce((n,q)=>n+q[0],0);
-const AIR1=air(690,1/2300),LAND1=LIP1+long(AIR1);
-const ICE=lay([[130,.26],[140,36,.26],[90,.26],[130,-42,.26],[110,.26]],LAND1,24,24),GLACIER=lay([[110,.26],[260,-34,.26],[80,.26],[240,36,.26],[90,.26]],ICE.end,24,24),FOREST=lay([[90,.26],[130,-46,.26],[150,.26],[125,40,.26],[120,.26]],GLACIER.end,24,24);
+// straight: whoever lets go of the keys under the wing shall not drift into a rock
+const air=len=>[[14,0,.24],[36,0,.42],[40,0,.37],[len-190,0,.325],[60,0,.30],[40,0,.27]],long=a=>a.reduce((n,q)=>n+q[0],0);
+const AIR1=air(690),LAND1=LIP1+long(AIR1);
+const ICE=lay([[130,.26],[104,51,.26],[90,.26],[130,-42,.26],[110,.26]],LAND1,24,24),GLACIER=lay([[110,.26],[260,-34,.26],[80,.26],[240,36,.26],[90,.26]],ICE.end,24,24),FOREST=lay([[90,.26],[130,-46,.26],[150,.26],[125,40,.26],[120,.26]],GLACIER.end,24,24);
 const VILLAGE=lay([[130,.24],[150,30,.24],[190,.24],[160,-26,.24],[90,.24]],FOREST.end,24,24),EDGES=lay([[120,.28],[170,30,.28],[130,.28],[190,-32,.28],[80,.28]],VILLAGE.end,24,24),GORGE=lay([[90,.28],[110,-42,.28],[80,.28],[105,46,.28],[90,.28],[120,-30,.28],[70,.28]],EDGES.end,24,24),LIP2=GORGE.end;
-const AIR2=air(660,-1/2500),LAND2=LIP2+long(AIR2),SHELF=lay([[90,.24],[220,24,.24],[70,.24]],LAND2,24,24),LIP3=SHELF.end,AIR3=[[14,0,.24],[34,0,.40],[36,0,.35],[126,0,.33],[40,0,.30],[30,0,.27]],LAND3=LIP3+long(AIR3);
+const AIR2=air(660),LAND2=LIP2+long(AIR2),SHELF=lay([[90,.24],[220,24,.24],[70,.24]],LAND2,24,24),LIP3=SHELF.end,AIR3=[[14,0,.24],[34,0,.40],[36,0,.35],[126,0,.33],[40,0,.30],[30,0,.27]],LAND3=LIP3+long(AIR3);
 const LAST=lay([[130,.22],[210,-34,.22],[110,.2],[230,30,.2],[150,.17]],LAND3,24,24),FINISH=round(LAST.end),K=l=>l.map(([n,k,g])=>[n,k,g]);
 export const COURSE=[...ROAD.course,...RIDGE.course,...GULLY.course,...K(AIR1),...ICE.course,...GLACIER.course,...FOREST.course,...VILLAGE.course,...EDGES.course,...GORGE.course,...K(AIR2),...SHELF.course,...K(AIR3),...LAST.course,[90,0,.05],[200,0,.02],[200,0,.01]];
-export const FLIGHTS=[{lip:LIP1,land:LAND1,deep:64},{lip:LIP2,land:LAND2,deep:58},{lip:LIP3,land:LAND3,deep:36}];
+export const FLIGHTS=[{lip:LIP1,land:LAND1,deep:64},{lip:LIP2,land:LAND2,deep:58},{lip:LIP3,land:LAND3,deep:30}];
 // the parts by name, and from which metre each of them is
 export const PARTS=[['road',0],['ridge',GATE],['gully',RIDGE.end],['flight1',LIP1],['icefall',LAND1],['glacier',ICE.end],['forest',GLACIER.end],['village',FOREST.end],['cornices',VILLAGE.end],['gorge',EDGES.end],['flight2',LIP2],['shelf',LAND2],['flight3',LIP3],['meadow',LAND3],['end',FINISH+90]].map(([name,at])=>({name,at}));
 export const P_=Object.fromEntries(PARTS.map(q=>[q.name,q.at])),partAt=s=>{let i=0;while(i<PARTS.length-1&&PARTS[i+1].at<=s)i++;return PARTS[i].name};
@@ -26,10 +27,10 @@ export const inPart=(n,s,e=30)=>{const i=PARTS.findIndex(q=>q.name===n);return s
 export {GATE,FINISH};
 // ---------- natural lips: at s the ground falls away by h metres, down a face, and takes him up again on a steep run-out. what is behind one of them cannot be seen before it, so nothing stands there
 const R=P_.ridge,U=P_.gully,I=P_.icefall,G=P_.glacier,F=P_.forest,V=P_.village,E=P_.cornices,O=P_.gorge,S3=P_.shelf,M=P_.meadow;
-export const LIPS=[[R+118,3.2],[R+262,4.2],[R+404,5],[U+64,4],[U+300,5.5],[I+150,4],[I+410,6],[G+128,3.4],[G+330,4.2],[G+500,3.4],[F+372,3.6],[V+236,4.6],[V+470,4],[E+52,6.5],[E+172,9],[E+300,12],[E+424,15],[O+262,6],[S3+96,3.6],[M+170,3.6],[M+436,3.4]].map(([s,h])=>{const g=h<6?.85:1.12,len=h/g+3;return{s,h,g,len}});
+export const LIPS=[[R+118,3.2],[R+262,4.2],[R+404,5],[U+64,4],[U+300,5.5],[I+150,4],[I+410,6],[G+128,3.4],[G+330,4.2],[G+500,3.4],[F+372,3.6],[V+236,4.6],[V+470,4],[E+52,6.5],[E+172,9],[E+300,12],[E+424,15],[O+262,6],[S3+122,3.6],[M+170,3.6],[M+436,3.4]].map(([s,h])=>{const g=h<6?.85:1.12,len=h/g+3;return{s,h,g,len}});
 const near=(s,a,b)=>LIPS.find(q=>s>q.s-a&&s<q.s+q.len+b);
 // ---------- how steep it is. between the lips every part has its own mean, with rolls of some fifty metres in it
-const MEAN=read([[GATE,.17],[R+60,.21],[U-60,.21],[U+40,.33],[LIP1-90,.33],[LIP1-50,.20],[LIP1,.20],[LAND1,.27],[LAND1+80,.24],[I+110,.26],[G,.26],[G+100,.27],[F,.26],[F+60,.27],[V-40,.26],[V+40,.23],[E-20,.23],[E+30,.25],[O,.27],[O+80,.29],[LIP2-90,.28],[LIP2-50,.20],[LIP2,.20],[LAND2,.27],[LAND2+70,.22],[LIP3-50,.20],[LIP3,.20],[LAND3,.27],[LAND3+80,.23],[M+300,.23],[FINISH-190,.17],[FINISH-90,.15],[FINISH-30,.012],[FINISH-8,0],[FINISH+400,0]]);
+const MEAN=read([[GATE,.17],[R+60,.21],[U-60,.21],[U+40,.33],[LIP1-90,.33],[LIP1-50,.20],[LIP1,.20],[LAND1,.34],[LAND1+90,.34],[I+110,.26],[G,.26],[G+100,.27],[F,.26],[F+60,.27],[V-40,.26],[V+40,.23],[E-20,.23],[E+30,.25],[O,.27],[O+80,.29],[LIP2-90,.28],[LIP2-50,.20],[LIP2,.20],[LAND2,.35],[LAND2+95,.36],[LIP3-50,.20],[LIP3,.20],[LAND3,.35],[LAND3+100,.36],[LAND3+150,.24],[M+300,.23],[FINISH-190,.17],[FINISH-90,.15],[FINISH-30,.012],[FINISH-8,0],[FINISH+400,0]]);
 const ROLL=read([[GATE,0],[R+50,.05],[U,.05],[U+60,.07],[LIP1-90,.05],[LIP1-50,0],[LAND1+80,0],[LAND1+130,.07],[G,.06],[G+80,.085],[F,.07],[V,.05],[E,.03],[O,.07],[LIP2-90,.05],[LIP2-50,0],[LAND2+70,0],[LAND2+100,.04],[LIP3-60,0],[LAND3+80,0],[LAND3+130,.07],[FINISH-190,.05],[FINISH-110,0]]);
 const flying=s=>FLIGHTS.some(f=>s>f.lip&&s<f.land);
 const grade=s=>{let g=MEAN(s)*.81+ROLL(s)*(sin(s/8.7+1.3*sin(s/61))*.75+.45*sin(s/19.3+2));for(const q of LIPS){if(s<q.s-30||s>q.s+q.len+64)continue;
@@ -38,9 +39,9 @@ const grade=s=>{let g=MEAN(s)*.81+ROLL(s)*(sin(s/8.7+1.3*sin(s/61))*.75+.45*sin(
 export const slope=(s,g)=>s>FINISH-8?0:s<GATE-12||flying(s)?g:s<GATE+20?mix(g,grade(max(s,GATE)),sst(GATE-12,GATE+20,s)):grade(s);
 // the ride pulls 2.9 times as hard as a real slope does (game.js): a part of it is taken back, m/s2. steep places stay the quick ones, and a face as steep as a wall counts as a steep slope and no more
 const EVEN=.165,AT=.29,KEEP=.42;
-export const hold=(s,g,u)=>{if(s<GATE||flying(s))return 0;const e=min(EVEN+KEEP*(g-AT),.30),k=min(sst(GATE,GATE+30,s),1),q=forkAt(s),quick=q&&u*q.quick>4?sst(q.from,q.from+20,s)*(1-sst(q.to-15,q.to+10,s)):0;return k*(9.81*2.9*max(0,g-e)-1.7*quick)};
+export const hold=(s,g,u)=>{if(s<GATE||flying(s))return 0;const e=min(EVEN+KEEP*(g-AT),.30),k=min(sst(GATE,GATE+30,s),1),q=forkAt(s),quick=q&&u*q.quick>4?sst(q.from,q.from+20,s)*(1-sst(q.to-15,q.to+10,s)):0;return k*(9.81*2.9*max(0,g-e)-1.7*quick*(q?.quick||1))};
 // ---------- forks: something that stands in the middle, a high side on the left with a jump, a quick one on the right. isle: how wide that is, half of it. what: i ice, t trees
-export const FORKS=[{from:I+240,to:I+376,nose:I+234,isle:3.4,left:-10.4,right:10.2,room:6,quick:1,what:'i'},{from:F+128,to:F+318,nose:F+124,isle:3.8,left:-10.6,right:10.4,room:6,quick:1,what:'t'},{from:M+262,to:M+390,nose:M+258,isle:3.4,left:-10.4,right:10.2,room:6,quick:1,what:'t'}];
+export const FORKS=[{from:I+240,to:I+376,nose:I+234,isle:3.4,left:-10.4,right:10.2,room:6,quick:1.7,what:'i'},{from:F+128,to:F+318,nose:F+124,isle:3.8,left:-10.6,right:10.4,room:6,quick:1,what:'t'},{from:M+262,to:M+390,nose:M+258,isle:3.4,left:-10.4,right:10.2,room:6,quick:1,what:'t'}];
 export const forkAt=s=>FORKS.find(f=>s>f.from-60&&s<f.to+20)||null;
 // ---------- how much farther than the road one can ride, to each side
 const WIDER=read([[GATE,0],[GATE+26,4.2],[R+90,3.6],[R+230,4.6],[R+330,3.5],[U-50,3.9],[U+40,6.4],[LIP1-110,6.0],[LIP1-60,5.25],[LIP1,5.25],[LIP1+2,21.25],[LAND1+30,21.25],[LAND1+130,9.5],[I+200,9],[I+320,9.4],[I+404,7.4],[G-10,8.2],[G+80,14.5],[G+470,14.5],[F-10,8.6],[F+60,7.6],[F+118,9.4],[F+318,9.4],[F+350,6.2],[V-10,6.4],[V+60,5.6],[V+260,6.4],[E-30,6],[E+40,7.4],[O-40,7.4],[O+30,4.9],[LIP2-120,4.9],[LIP2-60,5.25],[LIP2,5.25],[LIP2+2,21.25],[LAND2+30,21.25],[LAND2+110,8.4],[LIP3-60,7],[LIP3-24,5.25],[LIP3,5.25],[LIP3+2,21.25],[LAND3+30,21.25],[LAND3+130,10],[M+230,9],[FINISH-170,9.5],[FINISH-60,13],[FINISH+300,15]]);
@@ -52,7 +53,7 @@ const PIPE=read([[U-20,0],[U+50,1],[LIP1-110,1],[LIP1-62,0],[I+390,0],[O-10,0],[
 export const across=(s,u)=>{const p=PIPE(s),h=HUMP(s),a=abs(u);if(p<=0&&h<=0)return[0,0];const x=max(0,a-3.6),H=half(s),k=.105*(6.4/max(4.4,H-3.6))**2;return[p*k*x*x-h*.011*u*u,(p*2*k*x-h*.022*a)*sign(u)]};
 // ---------- the ground under the line of a flight: the cliff, scree, a gentle floor, then a slope that comes up to the line where he lands and is just as steep. how long the scree is is found so that the two meet
 const ST=.5,LINE=(()=>{const l=[];for(const f of FLIGHTS){const A=f===FLIGHTS[0]?AIR1:f===FLIGHTS[1]?AIR2:AIR3,o=[];let g0=.20;for(const[n,,g]of A){const m=round(n/ST);for(let i=0;i<m;i++)o.push(g0+(g-g0)*sst(0,1,(i+.5)/m));g0=g}l.push(o)}return l})();
-const FLOORS=FLIGHTS.map((f,q)=>{const line=LINE[q],N=line.length,L=N*ST,S0=L>500?.70:.42,tab=(m)=>{const h=[f.deep];for(let i=0;i<N;i++){const x=i*ST,low=mix(S0,m,sst(20,L*.30,x)),g=mix(low,.27,sst(L-190<L*.4?L*.4:L-190,L-70,x));h.push(h[i]+(g-line[i])*ST)}return h};let a=-.4,b=.6;for(let i=0;i<50;i++){const c=(a+b)/2;tab(c).at(-1)>0?b=c:a=c}return tab((a+b)/2)});
+const FLOORS=FLIGHTS.map((f,q)=>{const line=LINE[q],N=line.length,L=N*ST,S0=L>500?.70:.34,tab=(m)=>{const h=[f.deep];for(let i=0;i<N;i++){const x=i*ST,low=mix(S0,m,sst(20,L*.30,x)),g=mix(low,.27,sst(L-190<L*.4?L*.4:L-190,L-70,x));h.push(h[i]+(g-line[i])*ST)}return h};let a=-.4,b=.6;for(let i=0;i<50;i++){const c=(a+b)/2;tab(c).at(-1)>0?b=c:a=c}return tab((a+b)/2)});
 // how it comes out there: m, the slope of the floor. where it is negative the flight is too short for so deep a cliff
 export const drop=s=>{for(let q=0;q<FLIGHTS.length;q++){const f=FLIGHTS[q];if(s<=f.lip||s>=f.land)continue;const x=(s-f.lip)/ST,h=FLOORS[q],i=min(h.length-2,floor(x));return max(0,mix(h[i],h[i+1],x-i))}return 0};
 // ---------- jumps somebody built, side hits, roofs to ride over
@@ -66,7 +67,7 @@ const nearJump=(s,a,b)=>JUMPS.some(q=>s>q.s-a&&s<q.s+q.len+b),open=s=>!near(s,24
 export const WIDE=1,HALF=2.7;
 export const GATES=(()=>{const l=[],g=(s,u,col,way=0)=>l.push({s,u,w:HALF,col,way}),m=(s,u,way=0)=>l.push({s,u,way,mark:true});m(GATE+4,0);let o=-1;
   // [from, to, how far apart, how far out to the sides]
-  for(const[a,b,d,w]of[[R+62,U-20,47,1.6],[U+40,LIP1-80,52,2.2],[I+66,I+150,44,2.6],[G+40,F-24,46,5.2],[F+36,F+100,40,2.4],[V+20,E-20,47,2.2],[E+20,O-20,40,2.0],[O+24,LIP2-70,50,1.8],[S3+60,LIP3-50,44,2.0],[M+60,FINISH-60,46,3.0]])for(let s=a,i=0;s<b;s+=d,i++){if(FORKS.some(f=>s>f.from-30&&s<f.to+32))continue;o=-o;const u=o*w*(.72+.5*hash(i,a));open(s)&&!nearJump(s,18,40)&&plain(s,1.9)?g(s,u,o>0?'R':'B'):m(s,u*.35)}
+  for(const[a,b,d,w]of[[R+62,U-20,47,1.6],[U+40,LIP1-80,52,2.2],[I+66,I+150,44,2.6],[G+40,F-24,46,5.2],[F+36,F+100,40,2.4],[V+20,E-20,47,2.2],[E+20,O-20,40,2.0],[O+24,LIP2-70,50,1.8],[S3+60,LIP3-50,44,2.0],[M+60,FINISH-60,46,3.0]])for(let s=a,i=0;s<b;s+=d,i++){if(FORKS.some(f=>s>f.from-30&&s<f.to+32))continue;o=-o;const u=o*w*(.72+.5*hash(i,a));open(s)&&!nearJump(s,18,56)&&plain(s,1.9)?g(s,u,o>0?'R':'B'):m(s,u*.35)}
   for(const f of FORKS){m(f.from-26,0);for(const[c,k]of[['B',-1],['O',1]]){const u=k<0?f.left:f.right;m(f.from+14,u,k);for(let s=f.from+36,i=0;s<f.to-14;s+=44,i++){const x=u+(i%2?1:-1)*(k<0?.7:1.6);open(s)&&!JUMPS.some(q=>abs(q.u-u)<3&&s>q.s-12&&s<q.s+q.len+44)&&plain(s,1.9)?g(s,x,c,k):m(s,k<0?u:x,k)}m(f.to+4,u*.74,k)}m(f.to+40,0)}
   for(const f of FLIGHTS){m(f.lip-30,0);m(f.lip,0);m(f.land+44,0)}m(FINISH-20,0);m(FINISH+60,0);return l.sort((a,b)=>a.s-b.s)})();
 // ---------- what stands in the way: t a tree, r a rock, i a block of ice, s the sign of a fork. size: 1 is a spruce of 5.6 m, a boulder of 1.4 m, a block of 2 m. where it could not be seen in time it is left out
@@ -76,8 +77,8 @@ export const BLOCKS=(()=>{const B=(k,s,u,size=1)=>({k,s,u,size,r:k==='t'?.30:k==
   // the rest at the sides, now left, now right, never within 2.6 m of the line one rides. [from, to, how far apart, what]
   for(const[a,b,d,k]of[[R+60,U-30,58,'r'],[I+60,G-20,34,'i'],[G+30,F-10,37,'r'],[F+20,V-20,21,'t'],[E+30,O-20,52,'r'],[S3+50,LIP3-40,40,'t'],[M+50,FINISH-90,30,'t']])for(let s=a,i=0;s<b;s+=d*(.8+.4*hash(i,a+3)),i++){const H=half(s),o=i%2?1:-1,z=k==='r'?.9+.5*hash(i,a):k==='i'?.7+.6*hash(i,a):.8+.5*hash(i,a),q=B(k==='t'&&hash(i,a+9)<.2?'r':k,s,o*(H-1.5-min(3.2,H*.22)*hash(i,a+5)),z);if(FORKS.some(f=>s>f.from-24&&s<f.to+14)||!open(s)||nearJump(s,14,44)||!plain(s,q.hi)||[-1,1].some(w=>abs(q.u-line(s,w))<q.r+2.35))continue;l.push(q);if(k==='t'&&hash(i,a+7)<.5&&plain(s+4,3))l.push(B('t',s+4,o*(abs(q.u)+.9),.7+.4*hash(i,a+8)))}
   return l.sort((a,b)=>a.s-b.s)})();
-// ---------- what one flies between, as the wing's pilot aims at it: at, u, w half the way through, y over the line, hi how high it is. stacks and an arch of rock stand there (build/peak/mount.mjs)
-export const ARCHES=[[LIP1,LAND1,[.24,.44,.62,.80]],[LIP2,LAND2,[.26,.46,.64,.80]],[LIP3,LAND3,[.42,.72]]].flatMap(([a,b,l],q)=>l.map((x,i)=>({at:a+(b-a)*x,u:[0,-6,6,-3][i]*(q%2?-1:1),w:9.5,y:0,hi:11,of:q,i})));
+// ---------- what one flies between, as the wing's pilot aims at it: at, u, w half the way through, y over the line, hi how high it is over that. the first of a long flight is an arch of rock, so wide and high that a wing which glides far still goes through it; then pairs of rock with nothing between their heads (open), and last a gate of timber (build/peak/plant.mjs)
+export const ARCHES=[[LIP1,LAND1,[.24,.44,.62,.80]],[LIP2,LAND2,[.26,.46,.64,.80]],[LIP3,LAND3,[.42,.72]]].flatMap(([a,b,l],q)=>l.map((x,i)=>({at:a+(b-a)*x,u:[0,-6,6,-3][i]*(q%2?-1:1),w:9.5,y:0,...(i===0&&q<2?{w:16,hi:27}:i===l.length-1?{hi:11}:{hi:14+6*i,open:true}),of:q,i})));
 // ---------- ice and powder (snowkind.js): [middle, metres right, half its length, half its width].   lanes of powder: [from, to, side, metres of it]
 export const KINDS={ice:[[U+190,-1.8,20,2.6],[U+420,2.0,19,2.6],[I+100,-4.6,19,2.8],[I+308,10.2,44,2.6],[F+230,10.6,70,2.1],[V+170,2.6,20,2.4],[V+420,-3.0,19,2.4],[O+110,-2,18,2.6],[O+360,1.8,22,2.8],[M+110,4.4,19,2.9],[FINISH-120,-4,22,3.2]],tongues:[[R+200,3.6,16,2.0],[I+86,4,15,2.2],[G+190,-9,26,3.4],[G+302,3,17,2.4],[G+452,-9.5,22,3],[F+80,4,14,2],[E+110,-4,16,2.2],[E+246,4,16,2.2],[M+60,-5,16,2.6]],wide:[[GATE+40,U-20,.2],[G+40,F-20,4.6]]};
 // walls cut through the snow beside the way: from, to, side (+ right), how high. told once for the bake (site) and for the ride (peak-side.js)
