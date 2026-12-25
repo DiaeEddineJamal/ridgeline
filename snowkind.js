@@ -19,13 +19,15 @@ const lines=()=>{const p=new Path(),{GATE:G,LIP:E,LAND:L}=RUN,ice=[],lanes=[],be
 const told=(bends,ice,lanes,put,clear)=>{const K=RUN.KINDS;for(const{a,b,o}of bends){const W=(RUN.wider?.((a+b)/2)||0)+EDGE;lanes.push([a-22,b+16,o,W*.46])}for(const q of K.ice)if(clear(q[0],q[2])||abs(q[1])-q[3]>3.6)ice.push(q);for(const[a,b,w]of K.wide)for(const o of[-1,1])lanes.push([a,b,o,3+w]);return{ice,lanes,tongues:K.tongues}};
 // how much ice and how much powder. n makes their outlines ragged, along the course more than across it
 const patch=(q,s,u,n)=>{const x=(s-q[0])/q[2],y=(u-q[1]-.9*sin((s-q[0])/q[2]*1.9))/q[3],r=hypot(x,y);return r>1.7?0:sst(-.10,.14,1-r+.34*n)};
-const work=(P,s,u,wide)=>{const a=abs(u),D=RUN.drop?.(s)||0,floor_=flightAt(s)?sst(.25,1.8,D):0;if(floor_>=1||a>wide+3)return[0,1];
+// the floor of a valley under a flight is ridden by whoever comes down early or lets go of the wing: a lane as wide as three pistes lies packed down its middle, soft snow only at its sides, so that nobody crawls there. LANE: half its width, metres
+const LANE=11.5,valley=(s,u)=>sst(-1.1,1.3,abs(u-1.8*sin(s/47))-LANE-2.6*fbm(s/23+7,u/9+31,3));
+const work=(P,s,u,wide)=>{const a=abs(u),D=RUN.drop?.(s)||0,below=flightAt(s)?sst(.25,1.8,D):0,floor_=below?below*valley(s,u):0;if(below>=1)return[0,floor_];if(a>wide+3)return[0,1];
   const n=fbm(s/11,u/3.2+17,3),m=fbm(s/19+40,u/7+sign(u)*9,3);let ice=0,loose=0;for(const q of P.ice)if(abs(s-q[0])<q[2]*1.8)ice=max(ice,patch(q,s,u,n));for(const q of P.tongues)if(abs(s-q[0])<q[2]*1.8)loose=max(loose,patch(q,s,u,m));
   // the lane along the edge: two to three metres, wide inside a bend. at the run-out of the flight, where all is as wide as the valley, it keeps to its edge
   let take=2.3+1.5*m;for(const[f,t,o,w]of P.lanes)if(o===sign(u))take=max(take,mix(0,w+1.2*m,sst(f,f+26,s)*(1-sst(t-26,t,s))));loose=max(loose,sst(wide-take-.45,wide-take+.55,a)*sst(RUN.GATE+14,RUN.GATE+40,s));
   // a ramp, the way up to it and where one comes down stay groomed, or nobody could tell what he lands on
   for(const r of RUN.RAMPS||[]){const k=sst(r.s-26,r.s-14,s)*(1-sst(r.s+r.len+22,r.s+r.len+36,s))*(1-sst(r.w+.4,r.w+1.6,a));ice*=1-k;loose*=1-k}
-  ice*=1-sst(wide-.9,wide-.2,a);loose=max(loose*(1-ice),floor_);return[ice*(1-floor_),loose]};
+  ice*=1-sst(wide-.9,wide-.2,a);loose=max(loose*(1-ice)*(1-below),floor_);return[ice*(1-below),loose]};
 let T=null;
 // S0: its first metre, n: how many of them, d: ice and loose of every point, one row of 121 for every ds metres
 export const table=()=>{if(T?.run===RUN)return T;if(!RUN.GATE)return null;const S0=floor(RUN.GATE)-2,n=ceil((FINISH+130-S0)/ALONG),d=new Float32Array(n*ROWS*2),P=lines();for(let i=0;i<n;i++){const s=S0+i*ALONG,wide=(RUN.wider?.(s)||0)+EDGE;for(let j=0;j<ROWS;j++){const[a,b]=s<RUN.GATE?NIL:work(P,s,j*DU-WIDE,wide);d[(i*ROWS+j)*2]=a;d[(i*ROWS+j)*2+1]=b}}return T={run:RUN,S0,ds:ALONG,n,d,...P}};
@@ -53,4 +55,6 @@ const f1=x=>x.toFixed(1);
 // kind_(s and u, how much one dot covers): the same as snowAt, x: ice, y: loose, z, w: how the loose snow rises across and along
 export const KIND=()=>{const t=table();return/*wgsl*/`
 fn kind_(su:vec2f,px:f32)->vec4f{let x=clamp((su.x-${f1(t.S0)})/${f1(ALONG)},0.,${f1(t.n-1)});let k=floor(x/${f1(STRIP)});let y=clamp(su.y/${f1(DU)}+${f1(WIDE/DU)},0.,${f1(ROWS-1)});return textureSampleLevel(tSea,sW,(vec2f(x-k*${f1(STRIP)},y+k*${f1(ROWS+3)})+1.5)/f32(textureDimensions(tSea).x),i32(textureNumLayers(tSea))-1,clamp(log2(max(px,1e-3)),0.,3.))*step(${f1(RUN.GATE)},su.x);}
+// how wild the snow looks at su, deep: as the land says. on the floor of a valley the packed lane down the middle is none of that
+fn wilds_(su:vec2f,deep:f32)->f32{if(${flights().map(f=>`(su.x>${f1(f.lip)}&&su.x<${f1(f.land)})`).join('||')||'false'}){return deep*smoothstep(.12,.80,kind_(su,.5).y);}return deep;}
 `};
