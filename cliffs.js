@@ -60,11 +60,12 @@ ${looks>2?` if(e<.035){let w=smoothstep(.035,.010,e);l*=mix(1.,lum3(gd(2,uv/1.13
 `;
 const WALL=(c,looks)=>/*wgsl*/`
 fn crags_(P:vec3f,G:vec3f,V:vec3f,l:vec4f,hor:f32,T:vec3f,a:vec2f,b:vec2f,d:f32,j:f32,ao:f32,ge:f32,rub:f32,uv:vec2f,ga:vec2f,gb:vec2f)->array<vec3f,2>{let px=d*F.cR.w*F.cF.w;var r:Crag;if(rub>.02){r=scree_(P,G,uv,ga,gb);}else{r=crag_(P,G,hor,T,a,b,px,1.,ge);}let L=F.sun.xyz;let E=F.sunE.rgb;let N=r.n;
- let sh=shadowW(P,G,j,${looks>1?6:4},l.w)*carS(P)*looS(P);let un=under(P,G);let sr=shadowR(P,N,vec2f(j*64.,j*37.)).x*bodS(P)*pressed(un);let s=sh*sr;let wet=F.wx[1].x;let alb=r.alb*mix(1.,.62,wet);
+ let sh=shadowW(P,G,j,${looks>1?6:4},l.w)*carS(P)*looS(P);let un=under(P,G);let sr=shadowR(P,N,vec2f(j*64.,j*37.)).x*bodS(P)*pressed(un);let s=sh*sr;let wet=F.wx[1].x;let nt=smoothstep(.15,1.,F.wx[3].y);let alb=mix(r.alb,vec3f(lum3(r.alb))*vec3f(1.02,1.,.97),.70*nt)*mix(1.,.62,wet);   // eyes see little colour by moonlight
+
  let open=sat(lum3(l.rgb)/up0());let li=lift(l.rgb,P);let dir=${looks>1?'clamp(lum3(env(N,0))/max(lum3(env(G,0)),1e-5),.45,1.8)':'(.80+.30*N.z)'};
  // what the sunny road and the slope across it throw back up at the wall, most at what leans over
- let back=E*max(L.z,0.)/PI*${v3([.27,.215,.150])}*(.50-.42*N.z)*(.25+.75*sqrt(open))*${f(c.bounce)};
- let oc=r.ao*ao*mix(un,1.,.72*s)*looAO(P,G);let am=alb*(mix(li,vec3f(lum3(li))*vec3f(1.12,1.,.86),.62)*dir*facing(N.z)*(1.+.35*(1.-s))+back)*oc;
+ let back=E*max(L.z,0.)/PI*${v3([.27,.215,.150])}*(.50-.42*N.z)*(.25+.75*sqrt(open))*${f(c.bounce)}*(1.-.65*smoothstep(.01,.11,F.wx[3].y)*(1.-nt)-.97*nt);
+ let oc=r.ao*ao*mix(un,1.,.72*s)*looAO(P,G);let am=alb*(mix(li,vec3f(lum3(li))*mix(vec3f(1.12,1.,.86),vec3f(.90,.98,1.12),nt),.62)*dir*mix(facing(N.z),vec3f(1.),nt)*(1.+.35*(1.-s))+back)*oc;
  let nv=max(dot(N,V),.04);let rg=mix(.86,.42,wet);let ev=envR(reflect(-V,N),rg)*envB(vec3f(.035),rg,nv)*open*oc*.75;
  var o:array<vec3f,2>;o[1]=am+ev;o[0]=(alb/PI*sat(dot(N,L))${looks>1?'+sunSpec(N,V,L,rg,vec3f(.035))':''})*E*s*mix(1.,ao,.35)+o[1];return o;}
 `;
@@ -84,7 +85,7 @@ export const crag=(label,s,{road,lv}={})=>{const c=ROCKS[road];if(label!=='world
   // the land behind: where it is as steep as a wall, and the rocks in the sea
   swap('fn vn3(p:vec3f)->f32',BEDS(c)+PAINT(c,looks)+WALL(c,looks)+'fn vn3(p:vec3f)->f32');
   const far=(px)=>`let ex_=abs(G.y)<abs(G.x);let vx=dpdx(P)*F.cF.w;let vy=dpdy(P)*F.cF.w;let h_=select(P.x,P.y,ex_);let T_=select(vec3f(1.,0.,0.),vec3f(0.,1.,0.),ex_);let a_=vec2f(select(vx.x,vx.y,ex_),-vx.z);let b_=vec2f(select(vy.x,vy.y,ex_),-vy.z);`;
-  swap(' // on the rocks in the sea birds',` ${far()}{let st_=1.-G.z+(n2-.5)*.10;let ck_=select(smoothstep(${f(c.from[0]+.02)},${f(c.from[1]+.06)},st_)*(1.-.75*veg)*smoothstep(3400.,1500.,d),0.,stk);if(ck_>.01){let r=crag_(P,G,h_,T_,a_,b_,px,mix(1.,3.,smoothstep(250.,1200.,d)),1.);alb=mix(alb,r.alb*r.ao*.95,ck_*(1.-.85*cr.x));N=normalize(mix(N,r.n,ck_));rock=max(rock,ck_);cr*=1.-ck_*.5;}}
+  swap(' // on the rocks in the sea birds',` ${far()}{let st_=1.-G.z+(n2-.5)*.10;let ck_=select(smoothstep(${f(c.from[0]+.05)},${f(c.from[1]+.12)},st_)*(1.-.75*veg)*smoothstep(3400.,1500.,d),0.,stk);if(ck_>.01){let r=crag_(P,G,h_,T_,a_,b_,px,mix(1.,3.,smoothstep(250.,1200.,d)),1.);alb=mix(alb,r.alb*r.ao*.95,ck_*(1.-.85*cr.x));N=normalize(mix(N,r.n,ck_));rock=max(rock,ck_);cr*=1.-ck_*.5;}}
  // on the rocks in the sea birds`);
   if(road==='coast'){const a=s.indexOf('  // beds of harder and softer stone, tilted,'),b=s.indexOf('  alb=mix(alb,vec3f(.42,.40,.36)*(.75+.5*n3),.65*',a);if(a<0||b<0)throw new Error('cliffs: no rocks in the sea');
     s=s.slice(0,a)+`  // beds as in the walls beside the road, as many times larger as the rock is high (cliffs.js)
