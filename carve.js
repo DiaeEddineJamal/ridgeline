@@ -62,7 +62,7 @@ export class Carve{
 export const carver=(g,dodge)=>{const P=g.path,v=g.v,s=g.s,z=g.zeal??.72,H=RHW+extra(s),L=min(H-2.1,6),C=g.edge,w=C?C.way:asin(clamp(g.vu/max(v,1),-.98,.98));
   let km=0;for(let a=0;a<v*2.2;a+=5){const k=P.at(s+a).k;if(abs(k)>abs(km))km=k}
   const far=max(8,v*.62),swing=mix(4.2,.55,z)*(1-sst(.004,.014,abs(km)))*sst(0,60,s-RUN.GATE)*(RUN.LIP&&s<RUN.LIP?sst(8,75,RUN.LIP-s):1);
-  const line_=x=>{const k=P.at(x).k,b=sst(.004,.016,abs(k));let a=mix(0,sign(k)*L*.62,b)+swing*sin(TAU*x/88);if(g.aside)a=g.aside(a,b);if(dodge)a=dodge(g,a);if(g.keep)a=g.keep(a);return clamp(a,-L,L)},line=line_(s+far),to=atan2(line-g.u,far);
+  const line_=x=>{const k=P.at(x).k,b=sst(.004,.016,abs(k));let a=clamp(mix(0,sign(k)*L*.62,b)+swing*sin(TAU*x/88),-L,L);if(g.aside)a=g.aside(a,b);if(dodge)a=dodge(g,a);if(g.keep)a=g.keep(a);return clamp(a,.9-H,H-.9)},line=line_(s+far),to=atan2(line-g.u,far);
   // the turn that takes him there, with the bend of the piste itself, and what he has to give to have it: the board turns back by itself
   const k=P.at(s+v*.16).k,S=snowAt(s+v*.3,g.u),need=2*sin(near(to-w))/far*v*1.15+k*v*cos(w),W=Carve.turn(v,g.tuck);let steer=clamp((need*(BITE+BACK)/BITE+.3*sin(w))/W,-1,1);
   // too fast for a bend that comes: up on the board, and if that is not enough, across with it
