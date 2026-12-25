@@ -32,7 +32,8 @@ const STILL=98,SLOW=102,FAST=110,REST=[-.225,-.18],FOLLOW=[.66,.62],LEVEL=25*PI/
 // two cameras in one, w: how much of the second. on the way from one to the other it goes over his head and not through his back
 const blend=(a,b,w,over=0)=>{if(w<=0)return a;if(w>=1)return b;const o=over*4*w*(1-w),c=a.c.map((x,i)=>mix(x,b.c[i],w)+(i===2?o:0)),F=nrm(a.F.map((x,i)=>mix(x,b.F[i],w))),U0=nrm(a.U.map((x,i)=>mix(x,b.U[i],w))),R=nrm(cross(F,U0));return{...a,c,F,R,U:cross(R,F),fov:2*atan(mix(tan(a.fov*PI/360),tan(b.fov*PI/360),w))*360/TAU}};
 export class Eyes{
-  constructor(){this.near=new Near();this.fresh()}
+  // less: so many degrees narrower, for a weak graphics card: a wide view holds more to draw
+  constructor(less=0){this.less=less;this.near=new Near();this.fresh()}
   fresh(){this.p=null;this.on=false}
   // v: what is shown now. head: where his eyes are on him (right, ahead, up from his feet, in the metres of his body), as he was drawn last. tall: how the window is shaped
   see(v,head,dt,tall){const e=v.look;if(!e){if(this.on){this.fresh();this.near.fresh()}return v.c}this.on=true;let c=v.c;
@@ -58,7 +59,7 @@ export class Eyes{
     // a turn in the air turns the world round him, all the way
     if(e.body){const f=e.flat,[x,w]=e.body,n=nrm(add(add(mul(f.r,x[0]),mul(f.f,x[1])),mul(f.up,x[2]))),c=cos(w),s=sin(w),go=v=>add(add(mul(v,c),mul(cross(n,v),s)),mul(n,dot(n,v)*(1-c)));F=go(F);R=go(R);U=go(U)}
     // as wide as a look through goggles, wider the faster he goes. a narrow window shows less to the sides and not more above
-    this.fov+=(mix(mix(STILL,SLOW,sst(0,15,e.v)),FAST,sst(8,50,e.v))-this.fov)*k(3.6);const wide=clamp(this.fov+gape,60,114);
+    this.fov+=(mix(mix(STILL,SLOW,sst(0,15,e.v)),FAST,sst(8,50,e.v))-this.fov)*k(3.6);const wide=clamp(this.fov+gape-this.less,60,114);
     return{c:P,F,R,U,fov:2*atan(tan(wide*PI/360)*min(1,tall))*360/TAU}}
 }
 // for the shaders of his body: what lies round the eye itself is not drawn, or one would look at the inside of his helmet

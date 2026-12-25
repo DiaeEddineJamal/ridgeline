@@ -346,7 +346,7 @@ async function boot(){
   // which bone each one hangs on
   const UP=M.bones.map(n=>{const k=n.slice(-2),at=/^spine_01/.test(n)?'pelvis':/^spine_02/.test(n)?'spine_01':/^spine_03/.test(n)?'spine_02':/^(neck|clavicle)/.test(n)?'spine_03':n==='head'?'neck_01':/^upperarm_twist|^lowerarm_[lr]/.test(n)?'upperarm'+k:/^upperarm/.test(n)?'clavicle'+k:/^lowerarm_twist|^hand/.test(n)?'lowerarm'+k:/^(index|middle|ring|pinky|thumb)/.test(n)?'hand'+k:/^thigh/.test(n)?'pelvis':/^calf/.test(n)?'thigh'+k:/^foot/.test(n)?'calf'+k:/^ball/.test(n)?'foot'+k:'';return M.bones.indexOf(at)});
   const soft=new Soft(LJ,M,bnd,spots,path,WJ.ns); // light.js: the light round him and the shade of his body
-  const eyes=RUN.GATE?new Eyes():null;
+  const eyes=RUN.GATE?new Eyes(L.name==='low'?8:0):null;
   const HEAD=M.bones.indexOf('head');stats.heads=Array(MOST).fill(null);   // the middle of each helmet in the world, for the names over them
   // the other riders as balls in the world, for a body that falls among them: somebody who lies there as he lies, somebody who rides roughly as he stands
   const there=[],folk=me=>there.filter((q,i)=>q&&i!==me),stood_=(v,which)=>{const S=v.fall?.sim;if(S){const l=S.C.filter(c=>!c.board),a=new Float64Array(l.length*7);l.forEach((c,i)=>a.set([...c.x,c.r,...c.v],i*7));there[which]={P:S.P.slice(),V:S.V.slice(),at:a};return}const m=v.r.m,h=path.at(v.s??v.r.s),V=[Math.sin(h.h)*v.v,Math.cos(h.h)*v.v,-h.g*v.v],up=1-.35*clamp(v.cur?.find(c=>!c.clip)?.w||0,0,1),a=[];for(const[x,y,z,r]of[[0,0,.06,.10],[0,.22,.3,.09],[0,-.22,.3,.09],[0,0,.55,.17],[0,0,.85,.18],[0,.05,1.15*up,.17],[0,.1,1.4*up,.13]])a.push(...[0,1,2].map(i=>m[i]*x+m[4+i]*y+m[8+i]*z+m[12+i]),r,...V);there[which]={P:[m[12],m[13],m[14]+.8],V,at:Float64Array.from(a)}};

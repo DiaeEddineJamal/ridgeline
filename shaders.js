@@ -1144,7 +1144,7 @@ struct SO{@builtin(position) p:vec4f,@location(0) q:vec2f};
 const WIDE=/*wgsl*/`
 // how much longer than the shutter things streak: more so toward the edges, and the more the faster the ride. at the height of the road most, there the speed is felt. above it hardly, or trees and rocks beside the road smear until neither trunk nor mass is left
 // on snow (F.rush.y below nothing: how much of it) it goes by the distance from the middle alone: hardly any where he looks, a lot at the rim. that way speed is felt and everything he steers by stays clear. after Thin Air by Hridya Agrawal (github.com/hridaya423/thinair), used with permission
-fn rim_(u:vec2f)->f32{let d=u-.5;return mix(.26,2.5,smoothstep(.04,.40,dot(d,d)));}
+fn rim_(u:vec2f)->f32{let d=u-.5;return mix(.26,2.2,smoothstep(.04,.40,dot(d,d)));}
 fn wide_(u:vec2f)->f32{let k=smoothstep(.48,.74,u.y);let on=clamp(-F.rush.y,0.,1.);let road=1.+F.rush.w*mix(.12,1.,k)+F.rush.x*mix(.12,.62,k)*smoothstep(select(F.rush.y,.24,on>0.),F.rush.z,length((u-vec2f(.5,.46))*vec2f(1.,.72)));return mix(road,rim_(u),on);}
 `;
 export const POST=/*wgsl*/`${WIDE}
