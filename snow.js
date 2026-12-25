@@ -13,7 +13,7 @@ const TOOTH=.052;     // from ridge to ridge of what the groomer leaves
 const OLDSNOW=vec3f(.885,.885,.885);const NEWSNOW=vec3f(.930,.925,.915);
 struct Snow{alb:vec3f,n:vec3f,soft:vec3f,rough:f32,open:f32,sun:f32,glint:vec3f,hole:f32}; // hole: 0 on top to 1 at the bottom of a deep track
 // low sun is gold on snow and the open sky blue, a good deal more so than the film lets through: it takes half of every blue away
-const GOLD=vec3f(1.17,.995,.64);const BLUE=vec3f(.55,.92,1.90);
+const GOLD=vec3f(1.12,.995,.76);const BLUE=vec3f(.65,.93,1.68);
 
 fn tn_(v:vec2f)->vec2f{return vec2f(v.x*.62-v.y*.785,v.x*.785+v.y*.62);}fn bk_(v:vec2f)->vec2f{return vec2f(v.x*.62+v.y*.785,v.y*.62-v.x*.785);}
 fn still_(v:vec2f,a:f32,b:f32)->vec2f{return v*smoothstep(a,b,length(v));}

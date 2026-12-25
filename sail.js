@@ -147,7 +147,7 @@ fn gone(o:VO)->bool{let d=distance(F.cam.xyz,o.w);if(SL[u32(o.sd.x+.5)].col[0].w
 // e, f: how much of it one dot covers
 fn dye(n:u32,u:f32,c:f32,top:bool,e:f32,f:f32)->vec3f{let S=SL[n];let x=c+.34*abs(u);var k=mix(S.col[0].rgb,S.col[1].rgb,smoothstep(.40-e,.40+e,x)*smoothstep(.62+e,.62-e,x));k=mix(k,S.col[2].rgb,smoothstep(.62-e,.62+e,x)*smoothstep(.72+e,.72-e,x));
  if(!top){let q=vec2f(u*ROUND*ARC,(c-.36)*CHORD);let r=length(q);let bars=smoothstep(-.1,.1,sin(q.y*26.)+.55+q.y*1.3);k=mix(k,S.col[2].rgb,smoothstep(.52+f,.52-f,r)*max(bars,step(q.y,0.)));}return k;}
-@fragment fn fsSail(o:VO)->FO{if(gone(o)){discard;}let n=u32(o.sd.x+.5);let V=normalize(F.cam.xyz-o.w);let L=F.sun.xyz;let E=F.sunE.rgb;near_(F.brd.x,.5);let u=o.a.x;let c=o.a.y;let s=o.a.z;let P=o.w;let fr=frameOf(P,normalize(o.n),vec2f(u,c));
+@fragment fn fsSail(o:VO)->FO{if(gone(o)||distance(F.cam.xyz,o.w)<2.4){discard;} /* whoever flies into the wing of another one looks through it */let n=u32(o.sd.x+.5);let V=normalize(F.cam.xyz-o.w);let L=F.sun.xyz;let E=F.sunE.rgb;near_(F.brd.x,.5);let u=o.a.x;let c=o.a.y;let s=o.a.z;let P=o.w;let fr=frameOf(P,normalize(o.n),vec2f(u,c));
  var N=normalize(o.n);let small=o.a.w>.5;var alb=SL[n].col[2].rgb;var dark=0.;var seam=0.;var thick=0.;let cell=(u*.5+.5)*CELLS;let f=fract(cell);let px=max(fwidth(cell),1e-4);let e1=max(fwidth(c+.34*abs(u)),.004);let e2=max(fwidth(length(vec2f(u*ROUND*ARC,(c-.36)*CHORD))),.004);
  if(!small){alb=dye(n,u,c,s>.5,e1,e2);let near=1.-smoothstep(.12,.5,px);let rib=min(f,1.-f);
   // round between two ribs, puckered along the stitches, a little crumpled everywhere. finer than a dot it is left out
