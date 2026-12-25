@@ -50,23 +50,23 @@ export const posed=(l,g)=>{const B=g.feel.snow;if(B?.body&&!g.crash)l.stand=B.bo
 // What drives what: the lean of the ride tips the board first, the hips follow it, the back follows the hips, the arms come last. So he comes over his board from the feet up, and never as one stiff pole
 // how each edge is ridden, for a whole turn. all angles in radians.   shin: how far the shins stand forward over the toes, against the board: a boot gives way about thirty degrees and no more, and on the heels its back holds the calf. knee: how far the knees are bent. hip, back: how much of the lean pelvis and chest join in, so the back stays the more upright of the two. bow, fold: pelvis and chest bent forward over the thighs. open: chest turned toward the way he goes
 const RIDE={tip:1.28,shin:.44,knee:1.12,bow:.20,fold:.44,open:.76},
-  TOES={shin:.02,knee:.14,hip:.76,back:.42,bow:-.12,fold:-.15,open:-.14,P:[-.03,.02,-.08,0,0,.05,0],Q:[.04,-.12,.10,-.15,-.2,-.1,0]},
+  TOES={shin:.02,knee:.14,hip:.76,back:.38,bow:-.16,fold:-.19,open:-.14,P:[-.03,.02,-.08,0,0,.05,0],Q:[.04,-.12,.10,-.15,-.2,-.1,0]},
   HEELS={tip:.88,shin:-.10,knee:.04,hip:.52,back:.34,bow:.02,fold:.10,open:.08,P:[-.02,.14,.16,-.05,.10,-.1,0],Q:[.02,.27,.17,-.05,.15,-.1,0]};
 // shin and thigh as they are seen from ahead, metres: a little less than they are long, for his feet stand apart
 const SHIN=.428,THIGH=.402;
 // hands, from the shoulders (as in hang.js). LOOSE: slow and easy, READY: at speed, TUCK: folded up, OVER: with the board across, SOFTLY: in deep snow, DROP, CATCH: what they do when he comes down, first and then
 const LOOSE=[.17,.20,-.36,.95,-.25,1.25,.25,.23,.08,-.36,.95,-.35,1.25,.25],READY=[.19,.27,-.28,.80,-.15,1.10,.28,.30,.12,-.25,.80,-.30,1.10,.28],TUCK=[.10,.44,-.02,.80,-.05,1.15,.55,.10,.31,-.16,.80,-.45,1.25,.50],OVER=[.26,.28,-.10,.55,.0,.95,.2,.32,.20,-.10,.55,-.1,.95,.2],
   HANDS=['P','Q'].flatMap(k=>'xyzefmg'.split('').map(c=>at[k+c]));
-// how fast a person moves at most: legs and back tipping, radians a second, and hips up and down, metres a second
-const QUICK={legs:3.1,back:2.5,knee:4.2};
+// how fast a person moves at most: board, legs and back tipping, radians a second, and hips up and down, metres a second
+const QUICK={board:4.6,legs:2.8,back:2.4,knee:4.2};
 // a spring that is never quicker than most
 const go=(o,goal,f,z,most,dt)=>{const n=max(1,Math.ceil(dt*150)),h=dt/n,w=2*PI*f;for(let i=0;i<n;i++){o.v=clamp(o.v+(w*w*(goal-o.x)-2*z*w*o.v)*h,-most,most);o.x+=o.v*h}return o.x};
 export class Body{
-  constructor(){for(const k of['legs','back','shin','knee','y','open','look','hand','bump','float'])this[k]=new_();this.H=new Float64Array(14);this.fresh=true;this.z=null;this.vn=0;this.t=0;this.jar=0;this.even=1}
+  constructor(){for(const k of['board','legs','back','shin','knee','y','open','look','hand','bump','float'])this[k]=new_();this.H=new Float64Array(14);this.fresh=true;this.z=null;this.vn=0;this.t=0;this.jar=0;this.even=1}
   // l: the lean of the ride, radians, right more than 0
-  step(dt,g,t,l,{skew,across,fold,soft,q,since,hard,pre}){const C=g.edge,o=this,H=o.H,n=l/TIP,air=!!g.air,rate=dt>0?(l-(o.was??l))/dt:0;o.was=l;o.t=t;const first=o.fresh;if(first){o.fresh=false;o.legs.x=o.back.x=l;o.shin.x=RIDE.shin;o.knee.x=RIDE.knee;o.open.x=RIDE.open}
+  step(dt,g,t,l,{skew,across,fold,soft,q,since,hard,pre}){const C=g.edge,o=this,H=o.H,n=l/TIP,air=!!g.air,rate=o.rate=(o.rate||0)+((dt>0?(l-(o.was??l))/dt:0)-(o.rate||0))*(1-exp(-16*dt));o.was=l;o.t=t;const first=o.fresh;if(first){o.fresh=false;o.board.x=o.legs.x=o.back.x=l;o.shin.x=RIDE.shin;o.knee.x=RIDE.knee;o.open.x=RIDE.open}
     // the board: over a little before him
-    const lean=l*(l>0?RIDE.tip:RIDE.tip*HEELS.tip)*(1-.22*across);o.roll=lean+clamp(.03*rate,-.08,.08);
+    const lean=l*(l>0?RIDE.tip:RIDE.tip*HEELS.tip)*(1-.22*across);o.roll=go(o.board,lean+clamp(.05*rate,-.13,.13),6,1,QUICK.board,dt);
     const legs=go(o.legs,lean,4.0,.92,QUICK.legs,dt),back=go(o.back,legs,1.9,.90,QUICK.back,dt),e=clamp(legs/TIP/1.2,-1,1),b=clamp(back/TIP/1.2,-1,1),w=e*e*(3-2*min(1,abs(e))),wb=min(1,b*b*(3-2*min(1,abs(b)))),E=e>0?TOES:HEELS,Eb=b>0?TOES:HEELS,k=1-.6*across;
     // the moment between two edges: light, and everything passes over the board. the knees fold there, or he would shoot up out of the one turn and drop into the next: his head goes on nearly level and the board swings through under him
     const cross=sst(.6,2.2,abs(o.legs.v))*(1-sst(.15,.75,abs(e)));o.cross=cross;
