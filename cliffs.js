@@ -36,11 +36,11 @@ fn scree_(P:vec3f,G:vec3f,uv:vec2f,ga:vec2f,gb:vec2f)->Crag{var o:Crag;let t=lum
 fn crag_(P:vec3f,G:vec3f,hor:f32,T:vec3f,a:vec2f,b:vec2f,px:f32,k:f32,ge:f32)->Crag{var o:Crag;let fl=length(G.xy);let q=layer_(P)/k;let h=hor/k;let e=px/k;
  let B=bed_(q,${f(c.T)},11);let n=i32(B.w);let soft=smoothstep(${f(c.mild+.03)},${f(c.mild-.03)},B.z);let s1=smoothstep(.9,.30,e);let s2=smoothstep(.16,.045,e);
  // blocks between joints, in soft beds only a hint of them
- let wj=${f(c.T)}*(.55+1.3*hi_(n,3));let hx=h/wj+hi_(n,5)*7.+.13*(iv_(vec2f(h*.9,q*1.7))-.5)+.05*(iv_(vec2f(h*5.,q*6.))-.5);let ci=floor(hx);let cf=hx-ci;let ed=min(cf,1.-cf)*wj;let id=i32(ci)*13+n*7;let k1=hi_(id,13)-.5;let k2=hi_(id,17)-.5;
- let open_=hi_(i32(select(ci,ci+1.,cf>.5))*13+n*7,19);let gap=.05*open_*open_*iv_(vec2f(h*1.7,q*2.3));let crk=(1.-smoothstep(gap,gap+.025+e*1.3,ed))*min(1.,2.*(gap+.012)/(e+.012))*(1.-.75*soft)*s1*(.18+.82*open_)*mix(.30,1.,ge);   // a wall that has its own ledges needs few drawn ones
+ let wj=${f(c.T)}*(.55+1.3*hi_(n,3));let hx=h/wj+hi_(n,5)*7.${looks>1?`+.13*(iv_(vec2f(h*.9,q*1.7))-.5)+.05*(iv_(vec2f(h*5.,q*6.))-.5)`:'+.09*sin(q*3.1+h)'};let ci=floor(hx);let cf=hx-ci;let ed=min(cf,1.-cf)*wj;let id=i32(ci)*13+n*7;let k1=hi_(id,13)-.5;let k2=hi_(id,17)-.5;
+ let open_=hi_(i32(select(ci,ci+1.,cf>.5))*13+n*7,19);let gap=.05*open_*open_${looks>1?`*iv_(vec2f(h*1.7,q*2.3));let crk`:'*.5;let crk'}=(1.-smoothstep(gap,gap+.025+e*1.3,ed))*min(1.,2.*(gap+.012)/(e+.012))*(1.-.75*soft)*s1*(.18+.82*open_)*mix(.30,1.,ge);   // a wall that has its own ledges needs few drawn ones
 
  // thin beds inside the thick one, each with its foot in the shade and its rim in the light
- let b_=bed_(q+.30*(iv_(vec2f(h*.55,q*.6)+3.)-.5),${f(c.t)},29);let v=b_.x/b_.y;let lin=(1.-smoothstep(.01,.035+e*1.4,b_.x))*(.20+.80*b_.z)*smoothstep(.25,.65,iv_(vec2f(h*.8,b_.w*3.1)))*s2*mix(.55,1.,ge);
+ let b_=bed_(q${looks>1?`+.30*(iv_(vec2f(h*.55,q*.6)+3.)-.5)`:'+.13*sin(h*1.3)'},${f(c.t)},29);let v=b_.x/b_.y;let lin=(1.-smoothstep(.01,.035+e*1.4,b_.x))*(.20+.80*b_.z)${looks>1?`*smoothstep(.25,.65,iv_(vec2f(h*.8,b_.w*3.1)))`:'*.6'}*s2*mix(.55,1.,ge);
  // under a hard bed the soft one stands back: its upper part never sees the sky
  let hang=soft*exp(-(B.y-B.x)/.34)*s1;let foot_=(1.-smoothstep(.0,.16+e,B.x))*(1.-soft)*s1;
  let uv=vec2f(hor,-P.z)/k;let ua=a/k;let ub=b/k;
@@ -50,10 +50,10 @@ ${looks>2?` if(e<.035){let w=smoothstep(.035,.010,e);l*=mix(1.,lum3(gd(2,uv/1.13
 `:''} // which way it leans: every block a little its own way, round at its edges, thin beds round at rim and foot
  let turn_=(k1*.62+sign(cf-.5)*exp(-ed/(.07+e*2.))*.55*s1)*(1.-.6*soft)*mix(.6,1.,ge);let tip=(k2*.30*s1+(smoothstep(.62,1.,v)-smoothstep(.30,0.,v))*.55*s2*(.4+.6*b_.z)+soft*.25)*mix(.7,1.,ge)-hang*.35;
  o.n=normalize(G+T*(rel.x+turn_)*(1.-abs(dot(G,T))*.6)+vec3f(0.,0.,1.)*(rel.y+tip)*max(fl,.35));
- let tone=hi_(n,23);let pale=smoothstep(.35,.75,tone*.7+(iv_(vec2f(h*.13,q*.5)+5.)-.5)*.6+k1*.18);
+ let tone=hi_(n,23);let pale=smoothstep(.35,.75,tone*.7${looks>1?`+(iv_(vec2f(h*.13,q*.5)+5.)-.5)*.6`:''}+k1*.18);
  var alb=mix(mix(${v3(c.a)},${v3(c.b)},pale),${v3(c.soft)},soft*.85);alb*=(.92+.26*k2+.20*(b_.z-.5)*s2)*clamp(pow(max(l,.02),1.38),.16,1.70)*1.02;
  // some of the scans' own colour, so that it is not one paint. dark where water has run down, longest below the ledges
- alb=mix(alb,alb*t1/max(lum3(t1),.01),.13);let run=iv_(vec2f(h*.62+.6*iv_(vec2f(h*.2,P.z/k*.3)),P.z/k*.075))*.62+iv_(vec2f(h*2.3,P.z/k*.21)+7.)*.38;alb*=mix(vec3f(1.),${v3(c.stain)},smoothstep(.55,.80,run)*.55*smoothstep(.62,.30,G.z)*(1.-.5*soft));
+ alb=mix(alb,alb*t1/max(lum3(t1),.01),.13);let run=iv_(vec2f(h*.62${looks>1?`+.6*iv_(vec2f(h*.2,P.z/k*.3))`:''},P.z/k*.075))${looks>1?`*.62+iv_(vec2f(h*2.3,P.z/k*.21)+7.)*.38`:''};alb*=mix(vec3f(1.),${v3(c.stain)},smoothstep(.55,.80,run)*.55*smoothstep(.62,.30,G.z)*(1.-.5*soft));
  // sand and dead grass on whatever is flat enough
  o.up=smoothstep(.60,.80,G.z+rel.y*.12+(l-1.)*-.06);alb=mix(alb,${v3(c.dust)}*(.72+.36*clamp(l,.3,1.6)),o.up*.80);
  alb*=(1.-.62*crk)*(1.-.58*lin)*(1.-.50*foot_)*(1.-.30*hang);
@@ -66,8 +66,8 @@ fn crags_(P:vec3f,G:vec3f,V:vec3f,l:vec4f,hor:f32,T:vec3f,a:vec2f,b:vec2f,d:f32,
  let open=sat(lum3(l.rgb)/up0());let li=lift(l.rgb,P);let dir=${looks>1?'clamp(lum3(env(N,0))/max(lum3(env(G,0)),1e-5),.45,1.8)':'(.80+.30*N.z)'};
  // what the sunny road and the slope across it throw back up at the wall, most at what leans over
  let back=E*max(L.z,0.)/PI*${v3([.27,.215,.150])}*(.50-.42*N.z)*(.25+.75*sqrt(open))*${f(c.bounce)}*(1.-.65*smoothstep(.01,.11,F.wx[3].y)*(1.-nt)-.97*nt);
- let oc=r.ao*ao*mix(un,1.,.72*s)*looAO(P,G);let am=alb*mix(1.,ao,.25)*(mix(li,vec3f(lum3(li))*mix(vec3f(1.12,1.,.86),vec3f(.90,.98,1.12),nt),.62)*dir*mix(facing(N.z),vec3f(1.),nt)*(1.+.35*(1.-s))+back)*oc;
- let nv=max(dot(N,V),.04);let rg=mix(.86,.42,wet);let ev=envR(reflect(-V,N),rg)*envB(vec3f(.035),rg,nv)*open*oc*.75;
+ let oc=r.ao*ao*mix(un,1.,.72*s)${looks>1?'*looAO(P,G)':''};let am=alb*mix(1.,ao,.25)*(mix(li,vec3f(lum3(li))*mix(vec3f(1.12,1.,.86),vec3f(.90,.98,1.12),nt),.62)*dir*mix(facing(N.z),vec3f(1.),nt)*(1.+.35*(1.-s))+back)*oc;
+ let nv=max(dot(N,V),.04);let rg=mix(.86,.42,wet);let ev=${looks>1?'envR(reflect(-V,N),rg)*envB(vec3f(.035),rg,nv)*open*oc*.75':'vec3f(0.)'};
  var o:array<vec3f,2>;o[1]=am+ev;o[0]=(alb/PI*sat(dot(N,L))${looks>1?'+sunSpec(N,V,L,rg,vec3f(.035))':''})*E*s*mix(1.,ao,.65)+o[1];return o;}
 `;
 const LOOKS={low:1,lean:1,medium:2,high:3,ultra:3};
@@ -78,7 +78,7 @@ export const crag=(label,s,{road,lv}={})=>{const c=ROCKS[road];if(label!=='world
   const dd='let bx=dpdx(P1);let by=dpdy(P1);let ux=dpdx(ru);let uy=dpdy(ru);';swap(dd,'');
   swap('  let wide=length(ga);',`  let wide=length(ga);${dd}
  // steep ground is rock (cliffs.js): all the rest is not asked for there
- {let ri_=${real?'rise':'step(0.,o.a.y)'};let st_=1.-G.z+(iv_(P1.xy/3.3+P1.z*.4)-.5)*.10+out_(P1.xy);let rub_=length(o.n)-1.;let sc_=smoothstep(.25,.45,rub_+(iv_(P1.xy*2.3)-.5)*.5+(iv_(P1.xy*7.1)-.5)*.3);let jj_=noiseT(o.p.xy+13.);let ck_=${wall?'select(1.,smoothstep(.10,.16,st_),!wall)*':''}ri_*smoothstep(.55,1.1,d+(iv_(P1.xy/.9)-.5)*.5)*${wall?`select(smoothstep(${f(c.from[0])},${f(c.from[1])},st_),1.,wall)`:`smoothstep(${f(c.from[0])},${f(c.from[1])},st_)`};
+ if(1.-G.z>${f(c.from[0]-.05-c.out)}||length(o.n)>1.05${wall?"||wall":""}){let ri_=${real?'rise':'step(0.,o.a.y)'};let st_=1.-G.z+(iv_(P1.xy/3.3+P1.z*.4)-.5)*.10+out_(P1.xy);let rub_=length(o.n)-1.;let sc_=smoothstep(.25,.45,rub_+(iv_(P1.xy*2.3)-.5)*.5+(iv_(P1.xy*7.1)-.5)*.3);let jj_=noiseT(o.p.xy+13.);let ck_=${wall?'select(1.,smoothstep(.10,.16,st_),!wall)*':''}ri_*smoothstep(.55,1.1,d+(iv_(P1.xy/.9)-.5)*.5)*${wall?`select(smoothstep(${f(c.from[0])},${f(c.from[1])},st_),1.,wall)`:`smoothstep(${f(c.from[0])},${f(c.from[1])},st_)`};
   if(max(ck_,sc_)>jj_){let vx=vec3f(bx)*F.cF.w;let vy=vec3f(by)*F.cF.w;let ex_=abs(G.y)<abs(G.x)*(.7+.6*jj_);${wall?'let along=wall;':'let along=false;'}var h_=select(P1.x,P1.y,ex_);var T_=select(vec3f(1.,0.,0.),vec3f(0.,1.,0.),ex_);var ha=select(vx.x,vx.y,ex_);var hb=select(vy.x,vy.y,ex_);
    if(along){h_=ru.x;ha=ux.x*F.cF.w;hb=uy.x*F.cF.w;T_=normalize(vec3f(-G.y,G.x,0.)+vec3f(1e-4));if(dot(vx,T_)*ha+dot(vy,T_)*hb<0.){T_=-T_;}}
    let r_=crags_(P1,G,V,o.l,h_,T_,vec2f(max(max(abs(ha),abs(hb)),bl*.22),0.),vec2f(0.,max(max(abs(vx.z),abs(vy.z)),.0004)),distance(F.cam.xyz,P1),noiseT(o.p.xy),sat(length(o.n))${wall?'*select(1.,mix(.55,1.12,o.a.z),wall)':''},${wall?'select(.8,.45,wall)':'.8'},sc_*step(ck_,.5),uv,ga,gb);
