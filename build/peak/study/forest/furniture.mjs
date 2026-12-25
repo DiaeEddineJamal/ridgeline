@@ -1,0 +1,4 @@
+import fs from 'fs';import {COURSE} from './course.mjs';const D=process.argv[2];
+for(const[k,f]of Object.entries(COURSE)){const{V,I}=f(),n=V.length/10,at=(i,a,b)=>[...V.slice(i*10+a,i*10+b)].map(x=>+x.toFixed(4)),v=[],N=[],A=[],F=[];for(let i=0;i<n;i++){v.push(at(i,0,3));N.push(at(i,3,6));A.push(at(i,6,10))}let bad=0;for(let t=0;t<I.length;t+=3){F.push([I[t],I[t+1],I[t+2]]);const p=[0,1,2].map(j=>I[t+j]*10),u=[0,1,2].map(q=>V[p[1]+q]-V[p[0]+q]),w=[0,1,2].map(q=>V[p[2]+q]-V[p[0]+q]),g=[u[1]*w[2]-u[2]*w[1],u[2]*w[0]-u[0]*w[2],u[0]*w[1]-u[1]*w[0]],m=[0,1,2].map(q=>V[p[0]+3+q]+V[p[1]+3+q]+V[p[2]+3+q]);if(g[0]*m[0]+g[1]*m[1]+g[2]*m[2]<-1e-6&&V[p[0]+8]!==7.5&&abs_(V[p[0]+8]-7.9)>.01)bad++}
+  fs.writeFileSync(`${D}/c_${k}.json`,JSON.stringify({v,n:N,a:A,f:F}));console.log(k,I.length/3,'triangles',n,'corners','the wrong way',bad,V.some(x=>!isFinite(x))?'NOT FINITE':'')}
+function abs_(x){return Math.abs(x)}

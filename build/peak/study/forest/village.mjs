@@ -1,0 +1,4 @@
+import fs from 'fs';import {KIT} from './alp.mjs';const D=process.argv[2];
+for(const[k,f]of Object.entries(KIT)){const a=f(true),b=f(false),t=o=>o.I.length/3;for(const[n,o]of[['',a.main],['s',a.small],['f',b.main]]){const{V,I}=o,m=V.length/12,at=(i,p,q)=>[...V.slice(i*12+p,i*12+q)].map(x=>+x.toFixed(4)),v=[],N=[],A=[],F=[];for(let i=0;i<m;i++){v.push(at(i,0,3));N.push(at(i,3,6));A.push(at(i,6,10))}for(let i=0;i<I.length;i+=3)F.push([I[i],I[i+1],I[i+2]]);fs.writeFileSync(`${D}/v_${k}${n}.json`,JSON.stringify({v,n:N,a:A,f:F}));if(V.some(x=>!isFinite(x)))console.log('NOT FINITE',k,n)}
+  let bad=0;const{V,I}=a.main;for(let i=0;i<I.length;i+=3){const p=[0,1,2].map(j=>I[i+j]*12),u=[0,1,2].map(q=>V[p[1]+q]-V[p[0]+q]),w=[0,1,2].map(q=>V[p[2]+q]-V[p[0]+q]),n=[u[1]*w[2]-u[2]*w[1],u[2]*w[0]-u[0]*w[2],u[0]*w[1]-u[1]*w[0]];if(n[0]*V[p[0]+3]+n[1]*V[p[0]+4]+n[2]*V[p[0]+5]<-1e-7)bad++}
+  console.log(k,'main',t(a.main),'small',t(a.small),'far',t(b.main),'wound the wrong way',bad)}

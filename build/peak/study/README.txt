@@ -1,0 +1,1 @@
+How the raw material of the snow course was made: sky and far mountains (sky), snow sheets (snow), spruces, houses and course furniture (forest, partly in Blender). Kept as they were written, with paths of the folder they were written in; build/peak/make.mjs does not need them. The sounds are made in build/peak/sound.

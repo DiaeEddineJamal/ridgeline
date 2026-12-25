@@ -1,0 +1,6 @@
+const R='file:///C:/Users/Luziv/Desktop/Low Sun (Copy)/.claude/worktrees/six-riders/';await import(R+'roads.js').catch(()=>{});const{WORLD}=await import(R+'shaders.js'),{alpineWorld}=await import('./alpine.js'),{pictures}=await import(R+'real.js');
+const bal=s=>{let d=0,p=0;for(const c of s.replace(/\/\*[\s\S]*?\*\//g,'').replace(/\/\/[^\n]*/g,'')){if(c==='{')d++;if(c==='}')d--;if(c==='(')p++;if(c===')')p--}return[d,p]};
+const{air}=await import(R+'air.js');const a=alpineWorld(air('world',WORLD,{}));console.log('plain world: all places found, brackets',bal(air('world',WORLD,{})),'->',bal(a));
+const w=pictures({olive:.4,sat:[1473,1627,7200],far:16000,skyline:'khenifra',needle:.30,plan:[1500,1650,2700],low:1010})('world',WORLD);const b=alpineWorld(w,{houses:true});console.log('with houses: all places found, brackets',bal(w),'->',bal(b));
+// every function that is called has to be there
+const all=b+(await import(R+'shaders.js')).COMMON,def=new Set([...all.matchAll(/fn (\w+)\(/g)].map(m=>m[1])),miss=new Set([...(await import('./alpine.js')).HELP.matchAll(/(\w+)\(/g)].map(m=>m[1]).filter(n=>!def.has(n)));console.log('called but not ours (have to be of the language):',[...miss].join(' '));

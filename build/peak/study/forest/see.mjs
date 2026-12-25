@@ -1,0 +1,3 @@
+const R='file:///C:/Users/Luziv/Desktop/Low Sun (Copy)/.claude/worktrees/six-riders/';await import(R+'roads.js').catch(()=>{});const{WORLD}=await import(R+'shaders.js'),{pictures}=await import(R+'real.js'),{air}=await import(R+'air.js');
+const w=pictures({olive:.4,sat:[1473,1627,7200],far:16000,skyline:'khenifra',needle:.30,plan:[1500,1650,2700],low:1010})('world',WORLD),p=air('world',WORLD,{});
+for(const[n,s]of[['real',w],['air',p]]){for(const k of['v.a.z>39.5','leafy(t.rgb,uv,b,lf)','leafy(t.rgb,o.a.xy','let k=max(q.z,0.)','if(!ff){N=-N;}near_(select','let nl=dot(N,L);let sh=shadowW(o.w,G','fn air(','fn near1(','o.uv.z<19.5']){const i=s.indexOf(k);console.log('##',n,k,i<0?'MISSING':s.slice(Math.max(0,i-160),i+460).replace(/\n/g,'\\n'))}}

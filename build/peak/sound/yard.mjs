@@ -1,0 +1,1 @@
+import{read,look,BANDS}from'./dsp.mjs';const A='C:/Users/Luziv/Desktop/Low Sun (Copy)/.claude/worktrees/six-riders/assets/';console.log('bands',BANDS.join(' '));for(const f of ['wind_a','wind_b','cloth','slide_a','puck','drag_a','drag_b','roll_a','fall_a','dirt_c','limb_a'])console.log(f,JSON.stringify(look(read(A+f+'.mp3'))));
