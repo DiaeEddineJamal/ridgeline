@@ -44,10 +44,10 @@ export class Carve{
     o.drag=min(N,brake)*z*mix(.5,1,sst(.10,.45,z))+hill*(1-cos(w))+loose*(1-beside)*(.35+.0011*v*v)*(1-floor)-.45*ice+beside*(2.2+.24*v)*sst(2.5,6,v);
     return (v*sin(w)-g.vu)/dt}
   // metres beyond what he may ride on, more than .2 is a fall. beside the piste there is deep snow first; what stands there stops him or throws him
-  beside(g){const o=sign(g.u),t=abs(g.u)-RHW-extra(g.s);if(t<=0){this.stop=0;return-1}const q=stop(g.s,o),out=g.vu*o;
-    if(q&&t>q.at&&out>0){if(out>(q.kind==='net'?NET:WALL)&&!g.done)return 1;g.u=o*(RHW+extra(g.s)+q.at);g.vu=-.22*g.vu;g.v=max(3,g.v*(1-.05*out));this.yaw*=.4;if(!this.stop){g.hit=max(g.hit||0,.10+.07*out);if(!g.alone)g.events.push(['knock',min(1,.12*out)])}this.stop=1;return-1}
+  beside(g){this.into='';const o=sign(g.u),t=abs(g.u)-RHW-extra(g.s);if(t<=0){this.stop=0;return-1}const q=stop(g.s,o),out=g.vu*o;
+    if(q&&t>q.at+.25&&out<(q.kind==='net'?NET:WALL)&&!g.air&&!g.done){g.vu=-o*min(7,6*(t-q.at));return-1}if(q&&t>q.at&&out>0){if(out>(q.kind==='net'?NET:WALL)&&!g.done){this.into=q.kind==='net'?'into the net':'into the snow wall';return 1}g.u=o*(RHW+extra(g.s)+q.at);g.vu=-.22*g.vu;g.v=max(3,g.v*(1-.05*out));this.yaw*=.4;if(!this.stop){g.hit=max(g.hit||0,.10+.07*out);if(!g.alone)g.events.push(['knock',min(1,.12*out)])}this.stop=1;return-1}
     if(!q||t<q.at-.4)this.stop=0;if(t>SOFT)return 1;
-    if(posts.size&&!g.alone){const r=g.root().P,T=against(r[0],r[1],r[2]);if(T&&!g.done&&!(g.safe>0))return 1}return-1}
+    if(posts.size&&!g.alone){const r=g.root().P,T=against(r[0],r[1],r[2]);if(T&&!g.done&&!(g.safe>0)){this.into=/^boul/.test(T[5])?'into a rock':'into a tree';return 1}}return-1}
   // how the ride looks to everybody who asks: picture, tracks, spray, sound
   show(g,dt){const a=this.a;g.acc=a;g.lean+=(clamp(atan2(a,G),-1.02,1.02)*(1-.75*this.skid)-g.lean)*(1-exp(-11*dt));g.slip=this.way;g.slideW=this.skid;if(this.skid>.02&&g.moves.state==='tuck')g.moves.clip=this.side<0?1:0}
   // how far the board points away from where he goes. gone soon once he hangs under the wing
@@ -70,4 +70,4 @@ export const carver=(g,dodge)=>{const P=g.path,v=g.v,s=g.s,z=g.zeal??.72,H=RHW+e
   const tuck=free&&!slide&&abs(steer)<(g.tuck>.5?.62:.42)&&v<mix(21,42,z);if(slide)steer=clamp(steer+.35*sign(kk),-1,1);
   return{steer,slide,tuck,side:sign(slide?kk:steer)||1,to:steer,line,need:v*v*abs(k),free,sure:slide}};
 // how much higher than the piste he stands beside it, on what lies there
-export const bank=g=>{if(!snowy(g)||g.crash)return 0;const t=abs(g.u)-RHW-extra(g.s);return t>0?ground(g.s,g.u)+drop(g.s)-bed(g.s,g.u):0};
+export const bank=g=>{if(!snowy(g)||g.fall)return 0;const t=abs(g.u)-RHW-extra(g.s);return t>0?ground(g.s,g.u)+drop(g.s)-bed(g.s,g.u):0};

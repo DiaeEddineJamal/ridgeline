@@ -23,7 +23,7 @@ export class Spray{
     // he comes down: what the road calls thuds
     if(cur.ski&&cur.thuds?.length){const P=[cur.r.m[12],cur.r.m[13],cur.r.m[14]],s=cur.r.s,p=path.at(s),h=p.h+(cur.slip||0);for(const k of cur.thuds.splice(0))if(k>1.6)W.land(t,P,[Math.sin(h)*cur.v,Math.cos(h)*cur.v,-p.g*cur.v],k,{gz:P[2],sx:-p.g*Math.sin(p.h),sy:-p.g*Math.cos(p.h),deep:lies(cur).loose,ice:lies(cur).ice})}
     // off the snow: it trickles from the board for a moment
-    const up=cur.ski&&(cur.air||cur.wing);this.off=up?this.off+dt:0;if(up&&this.off<1.5&&dt>0){const P=[cur.r.m[12],cur.r.m[13],cur.r.m[14]],s=cur.r.s,p=path.at(s);W.shed(t,dt,P,[Math.sin(p.h)*cur.v,Math.cos(p.h)*cur.v,-p.g*cur.v],this.off,p.z-under(s))}
+    const up=cur.ski&&(cur.air||cur.wing&&!cur.down);this.off=up?this.off+dt:0;if(up&&this.off<1.5&&dt>0){const P=[cur.r.m[12],cur.r.m[13],cur.r.m[14]],s=cur.r.s,p=path.at(s);W.shed(t,dt,P,[Math.sin(p.h)*cur.v,Math.cos(p.h)*cur.v,-p.g*cur.v],this.off,p.z-under(s))}
     if(dt>0&&this.L.veils&&run.GATE&&cur.r.s>run.GATE-70)W.veils(t,dt,()=>{const s=cur.r.s-6+70*random(),u=(random()-.5)*44,p=path.at(s),q=place(path,s,u,0);return[q[0],q[1],p.z+(run.floor?.(s,u)??-under(s)),-p.g*Math.sin(p.h),-p.g*Math.cos(p.h)]},.8);
     W.cover(t,cam,c.F,Math.tan(c.fov*Math.PI/360)*.5625);W.mist.send(this.D,this.mist);W.grain.send(this.D,this.grain);
     const n=this.num;n.fill(0);n.set([t,shut,W.lim,run.FLURRY||0,...W.wind.slice(0,2),0,1,cur.r.m[12],cur.r.m[13],cur.r.m[14]+.9,cur.fall?0:1.05]);if(this.was&&dt>0){const d=cam.map((x,j)=>(x-this.was[j])/dt);if(hypot(...d)<90)n.set(d,12)}this.was=cam.slice();

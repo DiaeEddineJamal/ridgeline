@@ -13,7 +13,7 @@ export const DOWN=.085,BASE=DOWN-.118,STANCE=.265,YAW=[15*PI/180,-7*PI/180],PLAT
 export const half=y=>{const a=min(abs(y),LONG);if(a<=FLAT)return WIDE-CUT*(1-(a/FLAT)**2);const e=(a-FLAT)/(LONG-FLAT);return WIDE*sqrt(max(0,1-e**2.5))};
 export const rise=y=>{const a=min(abs(y),LONG),e=max(0,(a-FLAT)/(LONG-FLAT));return ROCK*min(1,a/FLAT)**2+TIP*e*e*(.55+.45*e)};
 // from when on he is strapped in: 0 on the road, 1 on the snow, in between in the air behind the first ramp
-export const strapped=v=>RUN.KIT?v.fall?+!!v.ski:sst(RUN.GATE+1,RUN.GATE+12,v.s??v.r.s):0;
+export const strapped=v=>RUN.KIT?v.fall?+(v.fall.s===undefined?!!v.ski:v.fall.s>RUN.GATE+1):sst(RUN.GATE+1,RUN.GATE+12,v.s??v.r.s):0;
 // ---------- the mesh. a corner: place, normal, what it is made of, two numbers along and across, 0
 export const net=()=>{const V=[],I=[],put=(p,n,a)=>{V.push(...p,...n,...a);return V.length/10-1};
   // a curved piece: f(u, v) says where it is, both from 0 to 1. turn: seen from the other side. how it faces comes from its neighbours
@@ -67,13 +67,13 @@ const SPR=2*PI*6.5,DAMP=.30;
 export const cover=(o,v,dt,s,u)=>{const G=RUN.GATE,k=r=>1-exp(-dt*r),spd=clamp((v.v||0)/24,0,1.2),on=s>G+4,first=o.s===undefined||abs(s-o.s)>60;
   // seen for the first time in the middle of the ride: as much as he would have by then. begun again after a fall: what is left of it goes on melting
   if(first){const f=o.fell?.55:0,d=on?sst(0,320,s-G):0;o.legs=max(f,.62*d);o.body=max(f,.20*d);o.fell=false}o.s=s;
-  if(v.fall){o.fell=true;if(on){o.legs+=(.92-o.legs)*k(2.2);o.body+=(.80-o.body)*k(1.6)}}
+  if(v.fall){if(on){o.fell=true;o.legs+=(.92-o.legs)*k(2.2);o.body+=(.80-o.body)*k(1.6)}}
   else if(!on){o.legs*=1-k(.16);o.body*=1-k(.16)}
   // in the air it shakes off, the more the faster he turns
-  else if(v.air||v.wing){const q=v.wing?.16:.30+.5*(v.life?.sky||0);o.legs+=(.16-o.legs)*k(q)*(o.legs>.16);o.body*=1-k(q*.8)}
+  else if(v.air||v.wing&&!v.down){const q=v.wing&&!v.down?.16:.30+.5*(v.life?.sky||0);o.legs+=(.16-o.legs)*k(q)*(o.legs>.16);o.body*=1-k(q*.8)}
   else{const n=snowAt(s,u),edge=clamp(abs(v.acc||0)/9,0,1),L=clamp(.34+.22*spd+.40*n.loose+.18*edge-.25*n.ice,0,1),B=clamp(.05+.42*n.loose*spd+.20*edge*spd,0,.8);o.legs+=(L-o.legs)*k((.05+.12*spd+.45*n.loose)*(L>o.legs?1:.35));o.body+=(B-o.body)*k((.02+.05*spd+.30*n.loose)*(B>o.body?1:.4))}
   // bend, metres at the tips: the edge that carries him presses the middle down, and a landing does so at one stroke
-  {const up=!!(v.air||v.wing||v.fall),want=up?-.006:.030*clamp(abs(v.acc||0)/8,0,1.3)+.004;if(o.up&&!up)o.bv=(o.bv||0)+1.5;o.up=up;o.b??=want;o.bv??=0;const n=max(1,Math.ceil(dt/.004)),h=dt/n;for(let i=0;i<n;i++){o.bv+=(SPR*SPR*(want-o.b)-2*DAMP*SPR*o.bv)*h;o.b+=o.bv*h}o.b=clamp(o.b,-.03,.075)}return o};
+  {const up=!!(v.air||v.wing&&!v.down||v.fall),want=up?-.006:.030*clamp(abs(v.acc||0)/8,0,1.3)+.004;if(o.up&&!up)o.bv=(o.bv||0)+1.5;o.up=up;o.b??=want;o.bv??=0;const n=max(1,Math.ceil(dt/.004)),h=dt/n;for(let i=0;i<n;i++){o.bv+=(SPR*SPR*(want-o.b)-2*DAMP*SPR*o.bv)*h;o.b+=o.bv*h}o.b=clamp(o.b,-.03,.075)}return o};
 // ---------- all of it on the graphics card
 const KF=72;
 export class Kit{
@@ -85,9 +85,9 @@ export class Kit{
   // the bones of a rider are laid. Q: all of them, m: he in the world
   bones(which,Q,m,v){const o=this.st[which],w=o.w=strapped(v),A=this.out,at=which*KF,mat=(b,to)=>{const q=Q[this.names.indexOf(b)],c=[[1,0,0],[0,1,0],[0,0,1]].map(e=>rotv(q,e));c.push([q[4],q[5],q[6]]);for(let j=0;j<4;j++)for(let i=0;i<4;i++)A[to+j*4+i]=i<3?m[i]*c[j][0]+m[4+i]*c[j][1]+m[8+i]*c[j][2]+(j===3?m[12+i]:0):+(j===3)};
     if(v.fall?.sim?.hang&&w>0){if(!v.fall.sim.ties)strapIn(v.fall.sim);seated(Q,this.names)}
-    const t=v.t||0,dt=clamp(t-(o.t??t),0,.1),s=v.s??v.r.s,far=o.t===undefined||t<o.t||abs(s-(o.at??s))>30;o.t=t;o.at=s;const was=far?null:A.slice(at,at+KF);cover(o,v,dt,s,v.u??0);mat('deck',at);mat('spine_03',at+32);A.set(was?was.subarray(0,16):A.slice(at,at+16),at+16);A.set(was?was.subarray(32,48):A.slice(at+32,at+48),at+48);
+    const t=v.t||0,dt=clamp(t-(o.t??t),0,.1),s=v.s??v.r.s,far=o.t===undefined||t<o.t||abs(s-(o.at??s))>30;o.t=t;o.at=s;const was=far?null:A.slice(at,at+KF);cover(o,v,dt,s,v.u??v.r.u??0);mat('deck',at);mat('spine_03',at+32);A.set(was?was.subarray(0,16):A.slice(at,at+16),at+16);A.set(was?was.subarray(32,48):A.slice(at+32,at+48),at+48);
     // the pack is flat once the wing is out of it
-    const flat=v.wing?sst(-.05,.25,v.wing.t):v.s>RUN.LIP+4&&v.s>RUN.LAND-60?1:0;A.set([o.b,was?was[64]:o.b,w,w>0?1:0,o.legs,o.body,flat,0],at+64);}
+    const flat=v.wing?sst(-.05,.25,v.wing.t):s>RUN.LIP+4?1:0;A.set([o.b,was?was[64]:o.b,w,w>0?1:0,o.legs,o.body,flat,0],at+64);}
   // what the shaders of his body are told: on the snowboard or not, how much snow
   says(v,i){const o=this.st[i],w=strapped(v);return[w>0?1:0,o.legs||0,o.body||0,0]}
   send(){this.D.queue.writeBuffer(this.ub,0,this.out)}

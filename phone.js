@@ -30,7 +30,7 @@ export class Thumbs{
       // a thumb that was on Slide or Tuck when he took off stays that until it is lifted, and so does one that has begun a trick
       else if(!this.fly&&h.key[0]!=='trick')h.key=near(e)||h.key;show()});
     // what each of the four does now, large, and below it what it does with the ring pushed to a side, or the other way round. names: from play.js, two for each
-    this.names=null;let as=null;this.name=()=>{const alt=Math.abs(this.x)>.45;if(!this.names||as===alt)return;as=alt;for(const[,w,e]of TR){const n=this.names[w],s=document.createElement('small');s.textContent=n[alt?0:1];e.replaceChildren(n[alt?1:0],s)}};
+    this.names=null;let as=null;this.name=anew=>{const alt=Math.abs(this.x)>.45;if(!this.names||as===alt&&!anew)return;as=alt;for(const[,w,e]of TR){const n=this.names[w],s=document.createElement('small');s.textContent=n[alt?0:1];e.replaceChildren(n[alt?1:0],s)}};
     // he takes off or lands: the buttons change places
     this.air=on=>{if(on===this.fly)return;this.fly=on;box.classList.toggle('fly',on)};
     const off=e=>{if(this.hold.delete(e.pointerId))show()};for(const n of['pointerup','pointercancel','lostpointercapture'])box.addEventListener(n,off);this.clear=()=>{this.hold.clear();show()};

@@ -27,8 +27,8 @@ export class Replay{
   get ready(){return!this.on&&!this.api.busy()&&(!this.api.room()||this.api.ended())&&this.clips.length>0}
   open(from=''){if(!this.ready)return false;const A=this.api;this.from=from;this.room=A.room();this.was=A.paused();this.list=this.clips.slice();this.n=0;this.on=true;if(!this.room)A.pause(true);A.shut();A.snd.rest(false);A.snd.wake();this.start();this.ui?.show(true);A.can?.().then(ok=>{this.able=ok;this.ui?.draw()});return true}
   // stays: something else has already taken the screen
-  close(stays){if(!this.on)return;this.stop();this.on=false;this.ui?.show(false);const A=this.api;A.cut();if(!this.room)A.pause(this.was);A.snd.rest(!this.room&&this.was);if(this.from==='pause'&&!stays)A.pausing()}
-  start(){const A=this.api;this.clip=this.list[this.n];this.film=new Film(this.clip,A.world(),{calm:A.calm});this.mem={sails:new Map()};this.t=0;this.step=0;this.late=0;this.shot=-1;this.seen=-1;this.air=false;this.fell=false;this.dark=1;this.ui?.fade(1);this.ui?.draw()}
+  close(stays){if(!this.on)return;this.stop();this.on=false;this.ui?.show(false);const A=this.api;this.path?.round?.(this.ring);this.path=this.ring=null;A.cut();const held=!this.room&&(this.was||!!stays&&A.menu());if(!this.room)A.pause(held);A.snd.rest(held);if(this.from==='pause'&&!stays)A.pausing()}
+  start(){const A=this.api;this.clip=this.list[this.n];const W=A.world();this.path??=W.path;this.ring??=!!W.path.ring;this.film=new Film(this.clip,W,{calm:A.calm});this.mem={sails:new Map()};this.t=0;this.step=0;this.late=0;this.shot=-1;this.seen=-1;this.air=false;this.fell=false;this.dark=1;this.ui?.fade(1);this.ui?.draw()}
   // another moment of the same ride
   turn(d){if(!this.on||this.saving||this.list.length<2)return;this.n=(this.n+d+this.list.length)%this.list.length;this.start()}
   again(){if(this.on&&!this.saving)this.start()}
@@ -56,11 +56,11 @@ export class Replay{
   // given up half way
   stop(){const S=this.saving;if(!S)return;this.saving=null;this.api.film(null);S.rec.stop().catch(()=>{})}
   // ---------- keys. true when it was one of these
-  key(code,again){if(!this.on){if(code==='KeyV'&&!again&&this.api.ended()&&this.ready){this.open('end');return true}return false}
-    if(again)return true;if(code==='Escape'||code==='Backspace'||code==='Space'||code==='Enter'||code==='KeyV'){if(this.saving){this.stop();this.start()}else this.close()}else if(code==='ArrowLeft'||code==='KeyA')this.turn(-1);else if(code==='ArrowRight'||code==='KeyD')this.turn(1);else if(code==='KeyR')this.again();else if(code==='KeyS')this.save(false);else if(code==='KeyU')this.save(true);return true}
+  key(code,again){if(!this.on){if(code==='KeyV'&&!again&&!this.api.menu()&&this.api.ended()&&this.ready){this.open('end');return true}return false}
+    if(code==='KeyM')return false;if(again)return true;if(code==='Escape'||code==='Backspace'||code==='Space'||code==='Enter'||code==='KeyV'){if(this.saving){this.stop();this.start()}else this.close()}else if(code==='ArrowLeft'||code==='KeyA')this.turn(-1);else if(code==='ArrowRight'||code==='KeyD')this.turn(1);else if(code==='KeyR')this.again();else if(code==='KeyS')this.save(false);else if(code==='KeyU')this.save(true);return true}
   // a gamepad: B or A go back, X saves it wide, Y upright, left and right for another moment. it answers when a button comes up again, so that the same press does nothing on the page behind it
-  pad(){for(const p of this.api.pads()){const b=i=>!!p.buttons[i]?.pressed,s={a:b(0)||b(1)||b(9),x:b(2),y:b(3),l:b(14)||p.axes[0]<-.6,r:b(15)||p.axes[0]>.6},w=this.pads.get(p.index)||{};this.pads.set(p.index,{...s,held:this.on?w.held:s.y});
-    if(!this.on){if(s.y&&!w.y&&this.api.ended()&&this.ready){this.open('end');this.pads.get(p.index).y=false}continue}this.ui?.hand?.(Object.values(s).some(Boolean));if(w.a&&!s.a)this.key('Escape');if(w.x&&!s.x)this.key('KeyS');if(w.y&&!s.y)this.key('KeyU');if(s.l&&!w.l)this.key('ArrowLeft');if(s.r&&!w.r)this.key('ArrowRight')}}
+  pad(){for(const p of this.api.pads()){const b=i=>!!p.buttons[i]?.pressed,s={a:b(0)||b(1)||b(9),x:b(2),y:b(3),l:b(14)||p.axes[0]<-.6,r:b(15)||p.axes[0]>.6},w=this.pads.get(p.index)||{};this.pads.set(p.index,{...s,held:(!this.on||w.held)&&(s.a||s.x||s.y)});
+    if(!this.on){if(s.y&&!w.y&&!this.api.menu()&&this.api.ended()&&this.ready){this.open('end');this.pads.get(p.index).y=false}continue}this.ui?.hand?.(Object.values(s).some(Boolean));if(!w.held){if(w.a&&!s.a)this.key('Escape');if(w.x&&!s.x)this.key('KeyS');if(w.y&&!s.y)this.key('KeyU')}if(s.l&&!w.l)this.key('ArrowLeft');if(s.r&&!w.r)this.key('ArrowRight')}}
 }
 // ---------- what is seen of it on the page: a line below with what it is and what one can do, and a black sheet for its beginning and end (index.html, #replay)
 export const page=(phone,offer='e_watch')=>R=>{const $=id=>document.getElementById(id),box=$('replay'),text=(e,t)=>{if(e.textContent!==t)e.textContent=t};let stick=false,shown='';

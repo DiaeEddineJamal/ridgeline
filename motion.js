@@ -143,7 +143,7 @@ export class Figure{
     if(an){const c=cos(an/2),s=sin(an/2),W=c*w-s*y,X=c*x+s*z,Y=c*y+s*w,Z=c*z-s*x,ca=cos(an),sa=sin(an),h=t2-PV,n0=t0*ca+h*sa;t2=-t0*sa+h*ca+PV;t0=n0;w=W;x=X;y=Y;z=Z}
     r[0]=w;r[1]=x;r[2]=y;r[3]=z;r[4]=t0;r[5]=A[o+5];r[6]=t2;return r}
   // all bones of the rider as he is in this view: v.lean, v.life, v.r (where he is on the road) and v.fall. path: the road under his hand
-  pose(v,path){this.snow=!!v.ski&&!v.wing;this.up=this.snow?rise(v.lean,PV):0;
+  pose(v,path){this.snow=!!v.ski&&(!v.wing||!!v.down);this.up=this.snow?rise(v.lean,PV):0;
     const Q=this.Q;for(let b=0;b<this.n;b++)this.leaned(v.lean,b,Q[b]);
     const sky=v.life?.sky||0,on=v.life?.wing?1-sst(0,.45,sky):1;for(const a of this.arms){const z=v.r&&!v.fall?xf(this.leaned(0,a.hand,a.flat),a.puck)[2]:1;a.near=(1-sst(.02,.14,z))*(1-sky)*on;a.touch=v.r&&!v.fall&&v.life?.side===-a.side?v.life.touch*on:0;a.down=max(a.near,a.touch);if(a.down>0){a.at=xf(Q[a.hand],a.puck);a.wrist=xf(Q[a.hand],a.W);if(a.touch>0)for(let i=0;i<2;i++){a.at[i]+=v.life.hand[i];a.wrist[i]+=v.life.hand[i]}const road=a.at[2]-aloft(v.r,path,a.at,v.life?.wing?.up);a.wrist[2]+=road;a.foot=.05+road}}
     this.flat=null;if(v.life?.tilt)this.air(Q,v.life);if(v.life)v.life.bow&&!v.fall&&(v.life.grab?.[1]>0||v.life.bow.x>0)?this.stoop(Q,{...v.life,hip:v.life.hip.slice(),body:v.life.body.slice()}):this.live(Q,v.life);

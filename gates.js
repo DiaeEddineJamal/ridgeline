@@ -23,7 +23,7 @@ export const until=(g,F)=>{const P=g.path,p=P.at(g.s);let y=g.y,vy=g.vy,s=g.s,t=
 // ---------- in every step on the snow. says whether he has fallen
 export const heads=(g,dt)=>{const s0=g.ps,s1=g.s;
   // up again after a fall: not in the middle of a wood
-  if(g.safe>2.3){if(!g.placed){g.placed=true;const F=RUN.FORK;if(F&&s1>F.from-12&&s1<F.to)g.u=(g.fall?.u??g.u)>0||g.was>0?F.right:F.left}}else g.placed=false;
+  if(g.safe>2.3){if(!g.placed){g.placed=true;const F=RUN.FORK;if(F&&s1>F.from-12&&s1<F.to)g.u=g.u>0?F.right:F.left}}else g.placed=false;
   if(!g.alone&&!g.done)for(const q of RUN.GATES){if(q.mark||q.s<=s0||q.s>s1||q.way&&q.way*g.u<0)continue;
     if(abs(g.u-q.u)<q.w+.1){g.run=g.chain?(g.run||0)+1:1;const n=g.link(),pts=PAYS*n;g.score+=pts;g.passes+=pts;g.flow?.add(g,FILLS+.008*min(5,g.run));g.events.push(['heads',g.run,pts])}else if(g.run){g.run=0;g.chain=0}}
   if(g.safe>0||g.done)return false;
