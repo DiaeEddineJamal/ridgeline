@@ -60,6 +60,8 @@ export class Jump{
     this.turn.up=this.t;if(B.delete(o))B.add(q);return true}
   // one more turn of the same
   more(left){const n=this.turn;if(n.p/n.n<.12||left<(n.n+1-n.p)*n.q.secs/this.fast*(n.q.flip?.72:1.15))return false;n.n++;n.up=this.t;this.next=0;return true}
+  // the arrow that began a turn is still down: one more of the same, but only where it still fits before the ground, with room to spare, however late he lets go. he decides early, since a turn takes as long as there is time for it. a friend is told how many it are
+  on(left){const n=this.turn;if(!n||this.loose||this.next||n.t<.32||n.n>2||n.p<n.n-1+.16||n.n-n.p<.22||left<(n.n+1-n.p)*n.q.secs/this.fast*1.18+FIT)return false;return this.more(left)}
   // a key goes down. left: how many seconds are left. says whether anything came of it
   press(id,left){const q=this.list[id];if(!q)return false;if(this.loose)left+=HEARD;const n=this.turn,g=this.grab;
     if(q.kind==='grab'){

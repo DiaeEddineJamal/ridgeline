@@ -16,6 +16,8 @@ import {alpine} from './peak-air.js';
 import {hollow} from './eyes.js';
 import {LAND_,painted,profile_,sheets_} from './peak-land.js';
 import {course,flags,furnish} from './peak-course.js';
+import {sides} from './peak-side.js';
+import {stand} from './carve.js';
 // ?grey=1: the old course in plain grey, for riding tests
 const GREY=/[?&#]grey=1\b/.test((globalThis.location?.search||'')+(globalThis.location?.hash||'')),land=GREY?(l,s)=>s:painted;
 const ROAD_=lay([[209,.14],[95,40,.13],[60,.15],[90,-40,.13],[92,.15]]),GATE=ROAD_.end,SNOW_=lay([[120,.17],[85,50,.19],[150,.21],[80,-48,.20],[200,.20]],GATE,24,24),LIP=SNOW_.end;
@@ -50,9 +52,10 @@ const mid=new Path(COURSE,.5,false).at((GATE+LAND)/2);
 export default{name:'peak',straight:true,title:'Ridgeline',START:[40,18,0],ENTRY:'tuck',GUIDED:0,OPENING:{up:1.04,back:3.0,level:.6,room:.45},SHADE:true,LEE:false,EVEN:true,MIDDLE:[mid.x,mid.y],
 CARS:[],MEET:[],PAIRS:[],EVENTS:{},FLOCKS:[],GULLS:[],PLACES:[60,300,GATE+60,LIP+160,LAND+60],TEST:[70,GATE+100,LIP+120,LAND+80],STOP:FINISH+60,BENDS:[],TIPS:[90,215],
 FLY:[[0,[1.95,1.08,2.6]],[GATE-60,[1.95,1.08,2.6]],[GATE,[-.7,1.25,3.2]],[LIP-60,[-.7,1.25,3.2]],[LIP+34,[0,2.1,10.6]],[LAND+25,[0,2.1,10.6]],[LAND+120,[-.7,1.25,3.2]]],
-NICO:{FIRST:86,FASTEST:82,SLOWEST:89,NEAR:[82,90],TIGHT:[81,88],DEMO:86,OWN:[700,1100],RISE:[60,300],TIRE:[1100,1900],MOST:120},PAR:100,
+NICO:{FIRST:85,FASTEST:76,SLOWEST:87,NEAR:[79,87],TIGHT:[78,86],DEMO:85,OWN:[700,1100],RISE:[60,300],TIRE:[1100,1900],MOST:120},PAR:97,
+side:sides(new Path(COURSE,.5,false),{GATE,LIP,LAND,FINISH}),found:stand,
 slope,hold,FORK,GATES,BLOCKS,furnish(WJ,WB,path){furnish(this,WJ,WB,path)},
 BROW:DROP_,GATE,LIP,LAND,drop,wider,RAMPS,ARCHES,SAILS:true,KIT:true,
-say(what,q,{pop,mine,snd,live}){if(what==='gate'){if(q==='wing'&&live)snd.gust?.();if(mine)q==='snow'?pop('Snow','same keys, less grip',1700,1):pop('Wing',matchMedia('(pointer:coarse)').matches?'Slide brakes, Tuck dives':'space brakes, up dives',2300,1);return true}if(what==='heads'){if(live)snd.pebble?.(.35);if(mine&&(q===3||q%6===0))pop(q+' gates in a row','',900);return true}if(what==='arch'){if(mine)pop('Through the arch','',900);return true}return false},
+say(what,q,{pop,mine,snd,live}){if(what==='gate'){if(q==='wing'&&live)snd.gust?.();if(mine)q==='snow'?pop('Snow',matchMedia('(pointer:coarse)').matches?'steer to carve, Slide stops':'steer to carve, space sets the board across',2100,1):pop('Wing',matchMedia('(pointer:coarse)').matches?'Slide brakes, Tuck dives':'space brakes, up dives',2300,1);return true}if(what==='heads'){if(live)snd.pebble?.(.35);if(mine&&(q===3||q%6===0))pop(q+' gates in a row','',900);return true}if(what==='arch'){if(mine)pop('Through the arch','',900);return true}return false},
 shaders:(l,s_)=>dressed(l,((l,s)=>(GREY?(l,s)=>s:kickers)(l,snowy_(l,alpine(l,land(l,snowed(l,plain(l,air(l,l==='rider'?hollow(s):s,{})))))))+(l==='world'?SHAPE+LOOK+CORDS+CUT+SHADE:''))(l,s_)),EV:.80,EYE:1,BLUR:.6,AIR:.15,GLOW:.02,LENS:.075,SNOW:GREY?[...SHEETS,'snow_piste.jpg','snow_trodden.jpg']:sheets_(SHEETS),own:/^(snow_|sky\.jpg|alpsky)/,dir:'assets-peak/',...(GREY?{made}:LAND_),CLOUDSEA:{top:CLOUDS,bottom:CLOUDS-106,...(GREY?{}:{land:'assets-peak/clouds_land.dat'})},
 make:()=>({COURSE,TOP:600+RISE,FINISH,PARK:null,JOINT:null,hillAt:()=>0,ledgeAt:()=>0,profile:GREY?ground:profile_(ground,{half:s=>RHW+wider(s),lip:LIP})})};

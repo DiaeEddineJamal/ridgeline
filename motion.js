@@ -2,6 +2,7 @@
 // Figure puts that on the bones: feet stay on the board, a hand that is down stays on the road, hands in the tuck stay on the back. Neither knows of the graphics card, both run in Node (test/motion.mjs).
 import {aim,PARTS,SPRING,LANDING} from './stunt.js';
 import {aimHang,early,AFTER,MORE,FAST} from './hang.js';
+import {aimRide,leans,rise} from './stance.js';
 import {RUN,drop,bed,clamp,mix,sst,cross,nrm,sub,add,mul,dot,place,crown} from './world.js';
 import {Skeleton} from './skeleton.js';
 const {sin,cos,abs,min,max,sqrt,atan2,exp,floor,PI}=Math,G=9.81;
@@ -28,7 +29,8 @@ export class Feel{
   turns(l,due,t,lo,hi){for(let i=0;i<l.length;i++)if(t>due[i]){l[i]=(l[i]>0?-1:1)*(.40+.60*this.any());due[i]=t+mix(lo,hi,this.any())}}
   any(){this.n=(this.n*48271+11)%2147483647;return this.n/2147483647}
   // everything here follows from the ride and changes nothing in it
-  step(dt,g){const k=this.k,m=g.moves,d=g.slideW,q=sst(6,24,g.v),stand=m.up*(1-m.show),fold=(1-m.up)*(1-m.show),still=g.done?.45:1,t=this.t+=dt,S=this;
+  step(dt,g){const snow=aimRide(this,g,this.t+dt,dt);   // on snow he stands as a snowboarder does (stance.js)
+    const k=this.k,m=g.moves,d=g.slideW,q=sst(6,24,g.v),stand=m.up*(1-m.show),fold=(1-m.up)*(1-m.show),still=g.done?.45:1,t=this.t+=dt,S=this;
     // the wheels are about to let go: the board shakes from side to side under him, five to six times a second, and his shoulders work against it
     this.shake=(this.shake||0)+(g.strain-(this.shake||0))*min(1,dt*(g.strain>(this.shake||0)?14:6));
     // off a ramp his legs push him up, and where he comes down they give way
@@ -37,8 +39,9 @@ export class Feel{
     // the board comes back up against his soles: the knees give, the arms drop
     if(A?.met){A.met=false;S.z.kick-=.75;S.nod.kick-=.5;kick('Aa',-2.2);kick('Ba',-1.8);kick('bz',-.8);kick('br',(this.any()-.5)*1.6);kick('bp',(this.any()-.5)*1.4)}
     // over the cliff all of him follows the plan in hang.js: a second before the edge, under the wing, and until he has got his balance back on the snow
-    {const w=g.wing,e=early(g,RUN.LIP),high=g.y+drop(g.s);if(w){S.sink=w.t>.3?mix(S.sink??1,(S.over-high)/dt,min(1,dt*8)):1;S.over=high}const all=w?aimHang({t:w.t,bank:w.bank,brake:w.brake,dive:w.dive,load:mix(1,w.load??1,sst(1.6,2.6,w.t)),lag:w.roll-w.bank,high,sink:S.sink},t):e!==null?aimHang({t:e,bank:0,brake:0,dive:0,load:1,high:9,sink:1},t):S.flown&&S.since<AFTER&&!A&&!g.crash?aimHang(null,t,S.since,S.hard):null;
-      if(w)S.flown=true;else if(A||g.crash||S.since>AFTER&&S.since<8)S.flown=false;if(all){for(let i=0;i<S.goal.length;i++)S.goal[i]=all[i]}else aim(A,t,S.goal,S.since,S.hard);
+    {const w=g.wing,e=early(g,RUN.LIP),high=g.y+drop(g.s);if(w){S.sink=w.t>.3?mix(S.sink??1,((S.over??high)-high)/dt,min(1,dt*8)):1;S.over=high}const all=w?aimHang({t:w.t,bank:w.bank,brake:w.brake,dive:w.dive,load:mix(1,w.load??1,sst(1.6,2.6,w.t)),lag:w.roll-w.bank,high,sink:S.sink},t):e!==null?aimHang({t:e,bank:0,brake:0,dive:0,load:1,high:9,sink:1},t):S.flown&&S.since<AFTER&&!A&&!g.crash?aimHang(null,t,S.since,S.hard):!A?snow:null;
+      if(all&&snow&&all!==snow&&!w&&e===null){const k=sst(.40,1.05,S.since);for(let i=0;i<all.length;i++)all[i]+=(snow[i]-all[i])*k}   // out of the landing and into the ride, without standing up on the way
+      if(w)S.flown=true;else if(A||g.crash||S.since>AFTER&&S.since<8)S.flown=false;if(all){for(let i=0;i<S.goal.length;i++)S.goal[i]=all[i];if(all===snow&&S.since<1.2){aim(null,t,S.down??=new Float64Array(PARTS.length),S.since,S.hard);for(let i=0;i<S.goal.length;i++)S.goal[i]+=S.down[i]}}else aim(A,t,S.goal,S.since,S.hard);
       // the first time these springs start where they are wanted
       if(all&&!S.mine)S.more.forEach((s,i)=>{s.x=all[PARTS.length+i];s.v=0});S.mine=clamp(S.mine+(all?dt/.40:-dt/.60),0,1);if(all)S.more.forEach((s,i)=>s.to(all[PARTS.length+i],FAST[i][0],FAST[i][1],dt))}
     for(let i=0;i<J.length;i++)J[i].to(S.goal[i],SPRING[i][0],SPRING[i][1],dt);
@@ -130,16 +133,18 @@ export class Figure{
   constructor(names,joints,spots){const b=n=>names.indexOf(n),J=joints;this.n=names.length;this.J=J;this.bone=b;this.skel=new Skeleton(names,J,Object.fromEntries(spots.slice(0,4).map(q=>[names[q.b],q.c])));this.acc=new Float64Array(this.n*7);this.Q=names.map(()=>new Float64Array(7));
     // how much each bone joins the lean of a carve: the wheels stay on the road, the deck tilts on its trucks, the feet with it, the legs come after
     this.leanOf=names.map(n=>/^wheel/.test(n)?0:n==='deck'?.42:/foot|ball/.test(n)?.46:/calf/.test(n)?.68:/thigh/.test(n)?.9:1);
+    this.snowOf=leans(names);
     this.arms=['l','r'].map((k,i)=>{const a=n=>b(n+'_'+k);return{cl:a('clavicle'),C:this.skel.J[a('clavicle')],up:a('upperarm'),ut:a('upperarm_twist'),lo:a('lowerarm'),lt:[[a('lowerarm_twist1'),.46],[a('lowerarm_twist2'),.94]],hand:a('hand'),fingers:names.map((n,j)=>[n,j]).filter(([n])=>/^(index|middle|pinky|ring|thumb)/.test(n)&&n.endsWith('_'+k)).map(q=>q[1]),S:J['upperarm_'+k],E:J['lowerarm_'+k],W:J['hand_'+k],puck:spots[4+i].c,side:i?-1:1,...((x,p,W)=>({along:nrm(sub(mul(add(x,p),.5),W)),palm:mul(nrm(cross(sub(x,W),sub(p,W))),i?1:-1)}))(this.skel.J[a('index_01')],this.skel.J[a('pinky_01')],J['hand_'+k]),A:len(sub(J['lowerarm_'+k],J['upperarm_'+k])),B:len(sub(J['hand_'+k],J['lowerarm_'+k])),digits:['index','middle','ring','pinky','thumb'].map(n=>[1,2,3].map(j=>a(n+'_0'+j)).map(b=>[b,this.skel.J[b]])),down:0,flat:new Float64Array(7),at:null,wrist:null}});
     this.legs=['l','r'].map(k=>({th:b('thigh_'+k),ca:b('calf_'+k),ft:b('foot_'+k),ba:b('ball_'+k),toe:this.skel.J[b('ball_'+k)],S:J['thigh_'+k],E:J['calf_'+k],W:J['foot_'+k],A:len(sub(J['calf_'+k],J['thigh_'+k])),B:len(sub(J['foot_'+k],J['calf_'+k]))}));
     this.back=['pelvis','spine_01','spine_02','spine_03'].map(n=>[b(n),J[n]]);this.upper=names.map((n,i)=>[n,i]).filter(([n])=>/^(clavicle|upperarm|lowerarm|hand|index|middle|ring|pinky|thumb)/.test(n)).map(q=>q[1]);this.board=names.map((n,i)=>[n,i]).filter(([n])=>/^(deck|wheel|foot|ball)/.test(n)).map(q=>q[1]);this.plank=this.board.filter(i=>/^(deck|wheel)/.test(names[i]));this.sideOf=names.map(n=>n.endsWith('_r')?1:0);this.neck=b('neck_01');this.head=b('head');this.root=b('Root');this.deck=b('deck')}
   mix(list,bq,bt){this.skel.mix(list,bq,bt,this.acc)}
   // one bone of the mixed clips, with the lean of the ride
-  leaned(lean,b,r){const A=this.acc,o=b*7;let w=A[o],x=A[o+1],y=A[o+2],z=A[o+3];const l=1/sqrt(w*w+x*x+y*y+z*z);w*=l;x*=l;y*=l;z*=l;let t0=A[o+4],t2=A[o+6];const an=lean*this.leanOf[b];
+  leaned(lean,b,r){const A=this.acc,o=b*7;let w=A[o],x=A[o+1],y=A[o+2],z=A[o+3];const l=1/sqrt(w*w+x*x+y*y+z*z);w*=l;x*=l;y*=l;z*=l;let t0=A[o+4],t2=A[o+6];const an=lean*(this.snow?this.snowOf:this.leanOf)[b];if(this.snow)t2+=this.up;
     if(an){const c=cos(an/2),s=sin(an/2),W=c*w-s*y,X=c*x+s*z,Y=c*y+s*w,Z=c*z-s*x,ca=cos(an),sa=sin(an),h=t2-PV,n0=t0*ca+h*sa;t2=-t0*sa+h*ca+PV;t0=n0;w=W;x=X;y=Y;z=Z}
     r[0]=w;r[1]=x;r[2]=y;r[3]=z;r[4]=t0;r[5]=A[o+5];r[6]=t2;return r}
   // all bones of the rider as he is in this view: v.lean, v.life, v.r (where he is on the road) and v.fall. path: the road under his hand
-  pose(v,path){const Q=this.Q;for(let b=0;b<this.n;b++)this.leaned(v.lean,b,Q[b]);
+  pose(v,path){this.snow=!!v.ski&&!v.wing;this.up=this.snow?rise(v.lean,PV):0;
+    const Q=this.Q;for(let b=0;b<this.n;b++)this.leaned(v.lean,b,Q[b]);
     const sky=v.life?.sky||0,on=v.life?.wing?1-sst(0,.45,sky):1;for(const a of this.arms){const z=v.r&&!v.fall?xf(this.leaned(0,a.hand,a.flat),a.puck)[2]:1;a.near=(1-sst(.02,.14,z))*(1-sky)*on;a.touch=v.r&&!v.fall&&v.life?.side===-a.side?v.life.touch*on:0;a.down=max(a.near,a.touch);if(a.down>0){a.at=xf(Q[a.hand],a.puck);a.wrist=xf(Q[a.hand],a.W);if(a.touch>0)for(let i=0;i<2;i++){a.at[i]+=v.life.hand[i];a.wrist[i]+=v.life.hand[i]}const road=a.at[2]-aloft(v.r,path,a.at,v.life?.wing?.up);a.wrist[2]+=road;a.foot=.05+road}}
     this.flat=null;if(v.life?.tilt)this.air(Q,v.life);if(v.life)v.life.bow&&!v.fall&&(v.life.grab?.[1]>0||v.life.bow.x>0)?this.stoop(Q,{...v.life,hip:v.life.hip.slice(),body:v.life.body.slice()}):this.live(Q,v.life);
     if(v.life?.board)this.under(Q,v.life.board);if(v.life?.also)this.seize(Q,...v.life.also);if(v.life?.grab)this.seize(Q,...v.life.grab);if(v.life?.hug>0)this.hug(Q,v.life.grab?.[0]===0?1:0,v.life.hug);if(v.life?.wing&&!v.fall)this.grips(Q,v.life.wing);
