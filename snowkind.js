@@ -2,19 +2,23 @@
 // that one map drives picture, ride, spray and sound: after Downhill by ethanplusai (github.com/ethanplusai/downhill), MIT. where our patches lie, and how they are kept, is our own
 // It is worked out once into a table, a metre along the course and half a metre across. the script reads that table, and the card gets the very same one (packed), read with the very same slope between its points: what is seen is what is felt
 import {RUN,FINISH,Path,sst,fbm,clamp,mix} from './world.js';
+import {flights,flightAt} from './flights.js';
 const {abs,min,max,floor,ceil,hypot,sign,sin,cos}=Math,NONE={ice:0,loose:0,deep:0},WIDE=30,DU=.5,ROWS=WIDE/DU*2+1,EDGE=3.75;
 // ---------- where it lies. bends are found on the course itself, so that ice and powder go along when it changes; the rest is placed by hand, so that every one of them can be seen in time and has a way round it
 //   ICE    [middle, metres right of the middle of the piste, half its length, half its width]. long, because from a rider's eye 30 m of it are a finger's breadth high. they lie where everybody brakes and nobody's new snow stays: on the steep straights and along the inner line of the bends
 //   LANES  powder: [from, to, side (1 right), how much of the piste it takes there, metres]. along both edges it always lies, and on the inside of a bend it is wide: that is the short way, and the slow one
-const lines=()=>{const p=new Path(),{GATE:G,LIP:E,LAND:L}=RUN,ice=[],lanes=[],bends=[];let b=null;for(let s=G+30;s<FINISH;s+=2){if(s>E&&s<L)continue;const k=p.at(s).k;if(abs(k)>.004){if(!b)b={a:s,o:sign(k)};b.b=s}else if(b){if(b.b-b.a>24)bends.push(b);b=null}}
-  const clear=(s,l)=>(RUN.RAMPS||[]).every(r=>s-l>r.s+r.len+34||s+l<r.s-24||0)&&s+l<E-22||s-l>L+18,put=(s,u,l,w)=>{if(clear(s,l)||abs(u)-w>3.6)ice.push([s,u,l,w])};
+const lines=()=>{const p=new Path(),{GATE:G,LIP:E,LAND:L}=RUN,ice=[],lanes=[],bends=[];let b=null;for(let s=G+30;s<FINISH;s+=2){if(flightAt(s))continue;const k=p.at(s).k;if(abs(k)>.004){if(!b)b={a:s,o:sign(k)};b.b=s}else if(b){if(b.b-b.a>24)bends.push(b);b=null}}
+  const clear=(s,l)=>(RUN.RAMPS||[]).every(r=>s-l>r.s+r.len+34||s+l<r.s-24||0)&&flights().every(f=>s+l<f.lip-22||s-l>f.land+18),put=(s,u,l,w)=>{if(clear(s,l)||abs(u)-w>3.6)ice.push([s,u,l,w])};
+  if(RUN.KINDS)return told(bends,ice,lanes,put,clear);   // a course that says itself where they lie (peak-mount.js)
   for(const{a,b,o}of bends){const m=(a+b)/2,W=(RUN.wider?.(m)||0)+EDGE;put(m+4,o*W*.36,(b-a)*.27,2.3);lanes.push([a-22,b+16,o,W*.52])}
   put(G+100,-3.4,17,2.6);put(G+252,-4.2,18,2.5);put(G+462,5.6,18,2.0);put(E-42,-3.6,15,2.4);put(L+72,5.0,20,3.1);put(L+232,-4.6,20,2.9);put(L+296,3.8,17,2.7);put(L+356,-3.8,18,2.8);put(L+436,3.9,18,2.7);put(L+588,3.4,18,2.7);
   // a drift across the piste now and then: a soft tongue one can cut through or go round
   const tongues=[[G+178,3.8,15,2.0],[G+440,-6.4,20,2.2],[L+118,-5,16,2.6],[L+262,5.6,14,2.2]];return{ice,lanes,tongues}};
+// bends: on the inside powder, wide. the rest out of RUN.KINDS: ice, tongues, and where the powder at both edges is wider than elsewhere
+const told=(bends,ice,lanes,put,clear)=>{const K=RUN.KINDS;for(const{a,b,o}of bends){const W=(RUN.wider?.((a+b)/2)||0)+EDGE;lanes.push([a-22,b+16,o,W*.46])}for(const q of K.ice)if(clear(q[0],q[2])||abs(q[1])-q[3]>3.6)ice.push(q);for(const[a,b,w]of K.wide)for(const o of[-1,1])lanes.push([a,b,o,3+w]);return{ice,lanes,tongues:K.tongues}};
 // how much ice and how much powder. n makes their outlines ragged, along the course more than across it
 const patch=(q,s,u,n)=>{const x=(s-q[0])/q[2],y=(u-q[1]-.9*sin((s-q[0])/q[2]*1.9))/q[3],r=hypot(x,y);return r>1.7?0:sst(-.10,.14,1-r+.34*n)};
-const work=(P,s,u,wide)=>{const a=abs(u),D=RUN.drop?.(s)||0,floor_=s>RUN.LIP&&s<RUN.LAND?sst(.25,1.8,D):0;if(floor_>=1||a>wide+3)return[0,1];
+const work=(P,s,u,wide)=>{const a=abs(u),D=RUN.drop?.(s)||0,floor_=flightAt(s)?sst(.25,1.8,D):0;if(floor_>=1||a>wide+3)return[0,1];
   const n=fbm(s/11,u/3.2+17,3),m=fbm(s/19+40,u/7+sign(u)*9,3);let ice=0,loose=0;for(const q of P.ice)if(abs(s-q[0])<q[2]*1.8)ice=max(ice,patch(q,s,u,n));for(const q of P.tongues)if(abs(s-q[0])<q[2]*1.8)loose=max(loose,patch(q,s,u,m));
   // the lane along the edge: two to three metres, wide inside a bend. at the run-out of the flight, where all is as wide as the valley, it keeps to its edge
   let take=2.3+1.5*m;for(const[f,t,o,w]of P.lanes)if(o===sign(u))take=max(take,mix(0,w+1.2*m,sst(f,f+26,s)*(1-sst(t-26,t,s))));loose=max(loose,sst(wide-take-.45,wide-take+.55,a)*sst(RUN.GATE+14,RUN.GATE+40,s));
