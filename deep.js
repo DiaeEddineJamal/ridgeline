@@ -11,11 +11,12 @@ export const NETS={low:{n:64,cell:.09,rings:2,r:5},medium:{n:128,cell:.06,rings:
 const BLOCK=8,DOTS=320,MARGIN=4;
 // ---------- the land from above. three pictures: height, metre of the course, metres across, metres inside the piste | its light | which way it faces, what it is
 export const ABOVE=/*wgsl*/`
-@group(0) @binding(0) var<uniform> q:vec4f; // middle x, y, height there, metres across
-struct AV{@builtin(position) p:vec4f,@location(0) z:f32,@location(1) n:vec3f,@location(2) a:vec4f,@location(3) l:vec4f};
-@vertex fn vs(@location(0) p:vec3f,@location(1) n:vec3f,@location(2) a:vec4f,@location(5) l:vec4f)->AV{var o:AV;let c=(p.xy-q.xy)/q.w*2.;o.p=vec4f(c.x,-c.y,.5+(p.z-q.z)/400.,1.);o.z=p.z;o.n=n;o.a=a;o.l=l;return o;}
+struct Q{q:vec4f,g:vec4f,z:vec4f};@group(0) @binding(0) var<uniform> Q_:Q; // q: middle x, y, height there, metres across.  g: where he is, x, y, and how the way rises from there along x and y.  z: how high the way is there, for he may be in the air
+struct AV{@builtin(position) p:vec4f,@location(0) z:f32,@location(1) n:vec3f,@location(2) a:vec4f,@location(3) l:vec4f,@location(4) up:f32};
+@vertex fn vs(@location(0) p:vec3f,@location(1) n:vec3f,@location(2) a:vec4f,@location(5) l:vec4f)->AV{var o:AV;let q=Q_.q;let c=(p.xy-q.xy)/q.w*2.;o.p=vec4f(c.x,-c.y,.5+(p.z-q.z)/400.,1.);o.z=p.z;o.n=n;o.a=a;o.l=l;o.up=p.z-Q_.z.x-dot(p.xy-Q_.g.xy,Q_.g.zw);return o;}
 struct AO{@location(0) a:vec4f,@location(1) l:vec4f,@location(2) n:vec4f};
-@fragment fn fs(o:AV)->AO{return AO(vec4f(o.z,o.a.x,o.a.y,o.a.w),o.l,vec4f(normalize(o.n),o.a.z));}`;
+// what hangs over the way is no ground: under a bridge of snow or in a tunnel the net would stand up to it like a wall
+@fragment fn fs(o:AV)->AO{if(o.up>3.6&&(o.a.z>5.3||o.a.x<GATE_)){discard;}return AO(vec4f(o.z,o.a.x,o.a.y,o.a.w),o.l,vec4f(normalize(o.n),o.a.z));}`;
 // ---------- put behind the shaders of the snow (snow.js). F.free[3].zw: the middle of the net, F.free[0].w: 1 and how far it reaches, 1 where there is none
 export const deepened=s=>{const cut=flights().map(f=>f.lip),swap=(a,b)=>{if(s.split(a).length!==2)throw new Error('deep: not there exactly once: '+a);s=s.replace(a,()=>b)};
   // the land steps aside where the net lies
@@ -46,9 +47,9 @@ export class Deep{
     const n=K.n,q=n/BLOCK,vs=[],I=[];for(let y=0;y<=n;y++)for(let x=0;x<=n;x++)vs.push(x-n/2,y-n/2);
     // corner by corner in blocks of eight cells, block rows one after the other, so that the hole in the middle and what lies behind the camera are left out in whole blocks
     for(let b=0;b<q;b++)for(let a=0;a<q;a++)for(let y=0;y<BLOCK;y++)for(let x=0;x<BLOCK;x++){const i=(b*BLOCK+y)*(n+1)+a*BLOCK+x,j=i+n+1;(x+y)&1?I.push(i,i+1,j,i+1,j+1,j):I.push(i,i+1,j+1,i,j+1,j)}
-    const buf=(d,u)=>{const b=D.createBuffer({size:d.byteLength,usage:u|BU.COPY_DST});D.queue.writeBuffer(b,0,d);return b};this.q=q;this.vb=buf(new Float32Array(vs),BU.VERTEX);this.ib=buf(new Uint32Array(I),BU.INDEX);this.ub=D.createBuffer({size:96,usage:BU.UNIFORM|BU.COPY_DST});this.ua=D.createBuffer({size:16,usage:BU.UNIFORM|BU.COPY_DST});this.wide=ceil((K.r+MARGIN)*2);
+    const buf=(d,u)=>{const b=D.createBuffer({size:d.byteLength,usage:u|BU.COPY_DST});D.queue.writeBuffer(b,0,d);return b};this.q=q;this.vb=buf(new Float32Array(vs),BU.VERTEX);this.ib=buf(new Uint32Array(I),BU.INDEX);this.ub=D.createBuffer({size:96,usage:BU.UNIFORM|BU.COPY_DST});this.ua=D.createBuffer({size:48,usage:BU.UNIFORM|BU.COPY_DST});this.wide=ceil((K.r+MARGIN)*2);
     const T=(f,u=0)=>D.createTexture({size:[DOTS,DOTS],format:f,usage:u|TU.RENDER_ATTACHMENT}),F=['rgba32float','rgba16float','rgba16float'];this.tex=F.map(f=>T(f,TU.COPY_SRC));this.t=this.tex.map(t=>t.createView());this.dv=T('depth32float').createView();const sb=this.sb=D.createBuffer({size:DOTS*DOTS*32,usage:BU.STORAGE|BU.COPY_DST});
-    const al=D.createBindGroupLayout({entries:[{binding:0,visibility:V,buffer:{}}]});this.ag=D.createBindGroup({layout:al,entries:[{binding:0,resource:{buffer:this.ua}}]});const am=D.createShaderModule({code:ABOVE,label:'above'});
+    const al=D.createBindGroupLayout({entries:[{binding:0,visibility:V,buffer:{}}]});this.ag=D.createBindGroup({layout:al,entries:[{binding:0,resource:{buffer:this.ua}}]});const am=D.createShaderModule({code:ABOVE.replace('GATE_',f1(RUN.GATE-20)),label:'above'});
     const gl=D.createBindGroupLayout({entries:[{binding:0,visibility:V,buffer:{}},{binding:1,visibility:V,buffer:{type:'read-only-storage'}}]});this.bg=D.createBindGroup({layout:gl,entries:[{binding:0,resource:{buffer:this.ub}},{binding:1,resource:{buffer:sb}}]});
     jobs.push(D.createRenderPipelineAsync({layout:pl(al),vertex:{module:am,entryPoint:'vs',buffers:vb},fragment:{module:am,entryPoint:'fs',targets:F.map(format=>({format}))},primitive:{topology:'triangle-list'},depthStencil:{format:'depth32float',depthCompare:'greater',depthWriteEnabled:true}}).then(p=>this.pA=p));
     jobs.push(D.createRenderPipelineAsync({layout:pl(bgl,gl),vertex:{module:wM,entryPoint:'vsDeep',buffers:[{arrayStride:8,attributes:[{shaderLocation:0,offset:0,format:'float32x2'}]}]},fragment:{module:wM,entryPoint:'fsDeep',targets:tg},primitive:{topology:'triangle-list'},depthStencil:ds()}).then(p=>this.p=p))}
@@ -62,13 +63,13 @@ export class Deep{
     for(let i=K.rings-1;i>=0;i--){const cell=K.cell*2**i,up=nets[i+1],step=cell*2*(up?BLOCK:1),half=cell*K.n/2;let m=i===K.rings-1?[x0,y0]:near;if(up){const o=up.cell*K.n/2-half-up.cell*BLOCK;m=[0,1].map(k=>min(up.m[k]+o,max(up.m[k]-o,m[k])))}
       nets[i]={cell,m:up?[0,1].map(k=>up.m[k]+round((m[k]-up.m[k])/step)*step):m.map(v=>round(v/step)*step)}}
     this.F=[F[0]/l,F[1]/l,F[2],c.c[0],c.c[1],c.fov];const a=this.at;// the land comes in pieces: those he is on, and what lies round all of them. when one more has arrived it is looked at again
-    const L=this.land().filter(w=>w.to===undefined||w.from<s+45&&w.to>s-45),had=this.lands;this.lands=L;this.fresh=!had||had.length!==L.length||L.some((w,i)=>w!==had[i])||hypot(a[0]-x0,a[1]-y0)>MARGIN*.5||!a[3]||abs(a[2]-P[2])>120;if(this.fresh)this.at=[x0,y0,P[2],this.wide];
+    const L=this.land().filter(w=>w.to===undefined||w.from<s+45&&w.to>s-45),had=this.lands;this.lands=L;this.fresh=!had||had.length!==L.length||L.some((w,i)=>w!==had[i])||hypot(a[0]-x0,a[1]-y0)>MARGIN*.5||!a[3]||abs(a[2]-P[2])>120;if(this.fresh){this.at=[x0,y0,P[2],this.wide];const p=this.path.at(s);this.rise=[P[0],P[1],-p.g*Math.sin(p.h||0),-p.g*Math.cos(p.h||0),p.z-(RUN.drop?.(s)||0),0,0,0]}
     this.low=low;return K.r}
   // what the shaders have to know of it: put into the numbers of the picture (at: where F.free lies in them)
   tell(cur,c,f,at){const r=this.aim(cur,c);if(!r)return;f[at+3]=1+r;f[at+14]=this.mid[0];f[at+15]=this.mid[1]}
   // the look from above, when he has gone on far enough. the triangles near by out of the heap of the land (see.js)
   base(e){if(!this.on)return;const{D,K,at,tracks}=this,W=tracks.W,k=tracks.size,o=new Float32Array(24);o.set(at);this.nets.forEach((n,i)=>o.set([...n.m,n.cell,K.n/2],4+i*4));o.set([this.low,W[0].span/k,(W[1]||W[0]).span/k,W[0].span],20);D.queue.writeBuffer(this.ub,0,o);if(!this.fresh)return;
-    D.queue.writeBuffer(this.ua,0,new Float32Array(at));const h=at[3]/2,p=e.beginRenderPass({colorAttachments:this.t.map(view=>({view,loadOp:'clear',storeOp:'store',clearValue:[at[2]-90,0,0,0]})),depthStencilAttachment:{view:this.dv,depthClearValue:0,depthLoadOp:'clear',depthStoreOp:'discard'}});p.setPipeline(this.pA);p.setBindGroup(0,this.ag);for(const w of this.lands){p.setVertexBuffer(0,w.vb);p.setIndexBuffer(w.ib,'uint32');w.cut.draw(p,{ball:(x,y,z,r)=>abs(x-at[0])<h+r&&abs(y-at[1])<h+r})}p.end();
+    D.queue.writeBuffer(this.ua,0,new Float32Array([...at,...this.rise]));const h=at[3]/2,p=e.beginRenderPass({colorAttachments:this.t.map(view=>({view,loadOp:'clear',storeOp:'store',clearValue:[at[2]-90,0,0,0]})),depthStencilAttachment:{view:this.dv,depthClearValue:0,depthLoadOp:'clear',depthStoreOp:'discard'}});p.setPipeline(this.pA);p.setBindGroup(0,this.ag);for(const w of this.lands){p.setVertexBuffer(0,w.vb);p.setIndexBuffer(w.ib,'uint32');w.cut.draw(p,{ball:(x,y,z,r)=>abs(x-at[0])<h+r&&abs(y-at[1])<h+r})}p.end();
     this.tex.forEach((texture,i)=>e.copyTextureToBuffer({texture},{buffer:this.sb,offset:DOTS*DOTS*[0,16,24][i],bytesPerRow:DOTS*(i?8:16)},[DOTS,DOTS]))}
   // in the middle of the picture's own pass, before the land
   draw(k,bg){if(!this.on)return 0;const{q,K,F}=this,N=BLOCK*BLOCK*6;let tris=0;k.setPipeline(this.p);k.setBindGroup(0,bg);k.setBindGroup(1,this.bg);k.setVertexBuffer(0,this.vb);k.setIndexBuffer(this.ib,'uint32');const wide=Math.tan((F[5]||60)*Math.PI/360)*1.25;
