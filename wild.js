@@ -59,6 +59,10 @@ export function*strew({rows,more,ground,wall,over=1e9,from,wild,grove,shut}){con
         const luck=h(i,j,nk*9+3);if(luck>much||grass&&grove&&A>6&&luck>much*(1-.62*grove.thick(x,y)*sst(6,10,A))||wild&&!g.town&&!wild.free(x,y))continue;F[kinds[floor(h(i,j,nk*9+4)*kinds.length)]].push([S,x,y,g.z-.03,mix(s0,s1,size),h(i,j,nk*9+6),tint*.97,g.o,g.U])}}}}
   return all}
 // the coast's tall pine for roads that have none of their own (build/pine.mjs): where its shapes lie in assets/pine
+// the plainer shape of that pine was made by taking points away until few were left, and where thin boughs lost theirs, broad flat plates of bark hang in the crown. a plate faces another way than its corners say, which the stem never does (STEM: its middle, metre by metre from 2 on). gives back how many it took out
+const STEM=[[.27,-.33],[.30,-.67],[.10,-1.17],[-.06,-1.72]];
+export function plates(V,I){let n=0;for(let t=0;t<I.length;t+=3){const[i,j,k]=[I[t]*10,I[t+1]*10,I[t+2]*10],z=(V[i+2]+V[j+2]+V[k+2])/3;if(V[i+8]<19.5||z<2)continue;const ax=V[j]-V[i],ay=V[j+1]-V[i+1],az=V[j+2]-V[i+2],bx=V[k]-V[i],by=V[k+1]-V[i+1],bz=V[k+2]-V[i+2],x=ay*bz-az*by,y=az*bx-ax*bz,q=ax*by-ay*bx,L=Math.hypot(x,y,q)||1e-9,e=Math.max(Math.hypot(ax,ay,az),Math.hypot(bx,by,bz),Math.hypot(bx-ax,by-ay,bz-az));if(L/e<.09)continue;
+  const s=z<5?STEM[Math.min(3,Math.floor(z-1.5))]:null;if(s&&Math.hypot((V[i]+V[j]+V[k])/3-s[0],(V[i+1]+V[j+1]+V[k+1])/3-s[1])<.4)continue;if(Math.min(...[i,j,k].map(c=>Math.abs(V[c+3]*x+V[c+4]*y+V[c+5]*q)/L))<.6){I[t+1]=I[t+2]=I[t];n++}}return n}
 export const PINE={tree4:{off:0,n:2191,stride:40,ioff:87640,ni:7974},tree41:{off:0,n:2191,stride:40,ioff:87640,ni:7974},tree42:{off:119536,n:12,stride:40,ioff:120016,ni:18}};
 // ---------- woods along the road: several rows of trees from the shoulder on, in stands with clearings between, on top of the trees that really stand there. RUN.GROVE:
 //   kinds           [name, how often, least and most size, [from, to]: on these metres of the road only]. a kind keeps to its own part of the wood

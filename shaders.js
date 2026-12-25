@@ -40,6 +40,8 @@ fn fb2(p0:vec2f)->f32{var p=p0;var s=0.;var a=.5;for(var i=0;i<4;i++){s+=a*vn2(p
 fn ign(p:vec2f)->f32{return fract(52.9829189*fract(dot(p,vec2f(.06711056,.00583715))));}
 fn noiseT(p:vec2f)->f32{let q=vec2u(p)&vec2u(63u);let i=q.y*64u+q.x;let w=F.bn[i>>4u][(i>>2u)&3u];return fract((f32((w>>((i&3u)*8u))&255u)+.5)/256.+.61803399*f32(u32(F.t.w)%64u));} // each pixel walks evenly through its range, so a few frames together leave no pattern
 fn sph(d:vec3f)->vec2f{return vec2f(fract(atan2(d.x,d.y)/(2.*PI)),0);}
+// the sky a finger's breadth above the horizon. the sky picture is white right on it and under it, and drew a hard pale line there, between the sea and the air above
+fn skyRim(d:vec3f)->vec3f{return sky(normalize(vec3f(d.xy,.022)));}
 fn sky(d:vec3f)->vec3f{let el=asin(clamp(d.z,-1.,1.));return textureSampleLevel(skyT,sW,vec2f(sph(d).x,.5+.5*sign(el)*sqrt(abs(el)/(PI*.5))),0.).rgb;}
 var<private> stn:i32=0;
 fn near_(x:f32,j:f32){let n=i32(floor(x+j));let e=i32(F.brd.y);stn=select(clamp(n,0,e-1),e,n<0||n>e);}
@@ -755,6 +757,8 @@ const SEAQ=false;
 const SEAF=false;
 // the sky as the water mirrors it: the coarse one, with the clouds of the sharp one put back as far as waves this rough leave them. s: how wide the mirror scatters, in radians
 fn skyIn(R0:vec3f,s:f32)->vec3f{let R=drifted(R0);let q=vec2f(textureDimensions(tSkyD));let y=clamp(1.-sqrt(asin(clamp(R.z,0.,1.))/(PI*.5)),.5/q.y,1.-.5/q.y);let t=textureSampleLevel(tSkyD,sW,vec2f(sph(R).x,y),clamp(log2(s*.10*q.x),0.,7.)).rgb;return sky(R0)*exp2((t-.5)*3.);}
+// sunlight gathered by the waves into bright threads that wander over the ground below: the borders between cells whose middles drift. 1 on a thread. (after the caustics of David Xu's Water Shader Lab, MIT, github.com/dxu/water-shader-lab)
+fn threads(p:vec2f,t:f32)->f32{let g=floor(p);let f=p-g;var a=8.;var b=8.;for(var j=-1;j<=1;j++){for(var i=-1;i<=1;i++){let c=vec2f(f32(i),f32(j));let q=vec2f(h21(g+c),h21(g+c+57.3))*6.2831853;let e=c+.5+.38*sin(q+t)-f;let l=dot(e,e);b=min(b,max(a,l));a=min(a,l);}}let h=sqrt(b)-sqrt(a);return .75*exp(-13.*h)+.40*exp(-4.2*h);}
 fn seaHQ(o:VO,V:vec3f,L:vec3f,E:vec3f,d:f32,P:vec2f,t:f32)->FO{var fo:FO;
  let gust=.42+.95*smoothstep(.22,.80,fb2(P*.0011+vec2f(t*.004,0.)))+.16*(vn2(P*vec2f(.011,.006)+vec2f(t*.03,0.))-.5);
  var e=vec3f(0.);var lost=vec3f(0.);var hi=0.;var sl=vec2f(0.);var set1=.5;var swl=vec2f(0.);var up_=0.;var ms=0.;var fold=0.;
@@ -784,7 +788,10 @@ fn seaHQ(o:VO,V:vec3f,L:vec3f,E:vec3f,d:f32,P:vec2f,t:f32)->FO{var fo:FO;
  let fp=length(fwidth(P))*F.cF.w; var mir=1.;var sunny=1.;if(NSTK>0&&all(P>STKB.xy)&&all(P<STKB.zw)){mir=past_(P,R,.10);sunny=past_(P,L,.012);}
  // what comes up out of the water: sky and sun scattered back by it, and where it is shallow the ground, whose red is gone first. through a wave that stands up against the sun the light shines green
  let day=env(vec3f(0.,0.,1.),0)*1.25+E*L.z*.8*sunny;var body=vec3f(.0040,.0175,.0205)*(1.+.55*clamp(hi+up_*.5,-.8,1.4))*day;
- if(dp<45.){let w=exp(-max(dp+hi*.6,0.)*vec3f(.34,.085,.075));let bed=mix(vec3f(.150,.125,.085),vec3f(.045,.050,.034),smoothstep(.42,.62,vn2(P*.055)+.25*hi-.1));body+=(bed*w+vec3f(.010,.052,.050)*(1.-w.x)*w.z)*day*.40;}
+ if(dp<45.){// the ground is seen along a line that bends at the surface: it shifts as waves pass over it, and the flatter one looks, the more water lies before it
+  let de=max(dp+hi*.6,0.);let down=max(sqrt(1.-(1.-nv*nv)*.5655),.66);let bend=refract(-V,N,.752);let Pb=P+bend.xy/max(-bend.z,.5)*de;
+  let w=exp(-de*(.5+.5/down)*vec3f(.34,.085,.075));var bed=mix(vec3f(.150,.125,.085),vec3f(.045,.050,.034),smoothstep(.42,.62,vn2(Pb*.055)+.25*hi-.1));
+  let clear_=smoothstep(.70,.18,fp)*smoothstep(.15,1.1,de)*exp(-de*.16)*sunny;if(clear_>.01){let q=Pb*.78+.62*vec2f(vn2(Pb*.31+t*.11),vn2(Pb*.27-t*.09));bed*=1.+clear_*(2.6*threads(q,t*.9)-.45);}body+=(bed*w+vec3f(.010,.052,.050)*(1.-w.x)*w.z)*day*.40;}
  let toSun=pow(sat(dot(-V,L)*.5+.5),4.);body+=vec3f(.006,.040,.029)*E*sunny*toSun*smoothstep(.05,1.1,hi+up_*.7)*(.35+.65*sat(1.-nv*1.5))*select(1.,.10+.9*smoothstep(.02,.22,dot(sl,-L.xy)/max(length(L.xy),.05)),SEAF);
  let sk0=skyIn(R,sg);let sk_=mix(vec3f(.030,.031,.034),mix(sk0,vec3f(lum3(sk0)),.16)*vec3f(.80,.87,.88),mix(1.,mir,.86));
  var c=mix(body,sk_,fr)+sunSpec(N,V,L,sqrt(sqrt(ms*2.)),vec3f(.02))*E*o.l.w*.9*sunny;c*=1.+1.6*F.sunE.w*smoothstep(.02,.2,V.z);
@@ -803,7 +810,7 @@ let wild=smoothstep(.62,1.30,gust);let top_=hi+up_*.55+.30*set1;let thr=mix(1.02
   var ln=shal*sat(front*1.25*(.55+.6*lace)+wash*torn*.62)+smoothstep(2.2+7.*far*lace,.2,dp)*(.35+.65*torn);
   if(NSTK>0&&all(P>STKB.xy)&&all(P<STKB.zw)){ln*=.03+1.2*smoothstep(.50,.70,vn2(P*.045+vec2f(t*.05,3.))*.6+vn2(P*.17-vec2f(t*.09))*.4);}foam=max(foam,sat(ln)*(1.-F.sunE.w*smoothstep(12.,7.,dp0)));}
  let fa=vec3f(.76,.79,.80);c=mix(c,fa/PI*mix(E,vec3f(lum3(E)),.55)*(sat(dot(N,L))*.9+.17+.30*pow(sat(dot(-V,L)),4.))*o.l.w*sunny+fa*env(vec3f(0.,0.,1.),0)*.9,sat(foam)*.90);
- fo.v=vel(o,1.,0.);fo.c=vec4f(mix(c,fog(c,o.w),mix(.50,.86,smoothstep(5000.,16000.,d))),1.);return fo;}
+ c=mix(c,fog(c,o.w),mix(.50,.86,smoothstep(5000.,16000.,d)));c=mix(c,skyRim(-V),.9*smoothstep(8000.,21000.,d));fo.v=vel(o,1.,0.);fo.c=vec4f(c,1.);return fo;}
 // the open sea. waves are one tile of real sea spectrum laid down at three sizes; what a pixel is too coarse to show becomes roughness
 @fragment fn fsSea(o:VO)->FO{let V=normalize(F.cam.xyz-o.w);let L=F.sun.xyz;let E=F.sunE.rgb;near_(F.brd.x,.5);let d=distance(F.cam.xyz,o.w);let P=o.w.xy;let t=F.t.x;var fo:FO;if(SEAQ){return seaHQ(o,V,L,E,d,P,t);}
  let u1=(P+vec2f(5.5,-3.1)*t)/410.;let u2=(rot2(.7)*P+vec2f(-1.9,3.4)*t)/97.;let u3=(rot2(-1.1)*P+vec2f(1.3,1.6)*t)/23.;
@@ -1130,7 +1137,7 @@ fn hollow(p:vec2f)->vec3f{let D=.046*F.hurt.z;let q=p-F.hurt.xy+(vec2f(vn2(p*4.3
  var fo:FO;fo.c=vec4f(fog(c,o.w),1.);let a=o.c.xy/o.c.w;let b=o.q.xy/max(o.q.w,1e-3);fo.v=vec4f((a-b)*vec2f(.5,-.5),mix(.24,.46,smoothstep(3.,14.,distance(F.cam.xyz,o.w))),1.);return fo;} // it closes at forty metres a second: a full share of blur would leave only a smear, least of all right beside the camera
 struct SO{@builtin(position) p:vec4f,@location(0) q:vec2f};
 @vertex fn vsSky(@builtin(vertex_index) i:u32)->SO{var o:SO;o.q=vec2f(f32(i&1u)*4.-1.,f32(i>>1u)*4.-1.);o.p=vec4f(o.q,0.,1.);return o;}
-@fragment fn fsSky(o:SO)->FO{let d=normalize(F.cF.xyz+F.cR.xyz*o.q.x+F.cU.xyz*o.q.y);var c=sky(vec3f(d.xy,max(d.z,.0)));let cs=dot(d,F.sun.xyz);let el=max(asin(clamp(d.z,-1.,1.)),0.);
+@fragment fn fsSky(o:SO)->FO{let d=normalize(F.cF.xyz+F.cR.xyz*o.q.x+F.cU.xyz*o.q.y);var c=sky(vec3f(d.xy,max(d.z,.0)));c=mix(c,skyRim(d),smoothstep(.022,.004,d.z));let cs=dot(d,F.sun.xyz);let el=max(asin(clamp(d.z,-1.,1.)),0.);
  // the clouds of a real evening sky, kept as what the soft sky lacks
  let dd=drifted(d);let el2=asin(clamp(dd.z,0.,1.));c*=exp2((textureSampleLevel(tSkyD,sW,vec2f(sph(dd).x,clamp(1.-sqrt(el2/(PI*.5)),.5/1280.,1.-.5/1280.)),0.).rgb-.5)*3.);let a=acos(clamp(cs,-1.,1.));let disc=1.-smoothstep(.0044,.0052,a);
  c+=F.sunE.rgb*disc*900.;var fo:FO;fo.c=vec4f(c,1.);let P=F.cam.xyz+d*1e5;let b=F.vpP*vec4f(P,1.);fo.v=vec4f((o.q-b.xy/b.w)*vec2f(.5,-.5),1.,1.);return fo;}`;
@@ -1281,6 +1288,8 @@ fn sig0()->f32{return AIRY*(6.6e-4+.55*F.wx[3].z+.30*F.wx[1].z);}
 fn tau(dz:f32,d:f32)->f32{let k=clamp(dz*d/THIN,-.55,40.)+1.3e-4;return sig0()*d*(1.-exp(-k))/k;}
 // how much of a thing d metres off still shows. far things never go under altogether
 fn seen_(dz:f32,d:f32)->f32{return .22+.78*exp(-tau(dz,d)*1.10);}
+// how much of the way to a thing counts: past some hundred metres the blue of distance takes over (fog). over open water the air is clear, or the sea and the sky above it wash out to one pale sheet
+fn reach_(dz:f32,z:f32,d:f32)->f32{let w=max(smoothstep(-60.,-135.,F.cam.z+dz*d),smoothstep(6000.,16000.,z));return min(d,mix(650.,130.,w));}
 fn hg(c:f32,g:f32)->f32{return(1.-g*g)/pow(1.+g*g-2.*g*c,1.5)/(4.*PI);}
 fn warm()->vec3f{return mix(F.sunE.rgb,dot(F.sunE.rgb,vec3f(.2126,.7152,.0722))*vec3f(1.05,1.,.90),.25);}
 @fragment fn fsV(o:SO)->@location(0) vec4f{let d0=F.cF.xyz+F.cR.xyz*o.q.x+F.cU.xyz*o.q.y;let l=length(d0);let dir=d0/l;let z=lz(vec2i(o.p.xy*4.));let tm=min(z*l,FAR_);let c=dot(dir,F.sun.xyz);var s=0.;let j=noiseT(o.p.xy);const LOOKS=14;const n=LOOKS;
@@ -1290,11 +1299,11 @@ fn warm()->vec3f{return mix(F.sunE.rgb,dot(F.sunE.rgb,vec3f(.2126,.7152,.0722))*
  // close round the sun it glows; a hand's breadth away the air of the near hundred metres is clear, or trunks and shaded crowns go flat. dry haze scatters nearly white
  let gl=mix(.46,1.,smoothstep(.90,.996,c));
  // beyond the reach of the beams, and for the light of the sky, no looking about is needed: how much air there is says all
- let d=min(z*l,1700.);let T=seen_(dir.z,d);let T1=seen_(dir.z,min(d,FAR_));near_(F.brd.x,.5);let sk=env(normalize(vec3f(dir.xy,max(dir.z,.05))),4);
+ let d=reach_(dir.z,z,z*l);let T=seen_(dir.z,d);let T1=seen_(dir.z,min(d,FAR_));near_(F.brd.x,.5);let sk=env(normalize(vec3f(dir.xy,max(dir.z,.05))),4);
  return vec4f(warm()*((hg(c,.74)+.024)*gl*sig0()*1.75*s*tm/f32(n)+(1.-.85*F.wx[1].x)*(hg(c,.58)*.55+.012)*(T1-T))+sk*(1.-T)*.92,z);}
 @fragment fn fsU(o:SO)->@location(0) vec4f{let z=lz(vec2i(o.p.xy));let q=o.p.xy*.25-.5;let b=vec2i(floor(q));let f=fract(q);let mx=vec2i(textureDimensions(vol))-1;var c=vec3f(0.);var w=1e-5;for(var i=0;i<4;i++){let k=vec2i(i&1,i>>1);let t=textureLoad(vol,clamp(b+k,vec2i(0),mx),0);let a=mix(1.-f,f,vec2f(k));let e=(a.x*a.y+.01)/(.04+abs(t.a-z)/max(z,.1));c+=t.rgb*e;w+=e;}
  // what the air gives off is laid over the picture, and the picture shows through as far as there is little of it
- let d0=F.cF.xyz+F.cR.xyz*o.q.x+F.cU.xyz*o.q.y;let l=length(d0);return vec4f(c/w,seen_(d0.z/l,min(z*l,1700.)));}
+ let d0=F.cF.xyz+F.cR.xyz*o.q.x+F.cU.xyz*o.q.y;let l=length(d0);return vec4f(c/w,seen_(d0.z/l,reach_(d0.z/l,z,z*l)));}
 // shade in corners and under things, found from the depth picture: how much each point's surroundings stand above its own surface. drawn at half size
 fn vp(p:vec2f,z:f32,tv:vec2f)->vec3f{let n=(p*F.res.zw*2.-1.)*vec2f(1.,-1.);return vec3f(n*tv*z,z);}
 @fragment fn fsA(o:SO)->@location(0) vec4f{let p=vec2i(o.p.xy)*2;let z=lz(p);if(z>1500.){return vec4f(1.,z,0.,1.);}let tv=vec2f(length(F.cR.xyz),length(F.cU.xyz));let f=vec2f(p)+.5;let P=vp(f,z,tv);
