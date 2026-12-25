@@ -37,7 +37,7 @@ export class Feel{
     // the board comes back up against his soles: the knees give, the arms drop
     if(A?.met){A.met=false;S.z.kick-=.75;S.nod.kick-=.5;kick('Aa',-2.2);kick('Ba',-1.8);kick('bz',-.8);kick('br',(this.any()-.5)*1.6);kick('bp',(this.any()-.5)*1.4)}
     // over the cliff all of him follows the plan in hang.js: a second before the edge, under the wing, and until he has got his balance back on the snow
-    {const w=g.wing,e=early(g,RUN.LIP),high=g.y+drop(g.s);if(w){S.sink=w.t>.3?mix(S.sink??1,(S.over-high)/dt,min(1,dt*8)):1;S.over=high}const all=w?aimHang({t:w.t,bank:w.bank,brake:w.brake,dive:w.dive,load:mix(1,w.load??1,sst(1.6,2.6,w.t)),lag:w.roll-w.bank,high,sink:S.sink},t):e!==null?aimHang({t:e,bank:0,brake:0,dive:0,load:1,high:9,sink:1},t):S.flown&&S.since<AFTER&&!A&&!g.crash?aimHang(null,t,S.since,S.hard):null;
+    {const w=g.wing,e=early(g,RUN.LIP),high=g.y+drop(g.s);if(w){S.sink=w.t>.3?mix(S.sink??1,((S.over??high)-high)/dt,min(1,dt*8)):1;S.over=high}const all=w?aimHang({t:w.t,bank:w.bank,brake:w.brake,dive:w.dive,load:mix(1,w.load??1,sst(1.6,2.6,w.t)),lag:w.roll-w.bank,high,sink:S.sink},t):e!==null?aimHang({t:e,bank:0,brake:0,dive:0,load:1,high:9,sink:1},t):S.flown&&S.since<AFTER&&!A&&!g.crash?aimHang(null,t,S.since,S.hard):null;
       if(w)S.flown=true;else if(A||g.crash||S.since>AFTER&&S.since<8)S.flown=false;if(all){for(let i=0;i<S.goal.length;i++)S.goal[i]=all[i]}else aim(A,t,S.goal,S.since,S.hard);
       // the first time these springs start where they are wanted
       if(all&&!S.mine)S.more.forEach((s,i)=>{s.x=all[PARTS.length+i];s.v=0});S.mine=clamp(S.mine+(all?dt/.40:-dt/.60),0,1);if(all)S.more.forEach((s,i)=>s.to(all[PARTS.length+i],FAST[i][0],FAST[i][1],dt))}
