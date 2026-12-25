@@ -3,7 +3,7 @@ globalThis.location??={search:'?run=peak',hash:'',host:'',reload(){}};globalThis
 import fs from 'node:fs';import path_ from 'node:path';import {fileURLToPath} from 'node:url';
 export const HERE=path_.dirname(fileURLToPath(import.meta.url)),ROOT=path_.resolve(HERE,'../..'),OUT=path_.join(ROOT,'build','cache','peak'),ASSETS=path_.join(ROOT,'assets-peak');fs.mkdirSync(OUT,{recursive:true});fs.mkdirSync(ASSETS,{recursive:true});
 export const W=await import('../../world.js'),RUN=(await import('../../run-peak.js')).default;W.use(RUN);
-export const {place,crown,RHW,FINISH}=W,{GATE,LIP,LAND,drop,wider,ARCHES}=RUN,path=new W.Path(),half=s=>RHW+wider(s);
+export const {place,crown,RHW,FINISH}=W,{GATE,LIP,LAND,FLIGHTS,drop,wider,ARCHES}=RUN,path=new W.Path(),half=s=>RHW+wider(s);
 export const {floor,min,max,abs,sqrt,sin,cos,exp,hypot,PI,round,log2,atan2,ceil,sign,tan}=Math,mix=(a,b,t)=>a+(b-a)*t,cl=(x,a=0,b=1)=>min(b,max(a,x)),sst=(a,b,x)=>{x=cl((x-a)/(b-a));return x*x*(3-2*x)};
 export const h2=(i,j)=>{let x=(Math.imul(i,374761393)+Math.imul(j,668265263))|0;x=Math.imul(x^(x>>>13),1274126177);return((x^(x>>>16))>>>0)/4294967295};
 export const vn=(x,y)=>{const i=floor(x),j=floor(y);let a=x-i,b=y-j;a=a*a*a*(a*(a*6-15)+10);b=b*b*b*(b*(b*6-15)+10);return mix(mix(h2(i,j),h2(i+1,j),a),mix(h2(i,j+1),h2(i+1,j+1),a),b)*2-1};

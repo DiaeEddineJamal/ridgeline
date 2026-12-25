@@ -65,7 +65,7 @@ export const soar=(g,dt,inp,p)=>{{const B=g.bal;if(B.on>0)for(const k of['x','v'
   {const w=4.6,z=.62;F.roll_=(F.roll_||0)+(w*w*(F.bank*.94-F.roll)-2*z*w*(F.roll_||0))*dt;F.roll+=F.roll_*dt;const to=clamp(atan2(F.w,g.v)*.30+.22*F.brake-.12*F.dive,-.5,.5);F.nod_=(F.nod_||0)+(w*w*(to-F.nod)-2*z*w*(F.nod_||0))*dt;F.nod+=F.nod_*dt;F.nose=ease(F.nose,atan2(F.w,g.v)*.55+.10*F.brake-.16*F.dive,3,dt)}
   // he draws his knees up while he turns over
   if(F.trick){const k=F.trick;k.time+=dt;k.low=min(k.low,over(g));if(k.time>=k.secs)done(g)}F.body={fold:F.trick?sin(PI*clamp(F.trick.time/F.trick.secs,0,1)):0,quick:F.quick};
-  for(const c of RUN.ARCHES||[])if(s0<c.at&&g.s>=c.at){const x=abs(g.u-c.u),y=g.y;if(x<c.w&&y<c.hi){if(!g.alone&&!g.paid.includes(c)){g.paid.push(c);const n=200*g.link();g.score+=n;g.passes+=n;g.flow?.add(g,.22);g.events.push(['arch',c,n])}}else if(x<c.w+1.9&&y<c.hi+1.9){g.tumble();if(g.crash){g.camera(dt);return}}}
+  for(const c of RUN.ARCHES||[])if(s0<c.at&&g.s>=c.at){const x=abs(g.u-c.u),y=g.y;if(x<c.w&&y<c.hi){if(!g.alone&&!g.paid.includes(c)){g.paid.push(c);const n=200*g.link();g.score+=n;g.passes+=n;g.flow?.add(g,.22);g.events.push(['arch',c,n])}}else if(x<c.w+1.9&&y<c.hi+1.9&&!(c.open&&x<c.w)){g.tumble();if(g.crash){g.camera(dt);return}}}
   if(RUN.GATES&&g.s>RUN.GATE&&over(g)<7&&heads(g,dt))return;
   const high=R?.on(g.s,g.u)?R.high(g.s,g.u):0,floor=high-drop(g.s);
   if(g.y<=floor&&F.age>.12&&(!F.big||g.s>F.s0+4)){touch(g,F,q,go,floor);if(g.crash){g.camera(dt);return}}

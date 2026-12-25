@@ -2,16 +2,17 @@
 // after our own study of the far land (render.mjs, ground). how rock breaks through by steepness, bed and rib, and the scan laid on at several sizes: after Thin Air by Hridya Agrawal (github.com/hridaya423/thinair), used with permission (src/world/far.ts)
 // what a point of the land carries (o.a): metre of the course, metres across, what it is (5 snow, 5.2 deep snow, 5.4 cliffs, 6 land far off), metres inside the piste
 // MAPS go behind the sheets of the snow in tGN, before the last two, which tracks.js counts from the end:  SNOW:[...SHEETS,...MAPS,'snow_piste.jpg','snow_trodden.jpg']
-//   map_near  2 km round the course, a metre a dot. red: how much of the sun falls on the snow, green: how much sky it sees past what stands near by, blue: how much of it lies under boughs
+//   map_near  0 to 3, one after the other to the north: 2 km of the course each, a metre a dot, each a little wider than its square so that they overlap. red: how much of the sun falls on the snow, green: how much sky it sees past what stands near by, blue: how much of it lies under boughs
 //   map_far   10 km, five metres a dot. red, green: which way the land faces, blue: sun.   map_wood  the same. red: woods, green: rock laid bare by the wind
-export const MAPS=['map_near.jpg','map_far.jpg','map_wood.jpg'];
-export const NEAR=[-824,-24,2048],FAR=[-4870,-3920,10240];   // where they begin, how wide they are (build/peak/light.mjs)
+import {GATE,P_} from './peak-mount.js';
+export const NT=4,MAPS=[...Array.from({length:NT},(_,i)=>`map_near${i}.jpg`),'map_far.jpg','map_wood.jpg'];
+export const NEAR=[-684-32,-200-32,2112],FAR=[300-5120,3400-5120,10240];   // where they begin, how wide they are (build/peak/light.mjs)
 const f=(v,n=1)=>v.toFixed(n);
 export const ROCK=/*wgsl*/`
 const MAP_=SNOW_+6;
 struct Rock{alb:vec3f,n:vec3f,k:f32,ao:f32};
-fn mapN(p:vec2f,px:f32)->vec4f{let u=(p-vec2f(${f(NEAR[0])},${f(NEAR[1])})+.5)/${f(NEAR[2])};let e=min(min(u.x,u.y),min(1.-u.x,1.-u.y));if(e<=0.){return vec4f(1.,1.,0.,0.);}return vec4f(textureSampleLevel(tGN,sW,u,MAP_,max(log2(px*f32(textureDimensions(tGN).x)/${f(NEAR[2])}),0.)).rgb,smoothstep(0.,.02,e));}
-fn mapF(p:vec2f,l:i32,px:f32)->vec4f{let u=(p-vec2f(${f(FAR[0])},${f(FAR[1])}))/${f(FAR[2])};let e=min(min(u.x,u.y),min(1.-u.x,1.-u.y));if(e<=0.){return vec4f(.5,.5,1.,0.);}return vec4f(textureSampleLevel(tGN,sW,u,MAP_+l,max(log2(px*f32(textureDimensions(tGN).x)/${f(FAR[2])}),0.)).rgb,smoothstep(0.,.03,e));}
+fn mapN(p:vec2f,px:f32)->vec4f{let t=clamp(floor((p.y-${f(NEAR[1]+32)})/2048.),0.,${f(NT-1)});let u=(p-vec2f(${f(NEAR[0])},${f(NEAR[1])}+t*2048.))/${f(NEAR[2])};let x=min(u.x,1.-u.x);let y=select(1.,u.y,t<.5);let y2=select(1.,1.-u.y,t>${f(NT-1.5)});let e=min(x,min(y,y2));if(e<=0.){return vec4f(1.,1.,0.,0.);}return vec4f(textureSampleLevel(tGN,sW,u,MAP_+i32(t),clamp(log2(px*f32(textureDimensions(tGN).x)/${f(NEAR[2])}),0.,4.)).rgb,smoothstep(0.,.02,e));}
+fn mapF(p:vec2f,l:i32,px:f32)->vec4f{let u=(p-vec2f(${f(FAR[0])},${f(FAR[1])}))/${f(FAR[2])};let e=min(min(u.x,u.y),min(1.-u.x,1.-u.y));if(e<=0.){return vec4f(.5,.5,1.,0.);}return vec4f(textureSampleLevel(tGN,sW,u,MAP_+${NT-1}+l,max(log2(px*f32(textureDimensions(tGN).x)/${f(FAR[2])}),0.)).rgb,smoothstep(0.,.03,e));}
 // far off the shape comes from the map, which holds more than the few triangles there
 fn faceOf(o:VO,px:f32)->vec3f{let G=normalize(o.n);if(o.a.z<5.7){return G;}let m=mapF(o.w.xy,1,px);let h=m.xy*2.-1.;return normalize(mix(G,vec3f(h,sqrt(max(1.-dot(h,h),.02))),m.w*.92));}
 // what the maps say about the light: beyond the live shade maps this is the shade of every tree
@@ -54,7 +55,7 @@ fn landAt(o:VO,P:vec3f,G:vec3f,V:vec3f,d:f32,px:f32,j:f32,bl:f32,uw:vec3f,X:vec3
 `;
 // the road: the same asphalt the other roads have, wet from the thaw, salt-pale where it has dried. snow has blown over it, thick at the rims where the plough leaves it, thin in the two tracks where wheels run, and before the gate it closes over all of it
 export const TAR=/*wgsl*/`
-const GATE_=490.;const HALF_=3.75;
+const GATE_=${GATE.toFixed(1)};const HALF_=3.75;
 fn tar_(q0:Snow,P:vec3f,G:vec3f,su:vec2f,d:f32,ga:vec2f,gb:vec2f)->Snow{var q=q0;let a=abs(su.y);if(su.x>GATE_+4.||a>HALF_+.9){return q;}
  let b1=nz_(P.xy,13.,.21,ga,gb);let b2=nz_(P.xy,3.1,.47,ga,gb);let b3=nz_(P.xy,.83,.09,ga,gb);let end=smoothstep(GATE_-46.,GATE_-6.,su.x+(b1.r-.5)*26.);
  let wheel=min(abs(a-.95),abs(a-2.75));let lie=smoothstep(HALF_-1.15,HALF_+.10,a+(b1.g-.5)*1.5+(b2.r-.5)*.8)*1.15+.30*smoothstep(.35,.95,wheel)*smoothstep(.40,.66,b1.b*.6+b2.g*.4)+.55*smoothstep(.58,.76,b1.r)+end*1.3+(b2.g-.5)*.62+(b3.r-.5)*.30;
@@ -67,6 +68,7 @@ fn tar_(q0:Snow,P:vec3f,G:vec3f,su:vec2f,d:f32,ga:vec2f,gb:vec2f)->Snow{var q=q0
 // puts it into the text that snowed() has made.   shaders:(l,s)=>rocky(l,snowed(l,...))
 export const rocky=(l,s)=>{if(l!=='world')return s;const swap=(a,b)=>{const n=s.split(a).length-1;if(n!==1)throw new Error('rocky: '+n+' times in the shaders: '+a);s=s.replace(a,()=>b)};
   swap('// the land of a snow run. o.a:',ROCK+TAR+'// the land of a snow run. o.a:');
+  swap('*smoothstep(420.,240.,d)*F.free[3].y;',`*smoothstep(420.,240.,d)*F.free[3].y*.6*smoothstep(${f(P_.glacier+380)},${f(P_.forest+200)},o.a.x)*(1.-smoothstep(${f(P_.gorge-30)},${f(P_.gorge+30)},o.a.x)*(1.-smoothstep(${f(P_.flight2-60)},${f(P_.flight2)},o.a.x)));`);   // no grass looks out of the snow above the trees, nor in the gorge
   swap('let w=drifting(P.xy,V,G,d,ga,gb)*.4;','if(o.a.z<5.3){q=tar_(q,P,G,o.a.xy,d,ga,gb);}let w=drifting(P.xy,V,G,d,ga,gb)*.4;');
   swap("@fragment fn fsSnow(o:VO)->FO{let P=o.w;let V=normalize(F.cam.xyz-P);let G=normalize(o.n);near_(o.a.x*.05,.5);let d=distance(F.cam.xyz,P);let X=dpdx(P.xy);let Y=dpdy(P.xy);","@fragment fn fsSnow(o_:VO)->FO{let P=o_.w;let V=normalize(F.cam.xyz-P);near_(o_.a.x*.05,.5);let d=distance(F.cam.xyz,P);let X=dpdx(P.xy);let Y=dpdy(P.xy);let Zd=vec2f(dpdx(P.z),dpdy(P.z));let px_=max(length(X),length(Y))*.7*F.cF.w;let o=lightOf(o_,px_);let G=faceOf(o_,px_);");
   swap("let q0=snowAt(P,G,V,o.a.xy,o.a.w,sat((o.a.z-5.)*5.),d,noiseT(o.p.xy),bl,vec3f(gu,(abs(ux)+abs(uy))*F.cF.w),X,Y);","let q0=landAt(o,P,G,V,d,max(d*F.cR.w*F.cF.w,.0003),noiseT(o.p.xy),bl,vec3f(gu,(abs(ux)+abs(uy))*F.cF.w),vec3f(X,Zd.x)*F.cF.w,vec3f(Y,Zd.y)*F.cF.w);");

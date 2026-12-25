@@ -60,13 +60,14 @@ export class Deep{
     let near=[c.c[0]+F[0]/l*2.2,c.c[1]+F[1]/l*2.2];{const d=[P[0]-c.c[0],P[1]-c.c[1]],a=hypot(...d);if(a>1.2&&a<9)near=[P[0]+F[0]/l*.8,P[1]+F[1]/l*.8]}
     for(let i=K.rings-1;i>=0;i--){const cell=K.cell*2**i,up=nets[i+1],step=cell*2*(up?BLOCK:1),half=cell*K.n/2;let m=i===K.rings-1?[x0,y0]:near;if(up){const o=up.cell*K.n/2-half-up.cell*BLOCK;m=[0,1].map(k=>min(up.m[k]+o,max(up.m[k]-o,m[k])))}
       nets[i]={cell,m:up?[0,1].map(k=>up.m[k]+round((m[k]-up.m[k])/step)*step):m.map(v=>round(v/step)*step)}}
-    this.F=[F[0]/l,F[1]/l,F[2],c.c[0],c.c[1],c.fov];const a=this.at;this.fresh=hypot(a[0]-x0,a[1]-y0)>MARGIN*.5||!a[3]||abs(a[2]-P[2])>120;if(this.fresh)this.at=[x0,y0,P[2],this.wide];
+    this.F=[F[0]/l,F[1]/l,F[2],c.c[0],c.c[1],c.fov];const a=this.at;// the land comes in pieces: those he is on, and what lies round all of them. when one more has arrived it is looked at again
+    const L=this.land().filter(w=>w.to===undefined||w.from<s+45&&w.to>s-45),had=this.lands;this.lands=L;this.fresh=!had||had.length!==L.length||L.some((w,i)=>w!==had[i])||hypot(a[0]-x0,a[1]-y0)>MARGIN*.5||!a[3]||abs(a[2]-P[2])>120;if(this.fresh)this.at=[x0,y0,P[2],this.wide];
     this.low=low;return K.r}
   // what the shaders have to know of it: put into the numbers of the picture (at: where F.free lies in them)
   tell(cur,c,f,at){const r=this.aim(cur,c);if(!r)return;f[at+3]=1+r;f[at+14]=this.mid[0];f[at+15]=this.mid[1]}
   // the look from above, when he has gone on far enough. the triangles near by out of the heap of the land (see.js)
   base(e){if(!this.on)return;const{D,K,at,tracks}=this,W=tracks.W,k=tracks.size,o=new Float32Array(24);o.set(at);this.nets.forEach((n,i)=>o.set([...n.m,n.cell,K.n/2],4+i*4));o.set([this.low,W[0].span/k,(W[1]||W[0]).span/k,W[0].span],20);D.queue.writeBuffer(this.ub,0,o);if(!this.fresh)return;
-    D.queue.writeBuffer(this.ua,0,new Float32Array(at));const h=at[3]/2,p=e.beginRenderPass({colorAttachments:this.t.map(view=>({view,loadOp:'clear',storeOp:'store',clearValue:[at[2]-90,0,0,0]})),depthStencilAttachment:{view:this.dv,depthClearValue:0,depthLoadOp:'clear',depthStoreOp:'discard'}});p.setPipeline(this.pA);p.setBindGroup(0,this.ag);p.setVertexBuffer(0,this.land.vb);p.setIndexBuffer(this.land.ib,'uint32');this.land.cut.draw(p,{ball:(x,y,z,r)=>abs(x-at[0])<h+r&&abs(y-at[1])<h+r});p.end();
+    D.queue.writeBuffer(this.ua,0,new Float32Array(at));const h=at[3]/2,p=e.beginRenderPass({colorAttachments:this.t.map(view=>({view,loadOp:'clear',storeOp:'store',clearValue:[at[2]-90,0,0,0]})),depthStencilAttachment:{view:this.dv,depthClearValue:0,depthLoadOp:'clear',depthStoreOp:'discard'}});p.setPipeline(this.pA);p.setBindGroup(0,this.ag);for(const w of this.lands){p.setVertexBuffer(0,w.vb);p.setIndexBuffer(w.ib,'uint32');w.cut.draw(p,{ball:(x,y,z,r)=>abs(x-at[0])<h+r&&abs(y-at[1])<h+r})}p.end();
     this.tex.forEach((texture,i)=>e.copyTextureToBuffer({texture},{buffer:this.sb,offset:DOTS*DOTS*[0,16,24][i],bytesPerRow:DOTS*(i?8:16)},[DOTS,DOTS]))}
   // in the middle of the picture's own pass, before the land
   draw(k,bg){if(!this.on)return 0;const{q,K,F}=this,N=BLOCK*BLOCK*6;let tris=0;k.setPipeline(this.p);k.setBindGroup(0,bg);k.setBindGroup(1,this.bg);k.setVertexBuffer(0,this.vb);k.setIndexBuffer(this.ib,'uint32');const wide=Math.tan((F[5]||60)*Math.PI/360)*1.25;
