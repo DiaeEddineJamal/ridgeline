@@ -28,7 +28,7 @@ export class Replay{
   open(from=''){if(!this.ready)return false;const A=this.api;this.from=from;this.room=A.room();this.was=A.paused();this.list=this.clips.slice();this.n=0;this.on=true;if(!this.room)A.pause(true);A.shut();A.snd.rest(false);A.snd.wake();this.start();this.ui?.show(true);A.can?.().then(ok=>{this.able=ok;this.ui?.draw()});return true}
   // stays: something else has already taken the screen
   close(stays){if(!this.on)return;this.stop();this.on=false;this.ui?.show(false);const A=this.api;A.cut();if(!this.room)A.pause(this.was);A.snd.rest(!this.room&&this.was);if(this.from==='pause'&&!stays)A.pausing()}
-  start(){const A=this.api;this.clip=this.list[this.n];this.film=new Film(this.clip,A.world(),{calm:A.calm});this.mem={sails:new Map()};this.t=0;this.step=0;this.shot=-1;this.seen=-1;this.air=false;this.fell=false;this.dark=1;this.ui?.fade(1);this.ui?.draw()}
+  start(){const A=this.api;this.clip=this.list[this.n];this.film=new Film(this.clip,A.world(),{calm:A.calm});this.mem={sails:new Map()};this.t=0;this.step=0;this.late=0;this.shot=-1;this.seen=-1;this.air=false;this.fell=false;this.dark=1;this.ui?.fade(1);this.ui?.draw()}
   // another moment of the same ride
   turn(d){if(!this.on||this.saving||this.list.length<2)return;this.n=(this.n+d+this.list.length)%this.list.length;this.start()}
   again(){if(this.on&&!this.saving)this.start()}
@@ -38,7 +38,10 @@ export class Replay{
   loop(now,last){const A=this.api;this.pad();this.ui?.offer(this.ready&&A.ended());if(!this.on)return false;if(A.menu()||A.room()!==this.room||this.room&&!A.ended()){this.close(true);return false}
     if(this.busy<3&&!this.wait)this.tick(min(.1,max(.004,(now-last)/1000)));return!this.room}
   tick(real){const A=this.api,F=this.film,S=this.saving,dt=S?S.dt(real):real,aspect=A.aspect();let v,T;
-    if(this.step<LEAD){const k=this.step++,T0=F.when(0).T;T=max(this.clip.a,T0-RUNIN)+min(RUNIN,T0-this.clip.a)*k/LEAD;v=this.view(T,0,0,aspect);v.thuds=[];if(!k)A.jump();if(S&&this.step===LEAD)S.rec.roll();this.paint(v,.1,T);S?.grab(1/30);return}
+    if(this.step<LEAD){
+      // on a phone the road back there may have been given back: it is waited for, in the dark, but not for ever
+      if(!this.step&&A.here&&(this.late=(this.late||0)+real)<6){const T=F.when(0).T;if(![T,this.clip.b].every(T=>A.here(F.s(T)))){v=this.view(T,0,0,aspect);v.thuds=[];this.paint(v,.02,T);return}}
+      const k=this.step++,T0=F.when(0).T;T=max(this.clip.a,T0-RUNIN)+min(RUNIN,T0-this.clip.a)*k/LEAD;v=this.view(T,0,0,aspect);v.thuds=[];if(!k)A.jump();if(S&&this.step===LEAD)S.rec.roll();this.paint(v,.1,T);S?.grab(1/30);return}
     this.t+=dt;const w=F.when(this.t);T=w.T;if(w.shot!==this.shot){A.jump();this.shot=w.shot}v=this.view(T,w.shot,this.t,aspect);
     // it comes up out of black and goes back into it
     this.dark=max(1-this.t/.35,clamp((this.t-F.len+.3)/.3,0,1));this.ui?.fade(this.dark);const g=heard(v,this.mem),snow=g.snow;if(!!g.air?.big&&!this.air)A.snd.leap(snow);this.air=!!g.air?.big;for(const k of v.thuds)A.snd.land(clamp(k/9,.12,1),snow&&{hard:k,deep:0,wing:false});if(v.fall&&!this.fell)A.snd.crash({by:null,v:v.fall.V,s:v.fall.s});this.fell=!!v.fall;
