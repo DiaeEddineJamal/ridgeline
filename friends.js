@@ -75,3 +75,5 @@ export class Room{
   get rank(){return this.board.find(q=>q.own).at}
   get of(){return 1+this.friends.filter(f=>!f.gone).length}
 }
+// so that his own best run can ride along as one more of them (ghost.js)
+export {Friend};

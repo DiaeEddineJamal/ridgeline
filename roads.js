@@ -17,3 +17,7 @@ export const opened=()=>ROADS.filter((_,i)=>i===0||ROADS[i].free||saved(ROADS[i-
 export const chosen=()=>{const n=read(PICK);return opened().some(r=>r.name===n)?n:ROADS[0].name};
 // to another road: it is kept, written into the address (that lasts where the browser keeps nothing) and loaded
 export const go=n=>{try{localStorage.setItem(PICK,JSON.stringify(n))}catch(e){}const h=new URLSearchParams(location.hash.slice(1));h.set('run',n);h.delete('time');location.hash=h.toString();location.reload()};
+// what the browser keeps of the parts of a run and of the best ride down it (race.js, ghost.js). way: another way down has its own. sort: 'parts' or 'ghost'. as: how the run is cut up right now: what was kept of a mountain of another shape is not read any more
+const partOf=(n,sort,way='')=>`low-sun-${sort}-${n}${way?'-'+way:''}`;
+export const part=(n,sort,as,way)=>{const q=read(partOf(n,sort,way));return q&&q.as===as?q:null};
+export const keepPart=(n,sort,as,o,way)=>{try{localStorage.setItem(partOf(n,sort,way),JSON.stringify({...o,as}));return true}catch(e){return false}};

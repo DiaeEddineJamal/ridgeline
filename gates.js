@@ -1,6 +1,7 @@
 // Gates, the fork and what stands in the way on the snow course: what happens when he comes to one of them, and the line the rival and the autopilot ride. Where they stand is told by the run (RUN.GATES, FORK, BLOCKS: peak-mount.js). a run without them never comes in here
 // A gate fills the flow and pays by the chain there is already (Ride.link). one that is missed costs nothing but the chain. for friends nothing is counted: each game counts its own rider
 import {RUN,clamp,mix,sst,drop,extra,RHW} from './world.js';
+import {dare} from './dare.js';
 // the fork he is at, or comes to next: a course may have several (RUN.FORKS)
 export const forkAt=s=>RUN.FORKS?RUN.FORKS.find(f=>s<f.to)||null:RUN.FORK;
 const {abs,sign,min,max,sqrt}=Math;
@@ -32,6 +33,7 @@ export const heads=(g,dt)=>{const s0=g.ps,s1=g.s;
   if(!g.alone&&!g.done)for(const q of RUN.GATES){if(q.mark||q.s<=s0||q.s>s1||q.way&&q.way*g.u<0)continue;
     if(abs(g.u-q.u)<q.w+.1){g.run=g.chain?(g.run||0)+1:1;const n=g.link(),pts=PAYS*n;g.score+=pts;g.passes+=pts;g.flow?.add(g,FILLS+.008*min(5,g.run));g.events.push(['heads',g.run,pts])}else if(g.run){g.run=0;g.chain=0}}
   if(g.safe>0||g.done)return false;
+  dare(g,s0,s1);   // close past something, and a long time in the air: worth flow (dare.js)
   for(const b of RUN.BLOCKS||[]){const d=b.s-s1;if(d<-2||d>2||g.y+drop(s1)>b.hi)continue;const r=b.r+SIDE,x=g.u-b.u,a=abs(x);if(a*a+d*d>r*r)continue;
     // the rival gives way at the last moment, as he does before everything else
     if(g.alone){g.u=b.u+(sign(x)||1)*r;g.v*=.97;continue}
