@@ -495,6 +495,7 @@ async function boot(){
     for(const p of dust.P){p.x-=d[0];p.y-=d[1];p.z-=d[2]}for(let i=0;i<dust.marks.length;i+=4)for(let j=0;j<3;j++)dust.marks[i+j]-=d[j];dust.dirty=true;for(const a of[dust.last,dust.sc])for(const q of a||[])if(q)v3(q.p||q);if(dust.cam)v3(dust.cam);
     for(const m of NS?[wide,fine]:[wide]){m.s-=l;eye(m.M);const n=m.next;if(n){n.s-=l;if(n.M!==m.M)eye(n.M)}}}
   function frame(cur,dt,clock){const t0=now();for(let i=1;i<MOST;i++)if(!cur.mates?.some(m=>m.at===i))there[i]=null;shifting(dt,cur.r.s);if(!!cur.ring!==!!path.ring)path.round(!!cur.ring);built(cur.ramps);meet(0,cur.who||'me');const mates=on('MATE')?cur.mates||[]:[];for(const m of mates)meet(m.at,m.who||'nico');if(eyes)cur.c=eyes.see(cur,stats.eye,dt,.85*RW/RH);
+    if(cur.c.cut)prev=null;   // a real cut (film.js)
     const p=prev||cur,n=fr,jn=n%(S.up_?32:16)+1,jx=halton(jn,2)-.5,jy=halton(jn,3)-.5,c=cur.c,q=p.c,fx=1/Math.tan(c.fov*Math.PI/360),fy=fx*RW/RH,gx=1/Math.tan(q.fov*Math.PI/360),gy=gx*RW/RH,s=cur.r.s,put=(o,a)=>fA.set(a,o);
     put(0,camMat(c,fx,fy,2*jx/RW,-2*jy/RH));put(16,camMat(c,fx,fy));put(32,camMat(q,gx,gy));
     const half=1.5,hv=.96;put(48,ortho(cur.fall?.P?add(cur.fall.P,[0,0,.25]):add(cur.r.P,mul(cur.r.up,.85)),sun,half,2.5,14,hv));
