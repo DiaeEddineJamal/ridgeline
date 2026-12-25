@@ -44,15 +44,16 @@ fn high(x:f32,g:vec4f,deep:f32,tall:f32,to:f32)->f32{return -bed_(x,g)*deep*(1.-
   // where he skids some of it falls in clods, on and behind the bank
   let side=max(o.m.w*sign(x),0.);let zone=smoothstep(g_.z-g_.w,g_.z+.5*g_.w,abs(x))*smoothstep(g_.z+g_.w*3.2,g_.z+g_.w,abs(x))*side*sk*fresh*min(d0*16.,1.);
   if(zone>.01){let clump=uneven(w/.31)+uneven(w/.8);for(var k=0;k<2;k++){let pitch=select(.105,.052,k==1);let bent=w+vec2f(uneven(w/(pitch*3.7)),uneven(w/(pitch*3.7)+7.3))*pitch*2.;let c=bent/pitch;let d=hash3(floor(c)+pitch*1000.);let v=fract(c)-(d.xy*.5+.25);let R=(d.z*d.z*.26+.12);let t=step(1.25-.62*zone,fract(d.x*7.7)+clump*.6)*zone;let dome=sqrt(max(R*R-dot(v,v),0.));up+=dome*pitch*.6*t;g-=v/max(dome,.10)*t*step(.001,dome)*.30;}}}
- return vec4f(-g,up,clamp(on,0.,1.)*smoothstep(.0008,.004,d0)*there);}`;
+ // it begins softly where he came down, not with a straight cut across whatever lay there
+ return vec4f(-g,up,clamp(on,0.,1.)*smoothstep(.0008,.004,d0)*there*max(smoothstep(0.,.55,o.l.x+x*x*.8),oldie));}`;
 // ---------- marks of one place: 2 where somebody came down, 3 a boot, 4 a tail of snow behind a pole. e: middle x, y, half its length, half its width.  h: heading, how deep, which mark, a dice
 export const MARKS=/*wgsl*/`${HEAD_TEXT}
 struct BO{@builtin(position) p:vec4f,@location(0) w:vec2f,@location(1) v:vec2f,@location(2) @interpolate(flat) e:vec4f,@location(3) @interpolate(flat) h:vec4f};
 @vertex fn vs(@builtin(vertex_index) i:u32,@location(0) e:vec4f,@location(1) h:vec4f)->BO{let y=vec2f(f32((0x32u>>i)&1u),f32((0x2cu>>i)&1u))*2.-1.;let f=vec2f(sin(h.x),cos(h.x));let r=vec2f(f.y,-f.x);var o:BO;let at=e.xy+(f*y.x*e.z+r*y.y*e.w)*1.6;o.p=onto(at);o.w=at;o.v=y*1.6;o.e=e;o.h=h;return o;}
-fn dent(x:f32)->f32{return exp(-sqr((x-1.22)/.20))*.36-(1.-smoothstep(.60,1.04,x));}
+fn dent(x:f32)->f32{let a=x-1.20;return exp(-sqr(a/select(.17,.27,a>0.)))*.30-(1.-smoothstep(.42,1.08,x));}
 @fragment fn fs(o:BO)->@location(0) vec4f{let f=vec2f(sin(o.h.x),cos(o.h.x));let r=vec2f(f.y,-f.x);let v=o.v;let rag=uneven(o.w/.21)*.10+uneven(o.w/.06)*.08;
  if(o.h.z>3.5){let t=clamp((v.x+1.)*.5,0.,1.);let c=v.y/mix(1.,.35,t)+rag;let k=smoothstep(0.,.16,t)*smoothstep(1.,.25,t)*smoothstep(1.,0.,abs(c));return vec4f(r*c*k*3.*o.h.y/o.e.w+f*(t-.3)*k*1.2*o.h.y/o.e.z,k*o.h.y,smoothstep(0.,.2,k));}
- var x=length(v)+rag;if(o.h.z>2.5){let arch=smoothstep(.42,.09,abs(v.x+.19));x=pow(pow(abs(v.x),3.)+pow(abs(v.y)*(1.+arch*.42),3.),1./3.)+rag*.8;}else{x+=(hash1(floor(o.w/.09))-.5)*.22;}
+ var x=length(v)+rag;if(o.h.z>2.5){let arch=smoothstep(.42,.09,abs(v.x+.19));x=pow(pow(abs(v.x),3.)+pow(abs(v.y)*(1.+arch*.42),3.),1./3.)+rag*.8;}else{x+=uneven(o.w/.34)*.18-uneven(o.w/.06)*.06;}
  let g=(dent(x+.03)-dent(x-.03))/.06*o.h.y;let n=normalize(v+vec2f(1e-5));return vec4f(-(f*n.x/o.e.z+r*n.y/o.e.w)*g,dent(x)*o.h.y,clamp((1.-smoothstep(.8,1.06,x))+exp(-sqr((x-1.22)/.20))*1.4,0.,1.));}`;
 // ---------- where a board lies at this moment: pressed in under it, open behind, and in front of it and on the side it pushes to the snow stands up and closes over its nose. drawn last and never kept. e: middle x, y, half its length, half its width.  h: heading, how deep, how far across it slides (-1 left to 1 right), a dice
 export const BOARD=/*wgsl*/`${HEAD_TEXT}
