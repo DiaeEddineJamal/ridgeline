@@ -33,6 +33,8 @@ export const farther=(label,s,road,how)=>{if(label!=='world'||!FROM[road]||off()
   s=s.replace(/\{let e_=el\*57\.2958;if\(e_<[\d.-]+\)\{let z_=atan2/,m=>m.replace(/if\(e_<[\d.-]+\)/,'if(e_<-1.)'));
   const sat=s.includes('fn above(')&&/P\.xy|p-1500/.test(s),reach=+(/clamp\(\(p-1500\.\)\/([\d.]+)\+\.5/.exec(s)?.[1]||0)/2;
   if(how){swap('{let fr_=smoothstep(900.,2600.,d);',`{let rk_=smoothstep(170.,560.,d)*select(1.,0.,stk);if(rk_>0.){let rl_=ribs_(P.xy,px);N=normalize(mix(N,normalize(vec3f(-rl_.xy,1.)),rk_*rl_.w));alb*=mix(1.,mix(${f(1-L.deep)},${f(1+L.deep*.62)},rl_.z),rk_*rl_.w);${sat?'':`let fk_=smoothstep(1100.,4200.,d)*select(.8,0.,stk);if(fk_>0.){alb=mix(alb,land_(P,N,rl_.z,d),fk_);rock*=1.-fk_;}`}}}{let fr_=.20*smoothstep(900.,2600.,d);`)}
+  // Low: without the pictures, but coast and canyon, which have no colours from above, go over into the paint of what lies behind
+  else if(!sat)swap('{let fr_=smoothstep(900.,2600.,d);','{let fk_=smoothstep(1100.,4200.,d)*select(.8,0.,stk);if(fk_>0.){alb=mix(alb,land_(P,N,.5,d),fk_);rock*=1.-fk_;}}{let fr_=smoothstep(900.,2600.,d);');
   swap('let fg=fog(c,select(o.w,vec3f(o.w.xy,-150.),stk));','let fg=mix(c,fog(c,select(o.w,vec3f(o.w.xy,-150.),stk)),select(air_(d),1.,stk));');
   return s+`
 fn air_(d:f32)->f32{return mix(mix(mix(1.,${f(L.air[0])},smoothstep(900.,6000.,d)),${f(L.air[1])},smoothstep(6000.,20000.,d)),1.,F.wx[1].x);}

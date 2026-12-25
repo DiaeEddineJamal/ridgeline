@@ -16,7 +16,7 @@ const TOL=+(process.argv[3]||{khenifra:7e-4,canyon:1.25e-3,taghazout:1.2e-3}[r]|
   const ids=new Map(),put=(l,to)=>{const id=l.at.length?Array.from(l.at,o=>{if(!ids.has(o)){ids.set(o,pts.length);const x=Q[o*3],y=Q[o*3+1],d=hypot(x-mid[0],y-mid[1]);let z=Q[o*3+2];if(k==='A'&&d<IN+650)z-=9;if(k==='B'&&d<SEAM+450)z-=22;pts.push({k,g,i:o%w,j:o/w|0,x,y,z,h:Q[o*3+2]})}return ids.get(o)}):[];for(const i of l.I)to.push(id[i])};
   // no triangle is longer than some kilometres: one that reached from a mountain across a bay would stand in the bay as a slope
   const tol=f=>o=>{if((o%w)%32===0&&(o/w|0)%32===0)return 1e-6;const i=min(N-1,o%w),j=min(N-1,o/w|0),d=hypot(Q[o*3]-mid[0],Q[o*3+1]-mid[1]);if(d<r0-600||d>r1+2500||!m[j*N+i])return 1e6;return near(Q[o*3],Q[o*3+1])*TOL*f};
-  put(sheet({n:N,P:Q,tol:tol(1),keep,flip:true}),fine);put(sheet({n:N,P:Q,tol:tol(3.2),keep,flip:true}),coarse);say(k,pts.length,'points',fine.length/3,'triangles, coarse',coarse.length/3)}
+  put(sheet({n:N,P:Q,tol:tol(1),keep,flip:true}),fine);put(sheet({n:N,P:Q,tol:tol(5.5),keep,flip:true}),coarse);say(k,pts.length,'points',fine.length/3,'triangles, coarse',coarse.length/3)}
 // every point: which way it faces, how much of the sky it has, and by how many degrees each of the four suns of this road stands above the hills before it
 for(const p of pts){const g=p.g,e=1.6,sx=(g.at(p.x+g.cell*e,p.y)-g.at(p.x-g.cell*e,p.y))/2/e/g.cell,sy=(g.at(p.x,p.y+g.cell*e)-g.at(p.x,p.y-g.cell*e))/2/e/g.cell,l=1/hypot(sx,sy,1);p.n=[-sx*l,-sy*l];
   let s=0;for(let a=0;a<8;a++){const X=sin(a*PI/4),Y=cos(a*PI/4);let t=0;for(let d=g.cell*1.5;d<4000+g.cell*40;d*=1.45)t=max(t,(at(p.x+X*d,p.y+Y*d)-p.h)/d);s+=t/hypot(t,1)}p.ao=1-s/8;
