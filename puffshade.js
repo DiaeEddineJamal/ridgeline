@@ -19,12 +19,12 @@ export class Shade{
     // from the sun's side inward: what a cell gets went through the cell before it, up is how much higher that lies. spread a little to the sides at every step
     const up=min(1.5,sun[2]/l),u0=floor(up),uf=up-u0,B=this.out,P0=NZ*NY,L=this.l;A.fill(0);for(let i=NX-2;i>=0;i--){const n=i*P0,q=n+P0;for(let k=0;k<NZ;k++)for(let j=0;j<NY;j++){const c=k*NY+j,x=A[q+c]+D[q+c];L[c]=j>0&&j<NY-1?(x*2+A[q+c-1]+D[q+c-1]+A[q+c+1]+D[q+c+1])*.25:x}
       for(let k=0;k<NZ;k++){const a=k+u0,b=a+1;for(let j=0;j<NY;j++)A[n+k*NY+j]=(a<NZ?L[a*NY+j]*(1-uf):0)+(b<NZ?L[b*NY+j]*uf:0)}}
-    // light goes round and through much more than one straight line tells: it never gets darker than three tenths. every tile holds its slice and the one above it, so that one look gives both
+    // light goes round and through much more than one straight line tells: it never gets darker than four tenths. every tile holds its slice and the one above it, so that one look gives both
     for(let k=0;k<NZ;k++)for(let j=0;j<NY;j++)for(let i=0;i<NX;i++){const n=(i*NZ+k)*NY+j,rim=min(1,min(i,j,NX-1-i,NY-1-j)/2),x=A[n]+D[n]*.3,h=x<.004?ONE:h16(1-(1-FLOOR)*(1-exp(-x))*rim),o=((j+1)*W+k*TILE+i+1)*4;B[o]=h;if(k>0)B[o-TILE*4+1]=h}return true}
   // into the last layer of the tracks
   send(D,map,layer){const H=this.head,O=this.o;for(let i=0;i<3;i++){const hi=floor(O[i]/32);H[i]=h16(hi);H[i+4]=h16(O[i]-hi*32)}H[3]=this.on?ONE:0;D.queue.writeTexture({texture:map,origin:[0,ROW,layer]},H,{bytesPerRow:16},[2,1]);if(this.on)D.queue.writeTexture({texture:map,origin:[0,ROW+1,layer]},this.out,{bytesPerRow:W*8},[W,NY+2])}
 }
-const THICK=1.35,FLOOR=.30,TUFT=.007;   // TUFT: as much light is lost in one tuft as in this much dust
+const THICK=1.35,FLOOR=.42,TUFT=.007;   // TUFT: as much light is lost in one tuft as in this much dust
 // how much of the sun comes to P through the cloud. 1 where there is none
 export const PUFFS=/*wgsl*/`
 const SNOWQ=3;

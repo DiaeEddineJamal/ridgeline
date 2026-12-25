@@ -43,14 +43,14 @@ struct PTO{@builtin(position) p:vec4f,@location(0) q:vec2f,@location(1) @interpo
  let f=t/k.y;let r=wide(v.w,k.w,t);var P=way(p.xyz,v.xyz,g.w,false,t);let gz=floor_(g,p.xyz,P.xy);let up=P.z-gz;let down=smoothstep(-1.1*r,.1*r,up);if(down<=0.){return o;}let D=P-F.cam.xyz;let z=dot(D,F.cF.xyz);if(z<.6){return o;}let V=-normalize(D);
  // it lies along the way it flies past the eye, and is drawn out by as much as it moves while the shutter is open
  let P0=way(p.xyz,v.xyz,g.w,false,max(t-1./60.,0.));var m=(P-P0)*60.-W_.vel.xyz;m-=V*dot(m,V);let l=length(m);let X=select(normalize(F.cR.xyz),m/max(l,1e-4),l>1e-3);let Y=cross(V,X);let hl=r*1.25+min(l*W_.now.y,.20*z)*.5;let T=length(F.cU.xyz);
- var a=k.x*smoothstep(0.,.035,t+.012)*(1.-smoothstep(.62,1.,f))*down*smoothstep(.9,2.3,z)*pow(1.25*r/hl,.6);
- let lim=sat((W_.now.z-r/z/T)/(W_.now.z*.45));a*=lim*lim*(3.-2.*lim);if(W_.him.w>0.){let b=W_.him.xyz-F.cam.xyz;let L=length(b);let u=b/L;let al=dot(D,u);a*=1.-.90*(1.-smoothstep(W_.him.w*.35,W_.him.w,length(D-u*al)))*(1.-smoothstep(L-.6,L+.1,al));}
+ var a=k.x*smoothstep(0.,.035,t+.012)*(1.-smoothstep(.62,1.,f))*down*smoothstep(.7,1.7,z)*pow(1.25*r/hl,.6);
+ let lim=sat((W_.now.z-r/z/T)/(W_.now.z*.45));a*=lim*lim*(3.-2.*lim);if(W_.him.w>0.){let b=W_.him.xyz-F.cam.xyz;let L=length(b);let u=b/L;let al=dot(D,u);a*=1.-.88*(1.-smoothstep(W_.him.w*.28,W_.him.w*.68,length(D-u*al)))*(1.-smoothstep(L-.6,L+.1,al));}
  if(a<.006){return o;}let q=quad(i);o.p=F.vp*vec4f(P+X*q.x*hl+Y*q.y*r,1.);o.q=q;o.t=tile_(k.z);near_(F.brd.x,.5);let mu=dot(-V,F.sun.xyz);let j=fract(k.z*7.);
  o.a=vec4f(a,mix(.03,.62,smoothstep(.0,1.,f)),.04+.7*r,on_(mu)*SUNP);o.sun=F.sunE.rgb*open_(vec3f(P.xy,max(P.z,gz+.05)),j)*puffS(P)*(.84+.32*fract(k.z*91.3));o.sky=env(vec3f(0.,0.,1.),0);o.s=vec3f(dot(F.sun.xyz,X),dot(F.sun.xyz,Y),dot(F.sun.xyz,V));o.u=vec3f(X.z,Y.z,V.z);return o;}
 @fragment fn fsT_(o:PTO)->@location(0) vec4f{let c=textureSample(torn,sL,uv_(o.t,o.q));let a=smoothstep(o.a.y,o.a.y+.34+.5*o.a.y,c.r)*o.a.x*smoothstep(0.,1.,behind_(o.p)/o.a.z+.04);if(a<.004){discard;}
  let nx=(c.gb*2.-1.)*o.t.zw*1.05;let n=normalize(vec3f(nx,sqrt(max(1.-dot(nx,nx),.06))));
  // light side and dark side of every little heap, light that comes through where it is thin, light from the bright snow below, and the blue of the sky in the shade
- let li=max(dot(n,o.s)*.74+.26,0.)*.27+o.a.w*(1.25-.90*c.r)*.95+.024+F.sun.z*(.075-.04*dot(n,o.u));let sk=vec3f(.76,.86,1.03)*(.86+.28*dot(n,o.u)-.24*c.a);return vec4f((o.sun*li+o.sky*sk)*a,a);}
+ let li=max(dot(n,o.s)*.74+.26,0.)*.27+o.a.w*(1.25-.90*c.r)*.95+.045+F.sun.z*(.10-.05*dot(n,o.u));let sk=vec3f(.76,.86,1.03)*(.86+.28*dot(n,o.u)-.24*c.a);return vec4f((o.sun*li+o.sky*sk)*a,a);}
 // CLODS: lumps that were pushed off the edge. they fall, and lie where they came down (k.x: when) until they are forgotten
 struct PCO{@builtin(position) p:vec4f,@location(0) q:vec2f,@location(1) @interpolate(flat) s:vec4f,@location(2) @interpolate(flat) u:vec4f,@location(3) @interpolate(flat) sun:vec4f,@location(4) @interpolate(flat) sky:vec3f};
 @vertex fn vsC_(@builtin(vertex_index) i:u32,@location(0) p:vec4f,@location(1) v:vec4f,@location(2) k:vec4f,@location(3) g:vec4f)->PCO{var o:PCO;let t=W_.now.x-p.w;o.p=vec4f(0.,0.,2.,1.);if(t<0.||t>k.y){return o;}var P=way(p.xyz,v.xyz,g.w,false,min(t,k.x));P.z=max(P.z,floor_(g,p.xyz,P.xy)-.2*v.w);let D=P-F.cam.xyz;let z=dot(D,F.cF.xyz);if(z<.3){return o;}let V=-normalize(D);
@@ -58,7 +58,7 @@ struct PCO{@builtin(position) p:vec4f,@location(0) q:vec2f,@location(1) @interpo
  o.p=F.vp*vec4f(P+X*q.x*hl+Y*q.y*r,1.);o.q=q;near_(F.brd.x,.5);let c=r0/r;o.s=vec4f(dot(F.sun.xyz,X),dot(F.sun.xyz,Y),dot(F.sun.xyz,V),k.z);o.u=vec4f(X.z,Y.z,V.z,select(1.,0.,t<k.x));o.sun=vec4f(F.sunE.rgb*open_(P+vec3f(0.,0.,r),fract(k.z*7.)),c*c*pow(r/hl,.8)*smoothstep(.3,.9,z)*smoothstep(0.,.03,t+.01));o.sky=env(vec3f(0.,0.,1.),0);return o;}
 @fragment fn fsC_(o:PCO)->@location(0) vec4f{let e=vn2(o.q*2.3+o.s.w*97.)-.5;let r2=dot(o.q,o.q)*(1.+.9*e);let a=smoothstep(1.,.72,r2)*o.sun.w;if(a<.004){discard;}let b=vn2(o.q*3.7+o.s.w*41.)-.5;let n=normalize(vec3f(o.q+vec2f(e,b)*.9,sqrt(max(1.-r2,.05))));
  // the foot of one that lies there is dark: it has snow under it and not sky
- let foot=mix(1.,smoothstep(-1.,.3,dot(n,o.u.xyz)),o.u.w);return vec4f((o.sun.rgb*(max(dot(n,o.s.xyz)*.85+.15,0.)*.28+.02)+o.sky*(.55+.35*dot(n,o.u.xyz)))*mix(.55,1.,foot)*a,a);}
+ let foot=mix(1.,smoothstep(-1.,.3,dot(n,o.u.xyz)),o.u.w);return vec4f((o.sun.rgb*(max(dot(n,o.s.xyz)*.80+.20,0.)*.25+.05+F.sun.z*.13)+o.sky*vec3f(.80,.90,1.05)*(.78+.25*dot(n,o.u.xyz)))*mix(.68,1.,foot)*a,a);}
 // grains: never less than seven tenths of a dot wide, and as much fainter as they would be smaller. drawn after the picture has been steadied, like the motes, or they leave trails
 struct PGO{@builtin(position) p:vec4f,@location(0) q:vec2f,@location(1) @interpolate(flat) l:vec4f};
 @vertex fn vsG_(@builtin(vertex_index) i:u32,@location(0) p:vec4f,@location(1) v:vec4f,@location(2) k:vec4f,@location(3) g:vec4f)->PGO{var o:PGO;let t=W_.now.x-p.w;o.p=vec4f(0.,0.,2.,1.);if(t<0.||t>k.y){return o;}let P=way(p.xyz,v.xyz,g.w,false,t);if(P.z<floor_(g,p.xyz,P.xy)){return o;}
@@ -71,7 +71,7 @@ struct PGO{@builtin(position) p:vec4f,@location(0) q:vec2f,@location(1) @interpo
 struct PDO{@builtin(position) p:vec4f,@location(0) q:vec2f,@location(1) @interpolate(flat) d:f32};
 @vertex fn vsD_(@builtin(vertex_index) i:u32,@location(0) p:vec4f,@location(1) v:vec4f,@location(2) k:vec4f,@location(3) g:vec4f)->PDO{var o:PDO;let t=W_.now.x-p.w;o.p=vec4f(0.,0.,2.,1.);if(t<0.||t>k.y||F.sun.z<.09){return o;}let r=wide(v.w,k.w,t);let P=way(p.xyz,v.xyz,g.w,false,t);let up=max(P.z-floor_(g,p.xyz,P.xy),0.);
  let at=P.xy-F.sun.xy/max(F.sun.z,.12)*up;let w=min(r+.2*up+.14,.7);let A=normalize(F.sun.xy+1e-5);let q=quad(i);let c=at+A*q.x*w*min(1./max(F.sun.z,.12),2.5)+vec2f(-A.y,A.x)*q.y*w;let G=vec3f(c,floor_(g,p.xyz,c)+.01);
- o.d=8.*k.x*.55*(1.-smoothstep(.2,.9,t/k.y))*smoothstep(0.,.06,t)*(r/w)*(r/w)*.5*W_.wind.w*open_(vec3f(at,G.z+.05),fract(k.z*7.))*smoothstep(1.,2.,distance(G,F.cam.xyz));o.p=F.vp*vec4f(G,1.);o.q=q;return o;}
+ o.d=8.*k.x*3.*(1.-smoothstep(.2,.9,t/k.y))*smoothstep(0.,.06,t)*(r/w)*(r/w)*.5*W_.wind.w*open_(vec3f(at,G.z+.05),fract(k.z*7.))*smoothstep(1.,2.,distance(G,F.cam.xyz));o.p=F.vp*vec4f(G,1.);o.q=q;return o;}
 @fragment fn fsD_(o:PDO)->@location(0) vec4f{let on=smoothstep(.40,.12,abs(behind_(o.p)));let a=(1.-exp(-1.7*o.d/8.*sat(1.-dot(o.q,o.q))))*on;return vec4f(mix(vec3f(1.),vec3f(.44,.52,.66),a),1.);}
 // FLAKES: a box of 30 m that goes with the camera, no buffer. four of five sink slowly and are hardly seen, one of five is a flat crystal that nearly hangs and flashes when it lies right between the eye and the sun. now.w: how much falls, 0 clear air to 1 snowfall
 @vertex fn vsF_(@builtin(vertex_index) i:u32,@builtin(instance_index) n:u32)->PGO{var o:PGO;o.p=vec4f(0.,0.,2.,1.);let a=f32(n);let h=fract(sin(vec4f(a*12.9898,a*78.233,a*37.719,a*93.989))*43758.5453);let ice=h.w>.82;let t=W_.now.x;let ms=fract(h.x*57.3+h.y*31.7);

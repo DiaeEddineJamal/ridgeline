@@ -2,6 +2,7 @@
 // Nothing is painted over what is already there and nothing is moved about in the picture, so a track is as sharp after a minute as at first, however far the window has gone.
 // after Thin Air by Hridya Agrawal (github.com/hridaya423/thinair), used with permission: src/world/tracks.ts, patches.ts, wear.ts and src/game/wake.ts. new here: strokes that join without a seam and change width along the way, one board that lies flat, on its edge or across, wind that fills them
 import {snowAt,packed,KIND,depthOf} from './snowkind.js';
+import {dug} from './powder.js';
 import {Drifts,LAID,pieces,PIECE} from './drifts.js';
 const {min,max,abs,sin,cos,hypot,floor,round,ceil,exp,atan2,sign,PI,log2}=Math,clamp=(x,a=0,b=1)=>min(b,max(a,x)),mix=(a,b,t)=>a+(b-a)*t,sst=(a,b,x)=>{x=clamp((x-a)/(b-a));return x*x*(3-2*x)};
 // size: dots a side. span: metres across, ahead: how far before the camera its middle lies, turn: drawn every so many pictures
@@ -55,14 +56,14 @@ fn dent(x:f32)->f32{let a=x-1.20;return exp(-sqr(a/select(.17,.27,a>0.)))*.30-(1
  if(o.h.z>3.5){let t=clamp((v.x+1.)*.5,0.,1.);let c=v.y/mix(1.,.35,t)+rag;let k=smoothstep(0.,.16,t)*smoothstep(1.,.25,t)*smoothstep(1.,0.,abs(c));return vec4f(r*c*k*3.*o.h.y/o.e.w+f*(t-.3)*k*1.2*o.h.y/o.e.z,k*o.h.y,smoothstep(0.,.2,k));}
  var x=length(v)+rag;if(o.h.z>2.5){let arch=smoothstep(.42,.09,abs(v.x+.19));x=pow(pow(abs(v.x),3.)+pow(abs(v.y)*(1.+arch*.42),3.),1./3.)+rag*.8;}else{x+=uneven(o.w/.34)*.18-uneven(o.w/.06)*.06;}
  let g=(dent(x+.03)-dent(x-.03))/.06*o.h.y;let n=normalize(v+vec2f(1e-5));return vec4f(-(f*n.x/o.e.z+r*n.y/o.e.w)*g,dent(x)*o.h.y,clamp((1.-smoothstep(.8,1.06,x))+exp(-sqr((x-1.22)/.20))*1.4,0.,1.));}`;
-// ---------- where a board lies at this moment: pressed in under it, open behind, and in front of it and on the side it pushes to the snow stands up and closes over its nose. drawn last and never kept. e: middle x, y, half its length, half its width.  h: heading, how deep, how far across it slides (-1 left to 1 right), a dice
+// ---------- where a board lies at this moment: pressed in under it, open behind, and in front of it and on the side it pushes to the snow stands up and closes over its nose. drawn last and never kept. e: middle x, y, half its length, half its width.  h: heading, how deep, how far across it slides (-1 left to 1 right), how high the wave before its edge stands (1: as in a plain turn)
 export const BOARD=/*wgsl*/`${HEAD_TEXT}
 struct AO{@builtin(position) p:vec4f,@location(0) w:vec2f,@location(1) v:vec2f,@location(2) @interpolate(flat) e:vec4f,@location(3) @interpolate(flat) h:vec4f};
 @vertex fn vs(@builtin(vertex_index) i:u32,@location(0) e:vec4f,@location(1) h:vec4f)->AO{let y=vec2f(f32((0x32u>>i)&1u),f32((0x2cu>>i)&1u))*2.-1.;let f=vec2f(sin(h.x),cos(h.x));let r=vec2f(f.y,-f.x);var o:AO;o.v=y*(e.zw+.42);let at=e.xy+f*o.v.x+r*o.v.y;o.p=onto(at);o.w=at;o.e=e;o.h=h;return o;}
 fn high(v:vec2f,e:vec4f,h:vec4f,n:f32)->vec2f{let c=max(abs(v)-e.zw+e.w,vec2f(0.));let d=length(c)-e.w+n;   // metres outside the rim of the board
  let front=smoothstep(.1,1.,v.x/e.z);let back=smoothstep(-.55,-1.,v.x/e.z);let to=abs(h.z)*smoothstep(-.14,.14,v.y*sign(h.z));
  // the wall begins a finger's breadth inside the edge of the board: so the snow laps over it, and nothing of him lies on top
- let bed=1.-smoothstep(mix(-.050,-.015,back),.034+(.34+.55*front)*h.y,d);let tall=(.10+.75*h.y)*(.14+.42*front+.62*to)*(1.-back);
+ let bed=1.-smoothstep(mix(-.050,-.015,back),.034+(.34+.55*front)*h.y,d);let tall=(.10+.75*h.y)*(.14+.42*front+.62*to*h.w)*(1.-back);
  return vec2f(-bed*h.y*(1.-.45*front)+tall*exp(-sqr((d-.05-.25*h.y)/(.06+.14*h.y))),max(bed,exp(-sqr((d-.05-.25*h.y)/(.075+.14*h.y)))*(1.-back)*min(1.,.3+front+to)));}
 @fragment fn fs(o:AO)->@location(0) vec4f{let f=vec2f(sin(o.h.x),cos(o.h.x));let r=vec2f(f.y,-f.x);let n=uneven(o.w/.23)*(.016+.20*o.h.y)+uneven(o.w/.08)*(.006+.03*o.h.y);let q0=high(o.v,o.e,o.h,n);let e=.012;let sl=vec2f(high(o.v+vec2f(e,0.),o.e,o.h,n).x-q0.x,high(o.v+vec2f(0.,e),o.e,o.h,n).x-q0.x)/e;return vec4f(-(f*sl.x+r*sl.y),q0.x,clamp(q0.y,0.,1.));}`;
 // ---------- what many riders have left: baked sheets of 12.3 m, turned, mirrored, stronger and weaker, laid over one another with torn rims, so that no two places are the same. e: middle x, y, which way it points.  h: which sheet, 1 or -1 mirrored, how strong
@@ -92,6 +93,8 @@ export class Ink{
 // what a board does to the snow just now. v: what a view of a ride tells (game.js: view). loose: 0 hard piste to 1 deep snow, there it cuts a real trench, up to 15 cm. ice: there an edge leaves a scratch and no more
 // flat it is as wide as the board, on its edge a narrow cut that goes deeper, across a broad scraped lane. never less deep than the board rides (depthOf), or he would stand in snow that is not there
 export const footprint=(v,loose=0,ice=0)=>{const k=clamp(v.depth),e=clamp(abs(v.lean)*1.35)*(1-k),flat=(1-e)*(1-k),D=depthOf(loose,ice,v.v);return{w:(.128*flat+.050*e)*(1-.45*ice)+mix(.14,.54,k)*k+loose*(.030*flat+.085*e),d:D*(1.02*flat+1.34*e+1.10*k)+(1-ice)*.006*e,k,o:clamp((k>.05?-(v.side||1)*k:0)-sign(v.lean)*e*1.1,-1,1)}};
+// the wave of snow that is pushed along before the edge: the more the edge digs out, the higher it stands (powder.js)
+const wave=(v,loose,ice)=>.45+.85*dug({speed:v.v,lean:v.lean||0,slip:v.v*abs(sin((v.r.yaw??v.slip??0)-(v.slip||0))),load:min(26,abs(v.acc||0)*(1+2*v.depth)),deep:loose,ice,depth:depthOf(loose,ice,v.v)}).much;
 // a body that slides over the snow ploughs a furrow, broad and shallow where it is hard. on: how much of him touches it
 export const furrow=(v,loose=0,ice=0)=>{const q=sst(.4,5,v);return{w:.22+.14*loose,d:(.055*(1-ice)+.17*loose+.004)*(.45+.55*q),k:.62,o:0}};
 // ---------- what was there before anybody came: seeded, so the same on every ride. path, half(s): half the width of the piste, from, to: metres.   patches run in the order of the course, and are drawn before everything else
@@ -132,7 +135,7 @@ export class Tracks{
   // the last layer: half numbers, and only the corner of it that is needed
   kinds(){const l=this.many;packed(5).forEach(({w,h,d},m)=>this.D.queue.writeTexture({texture:this.map,origin:[0,0,l],mipLevel:m},half(d),{bytesPerRow:w*8},[w,h]))}
   // everybody who rides, once a picture. dt 0: nothing moves. the ride has to tell whether he is in the air (v.air). a clock that jumps back is a new ride: then the snow is as it was. sunk(s): how loose the snow is there at least, 0 to 1
-  follow(all,dt,sunk=()=>0){if(!(dt>0)||!all.length)return;const c=all[0].v.t;if(c<(this.last??0)-.5)this.clear();this.last=c;const t=this.now+=dt;this.live=[];for(const{i,v}of all){const m=v.r.m,s=v.s??v.r.s,body=v.fall?.sim?.N;if(body&&v.ski){this.ink.lift(i,t);this.plough(i+100,body,t);continue}if(this.ink.pens.size>all.length)this.ink.lift(i+100,t);if(!v.ski||v.fall||v.wing&&!v.down||v.air||v.v<.3){this.ink.lift(i,t);continue}const k=snowAt(s,v.r.u??0),l=max(k.loose,sunk(s)),f=footprint(v,l,k.ice);const F=v.r.f,h0=F?atan2(F[0],F[1]):0;this.ink.press(i,m[12],m[13],f.w,f.d,f.k,f.o,t,l,h0);if(this.live.length<16)this.live.push([m[12],m[13],.80,.150,h0,depthOf(l,k.ice,v.v),f.o,0])}}
+  follow(all,dt,sunk=()=>0){if(!(dt>0)||!all.length)return;const c=all[0].v.t;if(c<(this.last??0)-.5)this.clear();this.last=c;const t=this.now+=dt;this.live=[];for(const{i,v}of all){const m=v.r.m,s=v.s??v.r.s,body=v.fall?.sim?.N;if(body&&v.ski){this.ink.lift(i,t);this.plough(i+100,body,t);continue}if(this.ink.pens.size>all.length)this.ink.lift(i+100,t);if(!v.ski||v.fall||v.wing&&!v.down||v.air||v.v<.3){this.ink.lift(i,t);continue}const k=snowAt(s,v.r.u??0),l=max(k.loose,sunk(s)),f=footprint(v,l,k.ice);const F=v.r.f,h0=F?atan2(F[0],F[1]):0;this.ink.press(i,m[12],m[13],f.w,f.d,f.k,f.o,t,l,h0);if(this.live.length<16)this.live.push([m[12],m[13],.80,.150,h0,depthOf(l,k.ice,v.v),f.o,wave(v,l,k.ice)])}}
   // who has fallen: his hips and shoulders, as far as they lie on it (fall.js: N, on), and how broad he lies across the way he slides
   plough(id,N,t){const on=[N.hl,N.hr,N.sl,N.sr].filter(q=>q.on&&q.g);if(!on.length)return this.ink.lift(id,t);const n=on.length,mean=f=>on.reduce((a,q)=>a+f(q),0)/n,x=mean(q=>q.x[0]),y=mean(q=>q.x[1]),vx=mean(q=>q.v[0]),vy=mean(q=>q.v[1]),v=hypot(vx,vy);if(v<.25)return;const k=snowAt(mean(q=>q.s),mean(q=>q.u)),f=furrow(v,k.loose,k.ice),broad=max(...on.map(q=>abs((q.x[0]-x)*vy-(q.x[1]-y)*vx)/v));this.ink.press(id,x,y,f.w+.8*broad,f.d,f.k,f.o,t,k.loose)}
 }
