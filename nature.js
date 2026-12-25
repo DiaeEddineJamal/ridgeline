@@ -5,7 +5,7 @@
 const f=(v,n=3)=>Number(v).toFixed(n),v3=a=>`vec3f(${a.map(x=>f(x)).join()})`;
 const DRY={through:1.6,olive:.55,sheet:null,rich:null,earth:.46,bank:.48,straw:.50,beds:1,stones:1,bed:[[.66,.62,.60],[1.30,1.27,1.20]],pale:[1.14,1.,.80],stone:[.205,.190,.168],grit:[.225,.206,.176],litter:[.120,.084,.052],leaf:[1.12,1.10,.90]};
 export const NATURE={
- khenifra:{...DRY,sheet:[.60,.77,.78],olive:.45,earth:.50,bank:.60,straw:.50,pale:[1.20,1.,.72],stone:[.225,.215,.200],litter:[.135,.078,.045],leaf:null},
+ khenifra:{...DRY,sheet:[.60,.77,.78],olive:.45,earth:.50,bank:.54,straw:.43,pale:[1.20,1.,.72],stone:[.225,.215,.200],litter:[.135,.078,.045],leaf:null},
  agadir:{...DRY,sheet:[.88,.74,.80],rich:1.05,earth:.44,bank:.46},
  taghazout:{...DRY,sheet:[.88,.74,.80],rich:1.0,earth:.42,bank:.44},
  coast:{...DRY,earth:.50,bank:.50,beds:.6,stones:.8,leaf:null},
@@ -34,7 +34,7 @@ export const nature=(label,s,n)=>{if(label!=='world'||!n)return s;const fine=FIN
   maybe('mix(mix(vec3f(2.05,1.22,.22),vec3f(1.95,.84,.20),smoothstep(.0,.5,q)),vec3f(1.45,.62,.26),smoothstep(.5,.95,q))','mix(mix(vec3f(1.72,1.14,.40),vec3f(1.62,.86,.38),smoothstep(.0,.5,q)),vec3f(1.22,.64,.38),smoothstep(.5,.95,q))');
   // what the sun sends through them. where the crown's own shade map says dark, the light has still come through some leaves: so there is a part of it that asks only whether the tree itself stands in the sun
   swap('let Es=E*sh*self_;var c=(',`let C0_=normalize(o.n);let in_=mix(1.,naBough(o.w,C0_),1.-.55*wh)${n.sheet?'*select(1.,mix(.42,1.16,smoothstep(.40,.90,o.a.w))*mix(.62,1.14,smoothstep(-.35,.55,N.z)),abs(o.a.z-16.)<.3&&o.a.x<.2505)':''};let to_=sat(dot(-V,L));let Et_=E*mix(sh,o.sd.y,.45)*mix(self_,1.,.6);
- let Es=E*sh*self_*mix(1.,in_,.55);let thru_=tr*vec3f(1.16,.98,.86)*(mix(.34,1.10,thin)*pow(to_,3.)+mix(.12,.55,thin)*pow(to_,12.))/PI*Et_*(.35+.65*ao)*in_*${f(n.through)};var c=thru_+(`);
+ let Es=E*sh*self_*mix(1.,in_,.55);let thru_=tr*vec3f(1.22,.92,.82)*(mix(.34,1.10,thin)*pow(to_,3.)+mix(.12,.55,thin)*pow(to_,12.))/PI*Et_*(.35+.65*ao)*in_*mix(1.,.25,smoothstep(.15,1.,F.wx[3].y))*${f(n.through)};var c=thru_+(`);
   swap('+tr*mix(.20,1.25,thin)*pow(sat(dot(-V,L)),5.))/PI*Es*(.22+.78*ao)+am;',')/PI*Es*(.22+.78*ao)+am*in_;');
   // scrub in the shade right beside the road was lit three times as strongly as what stands behind it: that was made for the weaker sun
   swap('vec3f(3.30,2.95,1.95),dk)','vec3f(2.35,2.12,1.62),dk)');
@@ -52,6 +52,8 @@ export const nature=(label,s,n)=>{if(label!=='world'||!n)return s;const fine=FIN
   swap('mix(vec3f(1.40,1.01,.74),vec3f(1.16,1.,.84),gv)','mix(vec3f(1.17,1.02,.86),vec3f(1.08,1.,.90),gv)');swap('vec3f(2.60,1.94,1.38)','vec3f(2.26,1.98,1.66)');
   const near=`{let st_=smoothstep(.08,.28,1.-G.z);alb=naGreen(naHue(alb,mix(${f(n.earth)},${f(n.bank)},st_)));}`,mark=' let T=select(normalize(vec3f(-N.y,N.x,0.)+vec3f(1e-4)),normalize(vec3f(1.,0.,0.)-N*N.x),mapped);let B=cross(N,T);';
   const rise=/let rise=sat\(o\.a\.w\)/.test(s)?'rise':'step(0.,o.a.y)',street=s.includes('let strt=sat(-o.a.w)')?'(1.-strt)':'1.',wall=s.includes('let wall=o.a.w>1.5')?'*f32(!wall)':'';
+  // the plain ground of Low and phones (LITE in real.js) leaves before all that: there the colour is calmed too, and a cut bank gets its beds from one look at a noise
+  maybe('a_*=mix(1.,.80+.4*h_,.7);',`a_*=mix(1.,.80+.4*h_,.7);{let st_=smoothstep(.08,.28,1.-G.z);a_=naHue(a_,mix(${f(n.earth)},${f(n.bank)},st_));if(st_*rise>.02){a_*=mix(1.,(.52+.88*vn2(vec2f(ru.x*.06,P1.z*1.7+h_*.8)))*mix(.66,1.,smoothstep(1.1,2.8,d)),st_*rise);}}`);
   // the runnels that rain has cut stood all over a bank like strokes of a brush
   swap('alb*=mix(1.,.62+.55*r0,stp*.8);','alb*=mix(1.,.74+.36*r0,stp*.6);');swap('(r1-r0)*3.4*stp','(r1-r0)*1.5*stp');
   if(!fine)swap(mark,' '+near+'\n'+mark);else{s+=GROUND;
@@ -71,4 +73,4 @@ export const nature=(label,s,n)=>{if(label!=='world'||!n)return s;const fine=FIN
    swap(' o.a=a;return o;}',` if(ay>3.45){let w_=vn2(vec2f(q.x*1.3,sd*3.+9.))*.55+vn2(vec2f(q.x*5.1,sd*5.))*.45;let k_=ay-3.80-.30*(w_-.35);let e_=e.y+.02+.05*smoothstep(.2,1.,e.x);let li_=smoothstep(-.10-e_,-.02,k_)*(1.-smoothstep(.02,.09+e_,k_));let l_=lum3(a);a=mix(a,${v3(n.grit)}*clamp(l_/.20,.55,1.6),smoothstep(-.03,.10+e_,k_)*.80);a*=1.-.58*li_;o.p*=1.-li_;}\n o.a=a;return o;}`)}
   // ---------- 4. water. the sun is three times as strong as it was when the glitter was made: past the brightness of white foam in the sun it only grows slowly, and it keeps the sun's colour
   swap('+sunSpec(N,V,L,sqrt(sqrt(ms*2.)),vec3f(.02))*E*o.l.w*.9*sunny;','+naGlint(sunSpec(N,V,L,sqrt(sqrt(ms*2.)),vec3f(.02))*E*o.l.w*.9*sunny,E);');swap('+sunSpec(N,V,L,rf,vec3f(.02))*E*o.l.w*.9*sunny;','+naGlint(sunSpec(N,V,L,rf,vec3f(.02))*E*o.l.w*.9*sunny,E);');
-  return s+HELP.replace('OLIVE',f(n.olive)).replace('SHEET',v3(n.sheet||[1,1,1]))+'fn naGlint(c:vec3f,E:vec3f)->vec3f{return c/(1.+lum3(c)/max(.55*lum3(E),1e-5));}\n'};
+  return s+HELP.replace('OLIVE',f(n.olive)).replace('SHEET',v3(n.sheet||[1,1,1]))+'fn naGlint(c:vec3f,E:vec3f)->vec3f{return c/(1.+lum3(c)/max(1.5*lum3(E),1e-5));}\n'};
