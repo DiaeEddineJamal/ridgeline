@@ -19,8 +19,10 @@ const PLACES=/*wgsl*/`
 const WS_=${vec(S)};const WE_=${vec(E)};const WU_=${vec(dir(S,E))};const WF_=${vec(dir(E,W))};const WL_=${len(S,E).toFixed(5)};const WM_=${len(E,W).toFixed(5)};
 // xyz: off the arm, w: how far it is from the shoulder along it. rad: how far this place is from its middle line
 fn armAt(R:vec3f,rad:ptr<function,f32>)->vec4f{let q=vec3f(abs(R.x),R.yz);let a=clamp(dot(q-WS_,WU_),-.05,WL_);let b=clamp(dot(q-WE_,WF_),0.,WM_+.06);let d1=q-WS_-WU_*a;let d2=q-WE_-WF_*b;let l1=length(d1);let l2=length(d2);let w=smoothstep(-.022,.022,l1-l2);*rad=mix(l1,l2,w);let o=normalize(mix(d1/max(l1,1e-4),d2/max(l2,1e-4),w)+vec3f(1e-5));return vec4f(o.x*sign(R.x),o.yz,mix(a,WL_+b,w));}
-fn strapX(z:f32)->f32{return .098+.075*smoothstep(1.27,1.10,z);}
-fn strapOn(R:vec3f,e:f32)->f32{return smoothstep(.0215+e,.0215-e,abs(abs(R.x)-strapX(R.z)))*step(R.y,.10)*smoothstep(1.105,1.12,R.z);}
+// down the chest, padded, and from there as a band round the side to the foot of the pack
+fn strapX(z:f32)->f32{return .098+.040*smoothstep(1.27,1.13,z);}
+fn strapOn(R:vec3f,e:f32)->f32{return max(smoothstep(.0215+e,.0215-e,abs(abs(R.x)-strapX(R.z)))*step(R.y,.10)*smoothstep(1.125-e,1.125+e,R.z)*max(step(R.y,-.06),step(1.32,R.z)),bandOn(R,e));}
+fn bandOn(R:vec3f,e:f32)->f32{return smoothstep(.010+e,.010-e,abs(R.z-1.133-.15*max(R.y,-.10)))*step(.128,abs(R.x))*step(R.y,.10);}
 fn legM(z:f32)->vec2f{if(z<.511){return mix(vec2f(.198,-.014),vec2f(.149,-.027),(z-.072)/.439);}return mix(vec2f(.149,-.027),vec2f(.109,-.025),(z-.511)/.418);}
 `;
 // ---------- the body grows. R: where the point is at rest, v: the same with the folds of its pose, pt: which part it is
@@ -45,7 +47,7 @@ fn grown(v:vec3f,R:vec3f,pt:f32)->vec3f{let ax=abs(R.x);let sx=sign(R.x);
   if(R.z>.008){q.z=.008+(R.z-.008)*1.20;}if(pt>13.5){q.z+=.0015;}return vec3f((c.x+q.x)*sx,c.y+q.y,q.z);}
  return v;}
 // the shirt becomes the body of the jacket. how far its places go out: a hand's breadth of air under it, less at the hem, where it is drawn in, and the end of each short sleeve goes in under the long one
-fn padded(R:vec3f)->vec3f{let ax=abs(R.x);if(ax>.17&&R.z>1.10){var r=0.;let q=armAt(R,&r);let k=smoothstep(.10,.16,q.w);return q.xyz*mix(.006,min(.0635-r,0.),k);}
+fn padded(R:vec3f)->vec3f{let ax=abs(R.x);var r=1.;let q=armAt(R,&r);if(ax>.17&&r<.100){let k=smoothstep(.10,.16,q.w);return q.xyz*mix(.006,min(.0635-r,0.),k);}
  let o=normalize(vec3f(R.x*.62,R.y+.022,max(0.,R.z-1.40)*1.6)+vec3f(1e-5));let hem=smoothstep(.985,.90,R.z);return o*(.0125-.004*hem+.0050*strapOn(R,.005)+.0016*sin(R.z*62.+2.*sin(R.x*21.))*smoothstep(1.40,1.30,R.z)*(1.-hem));}
 fn sq2(x:f32)->f32{return x*x;}
 `;
@@ -64,7 +66,7 @@ fn seam(x:f32,px:f32)->f32{return line(x,.0011,px);}
 fn stitch(x:f32,along:f32,px:f32)->f32{return line(abs(x)-.0042,.0005,px)*step(.38,fract(along*260.))*smoothstep(.0020,.0008,px);}
 fn clad(o:VO,px:f32)->Mat{let r=o.r;let ax=abs(r.x);let sx=sign(r.x);let J=main_();let K=dark_();
  switch(o.id){
- case 0u,5u:{var rad=0.;let q=armAt(r,&rad);let t=q.w;let arm=ax>.17&&r.z<1.45&&(o.id==5u||r.z>1.10);ink_=.93;loose_=1.;
+ case 0u,5u:{var rad=0.;let q=armAt(r,&rad);let t=q.w;let arm=ax>.17&&r.z<1.45&&(o.id==5u||rad<.100);ink_=.93;loose_=1.;
   if(arm){let v3=vec3f(q.x*sx,q.yz);let a=atan2(dot(v3,vec3f(-WU_.z,0.,WU_.x)),q.y);var m=shell(J,vec2f(a*.055,t),px);
    // round the upper arm runs a dark band between two pale ones: under it lies the seam where the short sleeve ends
    let b=abs(t-.186);let e=px;m.alb=mix(m.alb,CREAM*(.8+.3*fb2(vec2f(a,t*40.)*7.)),smoothstep(.0305+e,.0305-e,b));m.alb=mix(m.alb,K,smoothstep(.0245+e,.0245-e,b));hgt+=.0006*smoothstep(.0315,.0300,b);
@@ -84,8 +86,8 @@ fn clad(o:VO,px:f32)->Mat{let r=o.r;let ax=abs(r.x);let sx=sign(r.x);let J=main_
   if(r.y<-.03){let z0=line(r.x,.0046,px);let te=step(.5,fract(r.z*300.))*smoothstep(.0016,.0007,px);m.alb=mix(m.alb,vec3f(.016)+.05*te*line(r.x,.0022,px),z0);hgt+=.0010*z0;m.rough=mix(m.rough,.45,z0);
    let po=vec2f(ax-.098+.35*(r.z-1.10),r.z-1.10);let pz=line(po.x,.0028,px)*step(abs(po.y),.062);m.alb=mix(m.alb,vec3f(.018),pz);hgt-=.0009*pz;}
   // the straps of the pack over the shoulders, webbing with a padded middle, and the one across the chest
-  let st=strapOn(r,px*.7);if(st>0.){let u=abs(ax-strapX(r.z));let wb=sin((r.z+r.y)*2300.)*smoothstep(.0014,.0006,px);let g=fb2(vec2f(r.x,r.z+r.y)*70.);m.alb=mix(m.alb,vec3f(.024,.025,.028)*(.75+.5*g)*(1.+.15*wb),st);m.alb=mix(m.alb,CREAM*.55,st*line(u-.0165,.0008,px));m.rough=mix(m.rough,.78,st);hgt=mix(hgt,.0030*smoothstep(.0215,.012,u)+.0001*wb,st);m.sheen=mix(m.sheen,vec3f(.006),st);}
-  m.occ*=1.-.5*smoothstep(.0050,.0,abs(abs(ax-strapX(r.z))-.0235))*step(r.y,.10)*step(1.115,r.z);
+  let st=strapOn(r,px*.7);if(st>0.){let u=select(abs(ax-strapX(r.z)),0.,bandOn(r,px)>.5);let wb=sin((r.z+r.y)*2300.)*smoothstep(.0014,.0006,px);let g=fb2(vec2f(r.x,r.z+r.y)*70.);m.alb=mix(m.alb,vec3f(.024,.025,.028)*(.75+.5*g)*(1.+.15*wb),st);m.alb=mix(m.alb,CREAM*.55,st*line(u-.0165,.0008,px));m.rough=mix(m.rough,.78,st);hgt=mix(hgt,.0030*smoothstep(.0215,.012,u)+.0001*wb,st);m.sheen=mix(m.sheen,vec3f(.006),st);}
+  m.occ*=1.-.5*smoothstep(.0050,.0,abs(abs(ax-strapX(r.z))-.0235))*step(r.y,-.06)*step(1.13,r.z);
   if(r.y<-.04){let cs=smoothstep(.0095+px,.0095-px,abs(r.z-1.285))*step(ax,.085);m.alb=mix(m.alb,vec3f(.024),cs);hgt+=.0016*cs;let bu=smoothstep(px,-px,rbox(vec2f(r.x-.012,r.z-1.285),vec2f(.019,.0125),.004));m.alb=mix(m.alb,vec3f(.05),bu);m.rough=mix(m.rough,.35,bu);hgt+=.0022*bu;}
   m.occ*=1.-.7*inside_;m.alb=mix(m.alb,K*.8,inside_);return m;}
  case 1u,12u,13u:{let L=legs_();let c=legM(r.z);let p=vec2f(ax-c.x,r.y-c.y);let a=atan2(p.y,p.x);var m=shell(L,vec2f(a*.08,r.z),px);let K2=L*.45+.004;loose_=1.;
@@ -103,8 +105,11 @@ fn clad(o:VO,px:f32)->Mat{let r=o.r;let ax=abs(r.x);let sx=sign(r.x);let J=main_
  case 11u:{return nought(K*.7+.004,.9);}
  default:{var n0=o.n;return material(o,&n0,px);}}}
 // ---------- snow that hangs on things: patches with a thick edge, first in what is rough and what faces up. a: how much, 0 to 1. x: how much of this place is under it
-fn hung(p:vec3f,N:vec3f,a0:f32,px:f32)->f32{let a=a0*(.62+.55*sat(N.z*.6+.4));if(a<.02){return 0.;}let q=vec2f(p.x*1.+p.y*.7,p.z*1.-p.y*.35);let n=vn2(q*31.)*.42+vn2(q*83.+7.)*.33+vn2(q*vec2f(210.,190.)+3.)*.25*smoothstep(.004,.0015,px)+.125*smoothstep(.0015,.004,px);let c=smoothstep(.93-a*.95,1.09-a*.95,n+.12);return c;}
-fn frosted(m:ptr<function,Mat>,c:f32,p:vec3f,px:f32){if(c<=0.){return;}let g=vn2(vec2f(p.x+p.y,p.z-p.y)*640.)*smoothstep(.0020,.0008,px);let k=smoothstep(.10,.75,c)*.96;(*m).alb=mix((*m).alb,vec3f(.80,.83,.88)*(.88+.16*g),k);(*m).rough=mix((*m).rough,.92,k);(*m).f0=mix((*m).f0,vec3f(.025),k);(*m).coat*=1.-k;(*m).sheen*=1.-k;(*m).occ=mix((*m).occ,1.,k*.6);hgt=mix(hgt,.0020*c+.0005*g,k);}
+// grains in the weave first, then crumbs, then whole patches that run together. each noise is asked on two planes, so that no side of him shows it drawn out
+fn grain_(p:vec3f,k:f32)->f32{return .5*(vn2(p.xz*k+p.y*k*.31)+vn2(p.yz*k+vec2f(p.x*k*.37+9.,4.)));}
+fn hung(p:vec3f,N:vec3f,a0:f32,px:f32)->f32{let a=a0*(.55+.62*sat(N.z*.6+.4));if(a<.02){return 0.;}let far=smoothstep(.0030,.0012,px);let g=mix(.5,grain_(p,520.),far);let f=mix(.5,grain_(p,190.),smoothstep(.007,.003,px));let w=grain_(p,38.)*.60+grain_(p,95.)*.40;
+ let patch_=smoothstep(.80-a*.80,1.10-a*.62,w*.72+f*.34+g*.16);let dust=sat(a*1.5-.05)*smoothstep(.30,.95,f*.55+g*.65+(w-.5)*.9)*.50;return max(patch_,dust);}
+fn frosted(m:ptr<function,Mat>,c:f32,p:vec3f,px:f32){if(c<=0.){return;}let g=vn2(vec2f(p.x+p.y,p.z-p.y)*640.)*smoothstep(.0020,.0008,px);let k=sat(c*1.08)*.95;(*m).alb=mix((*m).alb,vec3f(.80,.83,.88)*(.88+.16*g),k);(*m).rough=mix((*m).rough,.92,k);(*m).f0=mix((*m).f0,vec3f(.025),k);(*m).coat*=1.-k;(*m).sheen*=1.-k;(*m).occ=mix((*m).occ,1.,k*.6);hgt=mix(hgt,.0014*c*c+.0004*g,k);}
 fn snowed_(o:VO,id:u32,N:vec3f,m:ptr<function,Mat>,px:f32){let L=F.mate[0].y;let B=F.mate[0].z;let z=o.r.z;var a=0.;switch(id){case 2u,14u:{a=L*1.02;}case 1u,12u,13u:{a=L*mix(.36,.98,smoothstep(.50,.10,z))+.35*B;a*=mix(1.,.55,smoothstep(.60,.95,z));}case 0u,5u:{a=B*mix(.95,.62,smoothstep(.95,1.35,z))+.10*L*smoothstep(1.05,.88,z);}case 3u,10u:{a=B*.80;}case 4u:{a=B*.55;}default:{}}
  a=max(a,o.rn.y*.98);if(a>.02){frosted(m,hung(o.r,N,a,px),o.r,px);}}
 // ---------- the board and the pack (board.js, Kit)
@@ -122,11 +127,13 @@ fn tri_(x:f32)->f32{return abs(fract(x)-.5)*2.;}
 fn ridge(x:f32,s:f32)->f32{return .55*tri_(x*3.1+s)+.28*tri_(x*7.3+s*2.3+.2)+.12*tri_(x*17.+s*1.7);}
 // our own top sheet: the sun over the ridge, as on the shirt, seen with the nose up. below the ridge the lines of a map, on the tail three bars
 fn sheetTop(p:vec2f,px:f32)->vec3f{let e=px*.8;let J=main_();let x=p.x;let y=p.y;let night=vec3f(.010,.034,.044);let dusk=mix(vec3f(.60,.125,.012),vec3f(.62,.30,.035),smoothstep(.62,.20,y));
- var c=mix(vec3f(.52,.075,.014),vec3f(.66,.33,.045),smoothstep(.74,.16,y));let sun=vec2f(x,y-.36);let l=length(sun);let R=.098;
+ var c=mix(vec3f(.52,.075,.014),vec3f(.66,.33,.045),smoothstep(.74,.16,y));let sun=vec2f(x,y-.455);let l=length(sun);let R=.098;
  // the sun, cut by bars that grow thicker downward
- let cut=smoothstep(-e,e,abs(fract((y-.262)/.0285)-.5)*.0285-mix(.0112,.0040,smoothstep(.27,.40,y)));let di=smoothstep(R+e,R-e,l)*max(cut,smoothstep(.385-e,.385+e,y));c=mix(c,vec3f(.80,.66,.36),di);c=mix(c,vec3f(.80,.66,.36)*.9,line(l-R-.012,.0018,px)*step(.30,y));
+ let cut=smoothstep(-e,e,abs(fract((y-.357)/.0285)-.5)*.0285-mix(.0112,.0040,smoothstep(.365,.495,y)));let di=smoothstep(R+e,R-e,l)*max(cut,smoothstep(.480-e,.480+e,y));c=mix(c,vec3f(.80,.66,.36),di);c=mix(c,vec3f(.80,.66,.36)*.9,line(l-R-.012,.0018,px)*step(.395,y));
+ // rays from the sun out to the nose
+ {let an=atan2(x,y-.455);let ry=smoothstep(.0,.06,abs(fract(an*3.2)-.5)-.27)*smoothstep(R+.022,R+.030,l)*step(.455,y);c=mix(c,vec3f(.72,.40,.075),ry*.75);}
  // three ridges one behind the other
- let h1=.150+.075*ridge(x,.13);let h2=.085+.085*ridge(x*.9,.61);let h3=.010+.095*ridge(x*.8+.3,.27);
+ let h1=.215+.075*ridge(x,.13);let h2=.140+.085*ridge(x*.9,.61);let h3=.040+.095*ridge(x*.8+.3,.27);
  c=mix(c,vec3f(.34,.045,.020),smoothstep(e,-e,y-h1));let sn=smoothstep(e,-e,y-h2);c=mix(c,vec3f(.050,.040,.050),sn);
  // snow on the flanks that look at the light
  let up=ridge(x*.9+.004,.61)-ridge(x*.9-.004,.61);c=mix(c,vec3f(.62,.60,.55),sn*step(0.,up)*smoothstep(-.050-e,-.050+e,y-h2+.030*tri_(x*31.)));
@@ -156,7 +163,7 @@ fn kitMat(o:KO,px:f32,ff:bool)->Mat{let r=o.r;let k=u32(o.k.x+.5);let n=fb2(r.xy
  var m=kitMat(o,px*F.cF.w*.7,ff);
  // snow: most on the top of the board, where nothing wipes it off but the boots, none on the base that runs on it
  var a=0.;if(k==0u){a=S.b.x*(.62+.40*smoothstep(.40,.62,abs(o.r.y))+.22*smoothstep(.34,.16,abs(abs(o.r.y)-.265)))-.10;}else if(k==3u){a=S.b.x*1.06;}else if(k==4u||k==5u||k==6u){a=S.b.x*.80;}else if(k>9u){a=S.b.y*.85+.10*S.b.x;}
- if(a>.02){let h=hung(vec3f(o.r.xy,o.r.z*.6+o.r.y*.8),N,a,px);frosted(&m,h,o.r,px);if(k==0u){hgt+=.0035*h;}}
+ if(a>.02){let h=hung(select(vec3f(o.r.x,o.r.x*.8+o.r.y*.3,o.r.y),o.r,k>2u),N,a,px);frosted(&m,h,o.r,px);if(k==0u){hgt+=.0035*h;}}
  N=bump(o.w,N,hgt);let L=F.sun.xyz;let E=F.sunE.rgb;let nv=max(dot(N,V),.02);near_(F.brd.x,noiseT(o.p.xy+17.));soft_=.0030;let sw=shadowW(o.w,gn,noiseT(vec2f(9.,5.)),8,1.)*carS(o.w);let sr=shadowR(o.w,gn,o.p.xy);let vis=sw*sr.x;let nl=dot(N,L);
  var c=m.alb/PI*E*sat(nl)*smoothstep(0.,.12,nl)*vis+sunSpec(N,V,L,m.rough,m.f0)*E*vis;let sk=u32(F.who.y);let e0=lit(sk,o.w,N);let kd=dot(mix(gn,N,.55),F.key[sk].xyz);let am=o.oc.x*m.occ*mix(mix(.34,.55,sw),1.45,sat(kd*.62+.38)*mix(.35,1.,o.oc.y));c+=m.alb*e0*am;
  let R=reflect(-V,N);let so=sat(o.oc.x*1.1)*smoothstep(-.35,.30,dot(R,gn));c+=envR(R,m.rough)*envB(m.f0,m.rough,nv)*so;c+=e0*m.sheen*3.*pow(1.-nv,3.);
@@ -167,7 +174,7 @@ fn kitMat(o:KO,px:f32,ff:bool)->Mat{let r=o.r;let k=u32(o.k.x+.5);let n=fb2(r.xy
 export const dressed=(l,s)=>{const swap=(a,b)=>{if(s.split(a).length!==2)throw new Error('winter: not in the shaders ('+l+'): '+a.slice(0,90));s=s.replace(a,()=>b)};
   if(l==='skin'){swap('@compute @workgroup_size(64) fn main(',GROW+'@compute @workgroup_size(64) fn main(');swap(' // the wind of the ride runs down the back of the shirt in small waves',' v=grown(v,rest[i].xyz,pt);\n // the wind of the ride runs down the back of the shirt in small waves');
     // where a long sleeve takes over from the short one the net has less to say, or the two part in the wind
-    swap(' if(i<U_.ns){let e=(p-mid.xyz)*mix',' let own_=p;if(i<U_.ns){let e=(p-mid.xyz)*mix');swap(' pos[i]=vec4f(p,soil);',' if(pt<.5){let R=rest[i].xyz;if(abs(R.x)>.17&&R.z>1.10){var r_=0.;p=mix(p,own_,.80*smoothstep(.06,.16,armAt(R,&r_).w));}p+=rq(r,padded(R));}\n pos[i]=vec4f(p,soil);');return s}
+    swap(' if(i<U_.ns){let e=(p-mid.xyz)*mix',' let own_=p;if(i<U_.ns){let e=(p-mid.xyz)*mix');swap(' pos[i]=vec4f(p,soil);',' if(pt<.5){let R=rest[i].xyz;{var r_=1.;let q_=armAt(R,&r_);if(abs(R.x)>.17&&r_<.100){p=mix(p,own_,.80*smoothstep(.06,.16,q_.w));}}p+=rq(r,padded(R));}\n pos[i]=vec4f(p,soil);');return s}
   if(l!=='rider')return s;const fs='@fragment fn fs(o:VO,@builtin(front_facing) ff_:bool)->FO{';swap(fs,PAINT+'@fragment fn fs(o_:VO,@builtin(front_facing) ff_:bool)->FO{var o=o_;');
   swap('var m=material(o,&N1,px*F.cF.w*.7);let gn=N;','var m=clad(o,px*F.cF.w*.7);let gn=N;let id_=o.id;if(o.id==5u||o.id==11u){o.id=0u;}');
   // the colours of the summer clothes are not laid over these

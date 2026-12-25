@@ -22,9 +22,11 @@ export const TRICKS=[null,
   {name:'Tailgrab',kind:'grab',arm:1,at:[0,-1],then:2,pts:240,more:320},
   {name:'Nosegrab',kind:'grab',arm:0,at:[0,1],then:9,pts:220,more:320}];
 TRICKS.forEach((q,i)=>{if(q)q.id=i});
-export const trickOf=(key,alt)=>TRICKS.find(q=>q&&q.key===key&&(q.alt||0)===+(alt||0)).id;
+// on snow his boots are strapped to the board (board.js): nothing that takes it from under his feet. there the left arrow turns him the other way round, and what needed free feet is a grab at an end of the board
+export const SNOW=TRICKS.map((q,i)=>q&&![3,4,10,13].includes(i)?{...q}:null);Object.assign(SNOW[11],{key:'left',alt:0});Object.assign(SNOW[14],{key:'left',alt:1});Object.assign(SNOW[15],{key:'right',alt:1});SNOW[2].then=1;
+export const trickOf=(key,alt,snow=false)=>(snow?SNOW:TRICKS).find(q=>q&&q.key===key&&(q.alt||0)===+(alt||0)).id;
 // what two tricks make when their arrows go down together, with or without the slide key
-const pair=(a,b)=>a.key&&b.key&&a.key!==b.key?TRICKS.find(q=>q?.pair&&q.pair.includes(a.key)&&q.pair.includes(b.key)):null;
+const pair=(a,b,list=TRICKS)=>a.key&&b.key&&a.key!==b.key?list.find(q=>q?.pair&&q.pair.includes(a.key)&&q.pair.includes(b.key)):null;
 export const PAIRS=TRICKS.filter(q=>q?.pair).sort((a,b)=>b.id-a.id);
 const HURRY=1.4,EASY=.58,LATE=.60,WHOLE=.76,DARE=.40;   // HURRY: how much quicker than usual he turns when time is short, EASY: how much slower when there is plenty of it: nobody is through with a flip half way and then waits for the ground. LATE: with less than this share of a turn's time left he doesn't begin it any more, so that a key pressed for the bend after the landing never throws him off. WHOLE: the same when all of him has to come round. DARE: the same for a flip, which can go wrong
 const RUSH=2.6,HEARD=.25;   // a friend, whose tricks are heard of a moment late (loose): RUSH: how much quicker than usual he may turn to be through with it in time all the same, HEARD: how late that can be, seconds
@@ -46,7 +48,7 @@ const flat=(q,a)=>{const k=q.late||0,x=a%1,whole=a-x;return{yaw:q.yaw*a*2*PI,rol
 const rest=(q,p,n)=>{let a=0;const m=18,h=(n-p)/m;for(let i=0;i<m;i++)a+=pace(q,p+(i+.5)*h,n)*h;return a};
 export class Jump{
   // T: how many seconds it will last. big: off a ramp. seed: nobody does the same jump twice
-  constructor(T,big=true,seed=0){this.t=0;this.T=T;this.big=big;this.turn=null;this.tail=null;this.grab=null;this.next=0;this.done=[];this.both=new Set();this.top=0;this.cars=0;this.seed=seed;this.small=0;this.both_=0;this.held_=0;this.loose=false}
+  constructor(T,big=true,seed=0){this.list=TRICKS;this.t=0;this.T=T;this.big=big;this.turn=null;this.tail=null;this.grab=null;this.next=0;this.done=[];this.both=new Set();this.top=0;this.cars=0;this.seed=seed;this.small=0;this.both_=0;this.held_=0;this.loose=false}
   get fast(){return this.loose?RUSH:HURRY}
   // what is still to come when what he is doing now is over, in seconds
   get busy(){const n=this.turn;return n?(n.n-n.p)*n.q.secs/max(1,n.rate):this.grab?LET:0}
@@ -59,9 +61,9 @@ export class Jump{
   // one more turn of the same
   more(left){const n=this.turn;if(n.p/n.n<.12||left<(n.n+1-n.p)*n.q.secs/this.fast*(n.q.flip?.72:1.15))return false;n.n++;n.up=this.t;this.next=0;return true}
   // a key goes down. left: how many seconds are left. says whether anything came of it
-  press(id,left){const q=TRICKS[id];if(!q)return false;if(this.loose)left+=HEARD;const n=this.turn,g=this.grab;
+  press(id,left){const q=this.list[id];if(!q)return false;if(this.loose)left+=HEARD;const n=this.turn,g=this.grab;
     if(q.kind==='grab'){
-      if(g){const to=q===g.q||q.key&&!this.loose?g.q.then:id;if(!to||to===g.q.id||g.on<.08||g.to&&!this.loose||left<SWAP+TIME+off(TRICKS[to],this.T))return false;g.held=false;g.to=to;return true}
+      if(g){const to=q===g.q||q.key&&!this.loose?g.q.then:id;if(!to||to===g.q.id||g.on<.08||g.to&&!this.loose||left<SWAP+TIME+off(this.list[to],this.T))return false;g.held=false;g.to=to;return true}
       // the board has to be under his feet before he can take hold of it: the hand waits for that
       if(n?.q.kind==='board'){if(left-this.busy<TIME+off(q,this.T))return false;this.next=id;return true}
       if(this.tail&&!this.tail.back&&(1-this.tail.p)*this.tail.q.secs>.2)return false;
@@ -69,9 +71,9 @@ export class Jump{
     // another turn on top of the one he is in: whoever asks for it knows what they do, so it may well be one too many
     if(n&&n.q===q)return this.more(left);
     // the second arrow of two: what he has begun, or was going to do next, becomes the trick of both. later on either of the two arrows is one more turn of it
-    if(n){const both=pair(n.q,q)||(q.pair?.includes(n.q.key)?q:null);if(both&&n.t<(this.loose?LATER:SOON))return this.join(both,left)}
+    if(n){const both=pair(n.q,q,this.list)||(q.pair?.includes(n.q.key)?q:null);if(both&&n.t<(this.loose?LATER:SOON))return this.join(both,left)}
     if(n&&!this.loose&&!q.alt&&n.q.pair?.includes(q.key))return this.t-(n.up??-9)<SOON||this.more(left);
-    if(this.next&&!this.loose){const both=pair(TRICKS[this.next],q);if(both){if(left-this.busy<both.secs*.8)return false;this.next=both.id;return true}}
+    if(this.next&&!this.loose){const both=pair(this.list[this.next],q,this.list);if(both){if(left-this.busy<both.secs*.8)return false;this.next=both.id;return true}}
     // up and an arrow at the same time: the board first, and then the hand
     if(!n&&g&&!g.to&&g.w<.35&&g.held&&q.kind==='board'&&left-q.secs>=TIME+off(g.q,this.T)){g.held=false;this.begin(q,left);this.next=g.q.id;return true}
     // another trick after this one, or once the hand is off the board
@@ -84,17 +86,17 @@ export class Jump{
     {const f=n?.q.kind==='body'?n.q.fold*size(n.p,n.n):0;this.small+=clamp(f-this.small,-dt/.24,dt/.24);const b=n?.q.kind==='body'&&!g?sst(.3,.75,this.small)*(n.n>1?1:n.q.id===8?.85:0):0;this.both_+=clamp(b-this.both_,-dt/.26,dt/.26);const h=n?.q.fold>.6&&!g&&!(this.tail&&this.tail.q.kind==='board')?sst(.22,.62,this.small):0;this.firm=h>0&&n.p<n.n-.40;this.held_+=clamp(h-this.held_,-dt/.26,dt/.28)}
     // a: whole turns so far. another turn asked for on the way only makes it turn faster from there
     if(this.tail){const q=this.tail;if(q.back){q.v+=(-121*q.a-22*q.v)*dt;q.a+=q.v*dt;if(abs(q.a)<.001&&abs(q.v)<.02)this.tail=null}else{this.fly(q,dt);if(q.p>=q.n)this.tail=null}}
-    if(n){n.t+=dt;if(n.w<1)n.w=min(1,n.w+dt/n.span);if(n.q.kind==='body'){const to=clamp((n.n-n.p)*n.q.secs/max(.05,left-(this.next?TRICKS[this.next].secs||.6:0)-FIT),this.next?this.loose?RUSH:1:EASY,this.fast);n.rate+=(to-n.rate)*min(1,dt*9)}else if(n.n>1)n.rate=max(n.rate,clamp((n.n-n.p)*n.q.secs/max(.05,left-.07),1,this.fast));
+    if(n){n.t+=dt;if(n.w<1)n.w=min(1,n.w+dt/n.span);if(n.q.kind==='body'){const to=clamp((n.n-n.p)*n.q.secs/max(.05,left-(this.next?this.list[this.next].secs||.6:0)-FIT),this.next?this.loose?RUSH:1:EASY,this.fast);n.rate+=(to-n.rate)*min(1,dt*9)}else if(n.n>1)n.rate=max(n.rate,clamp((n.n-n.p)*n.q.secs/max(.05,left-.07),1,this.fast));
       this.fly(n,dt);if(n.p>=n.n){this.done.push([n.q,n.n]);this.turn=null}}
     // he lets go of the board by himself when the ground comes near, and earlier in a long jump: after three quarters of it
-    if(g){g.t+=dt;if(!hold&&g.t>REACH+.09||left<off(g.q,this.T))g.held=false;g.w=clamp(g.w+(g.held?dt/REACH:-dt/(g.to?SWAP:LET)),0,1);if(g.w>.9)g.on+=dt;if(g.on>.03&&n?.q.kind==='body')this.both.add(n.q).add(g.q);if(!g.held&&g.w<=0){if(g.on>.03)this.done.push([g.q,g.on]);this.grab=null;if(g.to&&left>TIME+off(TRICKS[g.to],this.T)-.03)this.take(TRICKS[g.to])}}
-    if(this.next&&!this.turn&&!this.grab){const q=TRICKS[this.next];this.next=0;if(this.loose)left+=HEARD;if(q.kind==='grab'){if(left>TIME+off(q,this.T)-.03)this.take(q)}else if(left>q.secs*(q.flip?.72:q.kind==='body'?WHOLE:LATE))this.begin(q,left)}}
+    if(g){g.t+=dt;if(!hold&&g.t>REACH+.09||left<off(g.q,this.T))g.held=false;g.w=clamp(g.w+(g.held?dt/REACH:-dt/(g.to?SWAP:LET)),0,1);if(g.w>.9)g.on+=dt;if(g.on>.03&&n?.q.kind==='body')this.both.add(n.q).add(g.q);if(!g.held&&g.w<=0){if(g.on>.03)this.done.push([g.q,g.on]);this.grab=null;if(g.to&&left>TIME+off(this.list[g.to],this.T)-.03)this.take(this.list[g.to])}}
+    if(this.next&&!this.turn&&!this.grab){const q=this.list[this.next];this.next=0;if(this.loose)left+=HEARD;if(q.kind==='grab'){if(left>TIME+off(q,this.T)-.03)this.take(q)}else if(left>q.secs*(q.flip?.72:q.kind==='body'?WHOLE:LATE))this.begin(q,left)}}
   // one turn goes on. v: how fast, turns a second. met: the board is back under his feet
   fly(n,dt){const d=dt*n.rate/n.q.secs,l=rest(n.q,n.p,n.n),a=l>1e-3?min(n.n,n.a+(n.n-n.a)*min(1,pace(n.q,n.p+d/2,n.n)*d/l)):n.n;n.v=(a-n.a)/max(1e-6,dt);n.a=a;n.p+=d;if(n.q.kind==='board'&&!n.met&&n.p>n.n-.12)n.met=this.met=true}
   // a friend is heard to do something else already: either a second arrow has made another trick of it, or he gets through with what is still to be seen of the last one, and goes on
-  follow(id){const n=this.turn,q=TRICKS[id];if(n&&q?.pair?.includes(n.q.key)&&n.t<LATER)this.join(q,this.left??1);else this.next=id}
+  follow(id){const n=this.turn,q=this.list[id];if(n&&q?.pair?.includes(n.q.key)&&n.t<LATER)this.join(q,this.left??1);else if(q)this.next=id}
   // the grab he can still go over to
-  get over(){const g=this.grab,to=g?.held&&g.q.then;return to&&(this.left??0)>=SWAP+TIME+off(TRICKS[to],this.T)?to:0}
+  get over(){const g=this.grab,to=g?.held&&g.q.then;return to&&(this.left??0)>=SWAP+TIME+off(this.list[to],this.T)?to:0}
   // which trick is on, for friends to see, and which grab is on at the same time
   get id(){return this.turn?.q.id||this.grip}
   get grip(){return this.grab?.held&&this.grab.q.id||0}
@@ -109,7 +111,7 @@ export class Jump{
   // where a hand holds the board and how firmly, and whether it means to stay there (firm). nothing ties his feet to it, so whoever turns over holds it even if no grab was asked for: with the right hand, as for an indy
   get hold(){const g=this.grab,w=g?sst(0,1,g.w):0;return w>0?{arm:g.q.arm,at:g.q.at,w,firm:g.held}:this.also}
   // the same for the hand that lets go while the other one takes over
-  get also(){return this.held_>0?{arm:1,at:TRICKS[1].at,w:sst(0,1,this.held_),firm:this.firm}:null}
+  get also(){return this.held_>0?{arm:1,at:this.list[1].at,w:sst(0,1,this.held_),firm:this.firm}:null}
   // whether the other hand goes to a shin as well: over forwards, and when it has to be quick
   get ball(){return sst(0,1,this.both_)}
   // he is down. how: 0 clean, 1 it only just held, 2 a fall. names: what he did. pts: what it pays
@@ -123,7 +125,7 @@ export class Jump{
 }
 // what somebody who isn't steered by hand shows in the air: Nico, and the rider behind the menu. inp: his keys (game.js). tricks in one bracket belong together
 const SHOW=[[1],[5],[7],[2],[10],[[7,1]],[9],[4,1],[12],[[5,2]],[8],[3],[13],[[6,9]],[11,1],[4],[15]];
-export const perform=(r,inp)=>{const A=r.air;if(!A?.big||r.done)return inp;if(!A.plan){A.plan=SHOW[(r.jumps*7+(r.salt||0)+(r.alone?3:0))%SHOW.length].flat().map(id=>id===13?2:id===15?1:id);A.more=A.plan.length===1&&(r.jumps+(r.salt||0))%2}
+export const perform=(r,inp)=>{const A=r.air;if(!A?.big||r.done)return inp;if(!A.plan){A.plan=SHOW[(r.jumps*7+(r.salt||0)+(r.alone?3:0))%SHOW.length].flat().map(id=>id===13?2:id===15?1:id);if(r.strapped)A.plan=A.plan.map(id=>({3:11,4:14,10:6})[id]||id);A.more=A.plan.length===1&&(r.jumps+(r.salt||0))%2}
   const id=A.plan[0];if(A.t>.10&&id){const q=TRICKS[id],n=A.turn,mixes=q.kind==='grab'&&n?.q.kind==='body';if(!n&&!A.grab||mixes&&n.p>.12){A.plan.shift();if((A.left||0)>(q.secs||.7)*.85)inp.trick=id}}
   // on a long jump the hand goes over to another place on the board
   if(A.more&&A.grab?.on>.28&&A.grab.q.then&&A.left>1){A.more=0;inp.trick=A.grab.q.id}
