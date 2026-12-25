@@ -10,6 +10,7 @@ import {lit,picture,has} from './finish.js';
 import {misty} from './mist.js';
 import {Shift} from './shift.js';
 import {unpacking} from './unpack.js';
+import {shaped} from './cliffs.js';
 import {wagon} from './car.js';
 import {RUN,use,FINISH,Path,RHW,place,crown,clamp,mix,sst,cross,nrm,sub,add,mul,dot} from './world.js';
 import {COMMON,SKIN,NORM,RIDER,WORLD,POST,FX} from './shaders.js';
@@ -171,7 +172,9 @@ async function boot(){
   const tongue=(()=>{const h=x=>{const k=Math.sin(x*127.1)*43758.5453;return k-Math.floor(k)},n1=x=>{const i=Math.floor(x),f=x-i;return mix(h(i),h(i+1),f*f*(3-2*f))};return(s,sg)=>{const q=sg*37,n=.62*n1(s*.31+q)+.38*n1(s*.93+q*2),t=sst(.36,.78,n);return[.03+.34*t,.012+.050*t*n1(s*1.31+q*3)]}})(); // how far one reaches at a place, and how high it is
   // land that nobody can see from the road was left away. where that opened a small hole in front of the bright sea, a lid closes it (world.json, far.lid)
   const lids=(I,l)=>{const a=new Uint32Array(I.length+l.length);a.set(I);a.set(l,I.length);return a};
+  const craggy=shaped(RUN.name,path);   // beds and ledges in the steep banks (cliffs.js)
   const frayed=(M_,W_)=>{
+   craggy(M_,W_);
    for(const[k,sg]of[['terrR',1],['terrL',-1]]){if(!M_[k])continue;const{off,grid:{rows,cols}}=M_[k],V=new Float32Array(W_,off,rows*cols*12),at=(r,c)=>(r*cols+c)*12;
     for(let r=0;r<rows;r++){const s=V[at(r,0)+6],[w,lip]=tongue(s,sg);
      [[0,4.07-w,-.022],[1,4.24-w*.62,lip],[2,4.46-w*.2,lip*.5-.035]].forEach(([c,u,z])=>{const o=at(r,c),g=place(path,s,sg*u,crown(Math.min(u,4.1))+z);if(c===2&&g[2]<V[o+2])return;V[o]=g[0];V[o+1]=g[1];V[o+2]=g[2];V[o+7]=sg*u});
