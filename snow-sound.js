@@ -41,7 +41,7 @@ export class White{
   // S: glides a number toward what it should be (sound.js, set). low: how slow the world runs. gives back how much the road's own wind should leave to the wing's
   set(g,dt,S,low,wave){const W=this.was,F=g.wing,on=!g.crash,snow=on&&g.snow&&!g.air&&!F,v=g.v,k=clamp(v/29,0,1.15),d=on?clamp(g.slideW,0,1):0;
     // over the lip: the board lets go, the small chute, the lines, and the wing so that it bangs just when it is seen full
-    if(F&&!W.wing&&F.t<.5){this.one('lip',1.25);this.opening=[this.one('chute',1.35,1,.15,WHEN.chute,true),this.one('taut',1.15,1,0,WHEN.taut,true),this.one('open',2.1,1,0,WHEN.full,true)].filter(Boolean)}
+    if(F&&!W.wing&&F.t<.5){const k=F.quick?.72:1,at=x=>max(0,(x-F.t)/(F.fast||1));/* opened in a jump: the same blows, closer together and lighter */if(!F.quick)this.one('lip',1.25);this.opening=[this.one('chute',1.35*k,1/k**.3,.15,at(WHEN.chute),true),this.one('taut',1.15*k,1/k**.3,0,at(WHEN.taut),true),this.one('open',2.1*k,1/k**.5,0,at(WHEN.full),true)].filter(Boolean)}
     if(!F&&W.wing&&g.crash)this.let_go();if(g.air?.big&&!W.air&&g.snow&&!F)this.one('lip',.7*clamp(v/22,.4,1),1.05);
     if(snow&&!W.snow)this.since=0;this.since+=dt;W.wing=!!F;W.air=!!g.air;W.snow=snow;
     // how firmly he stands on it: gone at once in the air, and back within a quarter of a second, the edge last

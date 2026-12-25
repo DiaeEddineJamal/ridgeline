@@ -2,6 +2,7 @@
 // Set after how people do it: a slider-down jump with the chute in the hand (moab.baseaccess.org), weight shift with the outer knee up (NZHGPA TM02), elbows back as the hands come down, then pushed straight (USPA school, E). Poses are numbers added to the one he has in the air, as in stunt.js, with some of their own (MORE)
 import {PARTS} from './stunt.js';
 import {clamp,mix,sst} from './world.js';
+import {tillLip} from './flights.js';
 const {sin,min,max,abs,exp,PI}=Math;
 // sa, sb: left and right shoulder up, sf: both forward.   P: the left wrist, seen from its shoulder, in the way his chest stands: x out to its side, y ahead, z up, in metres. e: where the elbow points, 0 out, 1.57 down. f: and how much ahead (minus: behind him). m: where the palm looks, 0 ahead, 1 down, 2 inward. g: how far the fist is closed.   Q: the right one, the same way
 export const MORE=['sa','sb','sf','Px','Py','Pz','Pe','Pf','Pm','Pg','Qx','Qy','Qz','Qe','Qf','Qm','Qg'];
@@ -49,6 +50,15 @@ const WAY=build([
   [2.12,{hp:.13,cp:.09,np:.16,by:.24,sa:-.02,sb:-.02,P:[.11,.19,.06,1.05,-.45,.6,1],Q:[.11,.18,.05,1.05,-.45,.6,1]}],
   [2.45,{...HANG,hp:.08,by:.09,np:.08,sa:.20,sb:.20,both:[.10,.16,.37,.7,.12,.1,1]}],
   [2.85,HANG,true]]);
+// opened in a jump there is no time for all that: the right hand tears it off his back and throws, both hands go up after the lines, and before it carries he has the handles. on the same clock, which runs faster until it flies (glide.js, start)
+const QUICK=build([
+  [.30,{hz:.02,hp:.06,hr:.02,ht:.20,cp:.12,cr:.10,ct:-.12,np:-.06,bt:.10,bz:.16,by:.02,br:.10,sb:.10,P:[.24,.26,.06,.6,-.1,.8,.3],Q:[.10,-.20,-.10,.4,-.8,1.3,.9]}],
+  [.66,{hp:.12,ht:.40,cp:.14,cr:.02,ct:.18,np:.10,bt:.24,sa:.24,sb:.30,P:[.24,.30,.22,.6,.0,.6,.3],Q:[.34,.06,.28,.4,-.4,.6,.6]}],
+  [1.10,{hp:.14,ht:.56,cp:.04,ct:.46,cr:-.02,np:.10,bt:.36,by:.26,bz:.30,br:.06,sa:.34,sb:.34,sf:.06,P:[.12,.30,.36,.7,.1,.4,.7],Q:[.14,.26,.36,.7,.1,.4,.7]}],
+  [1.55,{...HANG,bz:.40,sa:.20,sb:.20,both:[.09,.36,.24,.75,.02,.2,1]}],
+  [2.0,HANG,true]]);
+// knees up to the chest while he turns over, elbows in: small is quick
+const FOLD=pose({hp:-.16,cp:-.22,bz:.13,by:-.10,br:.16,np:.10,sa:.10,sb:.10,Py:-.10,Qy:-.10,Pz:-.10,Qz:-.10,Pe:.25,Qe:.25});
 const SET=WAY.at(-1)[1],OFF=WAY[0][0];
 // ---------- down again. seconds since the snow: the board slaps flat, ankles, knees and hips give way one after the other, the hands let go and come up in front of him, and he rides off
 const DOWN=build([
@@ -63,20 +73,20 @@ export const AFTER=1.30;
 const LAG=ALL.map(k=>k[0]==='n'?-.07:k[0]==='s'?-.03:k[0]==='P'?-.05:k[0]==='Q'?-.02:k[0]==='c'?-.03:k[0]==='b'?-.01:-.02);
 const line=l=>{const T=l.map(q=>q[0]),P=l.map(q=>q[1]),n=l.length,M=P.map((p,i)=>{const m=new Float64Array(N);if(i>0&&i<n-1)for(let k=0;k<N;k++){const a=(p[k]-P[i-1][k])/(T[i]-T[i-1]),b=(P[i+1][k]-p[k])/(T[i+1]-T[i]);if(a*b>0){const w=(T[i+1]-T[i])/(T[i+1]-T[i-1]),c=3*min(abs(a),abs(b));m[k]=clamp(w*a+(1-w)*b,-c,c)}}return m});return{T,P,M,n}};
 const read=({T,P,M,n},x,k)=>{if(x<=T[0])return P[0][k];if(x>=T[n-1])return P[n-1][k];let i=1;while(T[i]<x)i++;const h=T[i]-T[i-1],s=(x-T[i-1])/h,r=s*s,c=r*s;return(2*c-3*r+1)*P[i-1][k]+(c-2*r+s)*h*M[i-1][k]+(3*r-2*c)*P[i][k]+(c-r)*h*M[i][k]};
-const UPWARD=line(WAY),DOWNWARD=line(DOWN);
+const FAST_=line(QUICK),UPWARD=line(WAY),DOWNWARD=line(DOWN);
 const wave=(t,k)=>sin(t*(1.3+.31*k)+k*2.4)*.6+sin(t*(2.7-.17*k)+k*4.1)*.4;
 // where all of him wants to be. q: {t: seconds since the edge, bank, brake, dive, load, high: metres over the ground, sink: how fast that shrinks}. down: seconds since he touched it, hard: how hard, 1 for a usual landing. o: a number for every part
 const o=new Float64Array(N);
 export const aimHang=(q,t,down,hard)=>{
   if(!q){for(let i=0;i<N;i++)o[i]=read(DOWNWARD,down+LAG[i],i)*(i<K&&/^h[zr]|^c[rp]/.test(ALL[i])?mix(.55,1.15,clamp(hard,0,1)):1);return o}
-  for(let i=0;i<N;i++)o[i]=read(UPWARD,q.t-LAG[i],i);const on=sst(2.0,2.7,q.t);if(on<=0)return o;
+  for(let i=0;i<N;i++)o[i]=read(q.quick?FAST_:UPWARD,q.t-LAG[i],i);const on=q.quick?sst(1.2,1.9,q.t):sst(2.0,2.7,q.t);if(on<=0)return o;
   // steering, brakes and dive each with a weight, the flare on top when the ground comes: half of it he does by himself
   const l=sst(0,1,clamp(-q.bank/.62,0,1))*on,r=sst(0,1,clamp(q.bank/.62,0,1))*on,left=q.high/max(1.5,q.sink),near=on*(1-sst(.8,2.6,left)),fl=on*(1-sst(.34,1.05,left))*mix(.62,1,q.brake),b=q.brake*on*(1-near*.35)*(1-fl),d=q.dive*on*(1-near);
-  for(let i=0;i<N;i++)o[i]+=(l*L[i]+r*R[i])*(1-.6*near)*(1-.8*fl)+b*B[i]+d*D[i]+near*T[i]+fl*F_[i];
+  for(let i=0;i<N;i++)o[i]+=(l*L[i]+r*R[i])*(1-.6*near)*(1-.8*fl)+b*B[i]+d*D[i]+near*T[i]+fl*F_[i]+(q.fold||0)*FOLD[i];
   // he never hangs still: legs swing after every turn, hands feel for the wing, he breathes. more weight pulls the shoulders up and the legs down
   const w=on*(1-.7*near),n=q.load-1;o[at.bx]+=clamp(.30*(q.lag||0),-.14,.14)*w;o[at.by]+=w*.035*wave(t,1);o[at.bt]+=w*.07*wave(t,2);o[at.bp]+=w*.05*wave(t,3);o[at.br]+=w*.06*wave(t,4);o[at.hr]+=w*.02*wave(t,5);o[at.nt]+=w*.09*wave(t,6)*(1-max(l,r));o[at.np]+=w*.04*wave(t,7);
   o[at.Pz]+=w*(.028*wave(t*1.4,8)-.05*n);o[at.Qz]+=w*(.028*wave(t*1.4,9)-.05*n);o[at.Py]+=w*.018*wave(t*1.3,10);o[at.Qy]+=w*.018*wave(t*1.3,11);o[at.sa]+=w*(.012*sin(t*1.9)+.10*clamp(n,-.5,1));o[at.sb]+=w*(.012*sin(t*1.9)+.10*clamp(n,-.5,1));o[at.bz]-=w*.05*clamp(n,-.6,1);
   return o};
 // is any of this wanted now, and how much. g: the ride. before the edge from OFF seconds on, after the snow for AFTER seconds
-export const early=(g,LIP)=>LIP&&g.s<LIP&&!g.wing&&!g.air&&!g.crash&&g.v>6&&(g.s-LIP)/g.v>OFF?(g.s-LIP)/g.v:null;
+export const early=g=>{if(g.wing||g.air||g.crash||!(g.v>6))return null;const t=tillLip(g.s,g.v);return t>OFF?t:null};
 export {FAST,ALL,K,at as PART,SET,pose};

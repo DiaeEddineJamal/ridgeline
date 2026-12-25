@@ -2,7 +2,8 @@
 // game.js says how far in it is (want) and what the ride does (gaze), main.js, which knows where his head is, puts the camera there (Eyes)
 // How he looks (the lens by speed, how much the horizon tips with him, the springs for load, landing, take-off and speed, the look into the turn) after Thin Air by Hridya Agrawal (github.com/hridaya423/thinair), used with permission. Our lens is narrower, and it shakes less
 import {RUN,clamp,mix,sst,cross,nrm,add,mul,dot,drop} from './world.js';
-import {nextFlight,flightAt} from './flights.js';
+import {tillLip} from './flights.js';
+import {spin,spun,calmed} from './wing.js';
 import {Near} from './near.js';
 const {sin,cos,atan,atan2,asin,tan,tanh,max,min,abs,exp,PI}=Math,TAU=2*PI;
 // ---------- which of the two views it is
@@ -21,10 +22,10 @@ export const close=(g,was,dt)=>{const on=there(g);return was===undefined?+on:cla
 const LOOK=[[-.7,-.12],[-.1,-.30],[.35,-.62],[.75,-.50],[1.02,-.34],[1.30,.18],[1.58,.98],[1.86,.92],[2.30,-.05],[2.9,-.42]];
 const along=(l,t)=>{if(t<=l[0][0])return l[0][1];for(let i=1;i<l.length;i++)if(t<=l[i][0]){const x=(t-l[i-1][0])/(l[i][0]-l[i-1][0]);return mix(l[i-1][1],l[i][1],x*x*(3-2*x))}return l.at(-1)[1]};
 // what the ride tells about it, for the picture. h, z: which way he goes, over the ground and up. bank: how far he leans, the one spring of the ride (lean.js). load: how heavy he is, 1 standing still. up: how fast he rises, m/s
-export const gaze=g=>{const F=g.wing,w=g.cam.eye||0,near=g.cam.near||0;if(!w&&!near)return null;const p=g.path.at(g.s),v=max(g.v,1),up=F?F.w:(g.vy||0)-p.g*v*cos(g.slip),lip=nextFlight(g.s)?.lip,to=lip===undefined?-9:(g.s-lip)/max(6,g.v),t=F?F.t:to>-.7?to:9,off=g.shed?g.shed.t:9,low=F&&t>2.5?1-sst(1,9,g.y+drop(g.s)):0,air=!!g.air||!!F,body=F?F.body:g.air?.body;
+export const gaze=g=>{const F=g.wing,w=g.cam.eye||0,near=g.cam.near||0;if(!w&&!near)return null;const p=g.path.at(g.s),v=max(g.v,1),up=F?F.w:(g.vy||0)-p.g*v*cos(g.slip),to=tillLip(g.s,g.v),t=F?F.t:to>-.7?to:9,off=g.kite?g.kite.t:g.shed?g.shed.t:9,low=F&&t>2.5?1-sst(1,9,g.y+drop(g.s)):0,air=!!g.air||!!F,body=F?null:g.air?.body;
   const load=F?F.load??1:air?.1:clamp(1-(g.path.at(g.s+1.5).g-g.path.at(g.s-1.5).g)/3*v*v/9.81+.8*abs(g.lean),0,3);
-  return{w:sst(0,1,w),near:sst(0,1,near),h:p.h+g.slip,z:atan2(up,v),up,air,bank:F?F.bank:g.lean,load,v:g.v,tuck:g.tuck||0,over:g.edge?.over||0,aside:g.edge?clamp(g.edge.aside(g),-1,1):0,k:g.path.at(g.s+v*.7).k,wing:F?sst(.3,1.6,F.t):g.shed?1-sst(0,.8,off):0,strain:g.strain||0,
-    nod:(F||t<0?along(LOOK,t)+(F?(.05*F.brake-.13*F.dive)*sst(2,3,t)+.14*low:0):0),set:F?1:sst(-.7,-.1,t<0?t:-9),hit:g.cam.hit||0,t,body:body&&body.a?[body.axis,body.a]:null,flat:body&&body.a?g.root():null}};
+  return{w:sst(0,1,w),near:sst(0,1,near),h:p.h+g.slip,z:atan2(up,v),up,air,bank:F?F.bank:g.lean,load,v:g.v,tuck:g.tuck||0,over:g.edge?.over||0,aside:g.edge?clamp(g.edge.aside(g),-1,1):0,k:g.path.at(g.s+v*.7).k,wing:F?sst(.3,1.6,F.t):1-sst(0,.8,off),strain:g.strain||0,
+    flip:spin(g),nod:F?.quick?mix(-.16,-.34,sst(0,.6,F.age))+.05*F.brake-.13*F.dive+.12*low:(F||t<0?along(LOOK,t)+(F?(.05*F.brake-.13*F.dive)*sst(2,3,t)+.14*low:0):0),set:F?1:sst(-.7,-.1,t<0?t:-9),hit:g.cam.hit||0,t,body:body&&body.a?[body.axis,body.a]:null,flat:body&&body.a?g.root():null}};
 // a weight on a spring
 class Spring{constructor(k,d){this.k=k;this.d=d;this.x=this.v=0}step(to,dt){for(let n=Math.ceil(dt*200)||1,h=dt/n,i=0;i<n;i++){this.v+=((to-this.x)*this.k-this.v*this.d)*h;this.x+=this.v*h}return this.x}}
 // STILL to FAST: how wide he sees, degrees from left to right, standing and at 180 km/h. REST: how far below the way he goes he looks, on snow and in the air. LEVEL: the horizon never tips farther than this
@@ -37,7 +38,7 @@ export class Eyes{
   fresh(){this.p=null;this.on=false}
   // v: what is shown now. head: where his eyes are on him (right, ahead, up from his feet, in the metres of his body), as he was drawn last. tall: how the window is shaped
   see(v,head,dt,tall){const e=v.look;if(!e){if(this.on){this.fresh();this.near.fresh()}return v.c}this.on=true;let c=v.c;
-    if(e.near>0)c=blend(c,{...c,...this.near.see(v,e,dt,tall)},e.near);else this.near.fresh();
+    if(e.near>0)c=blend(c,{...c,...this.near.see(e.flip?{...v,r:spun(v.r,e.flip,-1)}:v,e,dt,tall)},e.near);else this.near.fresh();
     if(e.w>0&&head)c=blend(c,{...c,...this.inside(v,e,head,dt,tall)},e.w,.5);else this.p=null;return c}
   inside(v,e,head,dt,tall){const r=v.r,k=a=>1-exp(-a*max(dt,0)),new_=!this.p;
     if(new_){this.yaw=e.h;this.pitch=e.z*FOLLOW[0]+REST[0];this.lean=0;this.aloft=+e.air;this.pace=e.v;this.fov=SLOW;this.was=e;this.T=this.shock=0;this.p=head.slice();Object.assign(this,{fall:new Spring(95,14),dip:new Spring(80,13),gape:new Spring(26,7.5),lag:new Spring(120,17),squat:new Spring(60,14)})}
@@ -58,6 +59,7 @@ export class Eyes{
     const h=this.yaw+.0035*j*q(9,5),z=this.pitch+dip+.0045*j*q(29,6)+.005*wind*q(3.3,7),o=this.lean+.0035*j*q(19,8);let F=[sin(h)*cos(z),cos(h)*cos(z),sin(z)],R=[cos(h),-sin(h),0],U=cross(R,F);{const c=cos(o),s=sin(o),R1=add(mul(R,c),mul(U,-s));U=add(mul(U,c),mul(R,s));R=R1}
     // a turn in the air turns the world round him, all the way
     if(e.body){const f=e.flat,[x,w]=e.body,n=nrm(add(add(mul(f.r,x[0]),mul(f.f,x[1])),mul(f.up,x[2]))),c=cos(w),s=sin(w),go=v=>add(add(mul(v,c),mul(cross(n,v),s)),mul(n,dot(n,v)*(1-c)));F=go(F);R=go(R);U=go(U)}
+    [R,U,F]=calmed(e.flip,R,U,F);   // a roll or a loop under the wing: he looks as if he were not turning, and then the whole picture turns
     // as wide as a look through goggles, wider the faster he goes. a narrow window shows less to the sides and not more above
     this.fov+=(mix(mix(STILL,SLOW,sst(0,15,e.v)),FAST,sst(8,50,e.v))-this.fov)*k(3.6);const wide=clamp(this.fov+gape-this.less,60,114);
     return{c:P,F,R,U,fov:2*atan(tan(wide*PI/360)*min(1,tall))*360/TAU}}

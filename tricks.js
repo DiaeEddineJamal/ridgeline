@@ -127,7 +127,7 @@ export class Jump{
 }
 // what somebody who isn't steered by hand shows in the air: Nico, and the rider behind the menu. inp: his keys (game.js). tricks in one bracket belong together
 const SHOW=[[1],[5],[7],[2],[10],[[7,1]],[9],[4,1],[12],[[5,2]],[8],[3],[13],[[6,9]],[11,1],[4],[15]];
-export const perform=(r,inp)=>{const A=r.air;if(!A?.big||r.done)return inp;if(!A.plan){A.plan=SHOW[(r.jumps*7+(r.salt||0)+(r.alone?3:0))%SHOW.length].flat().map(id=>id===13?2:id===15?1:id);if(r.strapped)A.plan=A.plan.map(id=>({3:11,4:14,10:6})[id]||id);A.more=A.plan.length===1&&(r.jumps+(r.salt||0))%2}
+export const perform=(r,inp)=>{const A=r.air;if(!A?.big||r.done||A.wings)return inp;if(!A.plan){A.plan=SHOW[(r.jumps*7+(r.salt||0)+(r.alone?3:0))%SHOW.length].flat().map(id=>id===13?2:id===15?1:id);if(r.strapped)A.plan=A.plan.map(id=>({3:11,4:14,10:6})[id]||id);A.more=A.plan.length===1&&(r.jumps+(r.salt||0))%2}
   const id=A.plan[0];if(A.t>.10&&id){const q=TRICKS[id],n=A.turn,mixes=q.kind==='grab'&&n?.q.kind==='body';if(!n&&!A.grab||mixes&&n.p>.12){A.plan.shift();if((A.left||0)>(q.secs||.7)*.85)inp.trick=id}}
   // on a long jump the hand goes over to another place on the board
   if(A.more&&A.grab?.on>.28&&A.grab.q.then&&A.left>1){A.more=0;inp.trick=A.grab.q.id}

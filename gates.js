@@ -19,7 +19,7 @@ export const brow=g=>g.s>RUN.GATE+8&&drop(g.s)<=0&&bend(g)>G*1.15;
 // in the air the ground goes on falling away or comes up: what the ride itself does not count beyond 3 m/s2
 export const falls=g=>{if(drop(g.s)>0)return 0;const a=bend(g);return a>3?min(a,26)-3:0};
 // seconds until he is down again, over ground that is no plane
-export const until=(g,F)=>{const P=g.path,p=P.at(g.s);let y=g.y,vy=g.vy,s=g.s,t=0,g0=p.g;while(t<4){const g1=P.at(s+=g.v*.05).g;vy+=clamp((g1-g0)*g.v,-.15,1.3)-F*.05;y+=vy*.05;t+=.05;g0=g1;if(y<=0&&vy<0)break}return t};
+export const until=(g,F)=>{const P=g.path,p=P.at(g.s);let y=g.y,vy=g.vy,s=g.s,t=0,g0=p.g;while(t<4){const g1=P.at(s+=g.v*.05).g;vy+=clamp((g1-g0)*g.v,-.15,1.3)-F*.05;y+=vy*.05;t+=.05;g0=g1;if(y<=-drop(s)&&vy<0)break}return t};
 // ---------- in every step on the snow. says whether he has fallen
 export const heads=(g,dt)=>{const s0=g.ps,s1=g.s;
   // up again after a fall: not in the middle of a wood

@@ -1,6 +1,7 @@
 // The replay of the best moment of a ride: what is kept while riding (Tape, Reel), which moment is best (Reel), and the cameras it is shown with afterwards (Film). Knows nothing about the page: buttons, sound and the video are in replay-show.js.
 // the idea, the order of the shots, picking the less hidden side once, and time that slows down in the air and most at the landing are after Downhill by ethanplusai (github.com/ethanplusai/downhill), MIT
 import {RUN,RHW,BORE,FINISH,place,profile,crown,drop,extra,clamp,mix,sst,cross,nrm,sub,add,mul,dot} from './world.js';
+import {flights,toLip} from './flights.js';
 const {min,max,abs,sin,cos,exp,atan,atan2,tan,hypot,floor,trunc,PI}=Math;
 // ---------- a picture as a row of numbers. what view() gives is walked once, and what it looks like (which names, how many numbers) is remembered as a shape. as long as the next picture looks the same, only its numbers are written down. so whatever is added to view() later is kept as well, without a word about it here
 // a name that is told by reference: things that stay the same for the whole ride. left out: what belongs to the player's own camera, and what main.js writes into a picture while it draws it
@@ -63,8 +64,8 @@ export class Reel{
       down:f,ear:{v:g.v,slide:g.slideW,snow:!!g.snow,deep:g.deep,crash:g.crash||0,s:g.s,u:g.u,lean:g.lean||0,acc:g.acc||0,hand:g.moves?.clip?1:0,strain:g.strain||0,big:!!g.air?.big,wing:g.wing?[g.wing.t,g.wing.w,g.wing.bank,g.wing.brake,g.wing.dive,g.wing.open0,g.wing.open]:null,cars:(g.traffic?.list||[]).filter(q=>!q.parked&&abs(q.s-g.s)<140).map(q=>({id:q.id,s:q.s,u:q.u,v:q.v,dir:q.dir,stop:q.stop?1:0}))}};
     this.tape.write(T,o);this.loud=[];this.watch(g,T,dt);return true}
   // which moment is it
-  watch(g,T,dt){const up=g.crash?null:g.wing?'flight':g.air?'jump':null,U=this.up;
-    if(U&&up!==U.kind){this.up=null;const air=T-U.t0,pts=max(0,(g.passes||0)-U.pts);if(!g.crash&&(U.kind==='flight'?air>3:air>.5))this.wait.push({kind:U.kind,t0:U.t0,t1:T,score:U.kind==='flight'?900:pts+260*air**1.3,pts,air})}
+  watch(g,T,dt){const up=g.crash?null:g.wing?.big?'flight':g.wing||g.air?'jump':null,U=this.up;
+    if(U&&up!==U.kind){this.up=null;const air=T-U.t0,pts=max(0,(g.passes||0)-U.pts);if(!g.crash&&(U.kind==='flight'?air>3:air>.5))this.wait.push({kind:U.kind,t0:U.t0,t1:T,score:U.kind==='flight'?900+4*air+.05*pts:pts+260*min(air,4)**1.3,pts,air})}
     if(up&&!this.up)this.up={kind:up,t0:T,pts:g.passes||0};
     // the turn that pulls hardest, over most of a second
     const h=up||g.crash||g.done||g.v<13?0:abs(g.acc||0);this.turn+=(h-this.turn)*(1-exp(-dt/.45));const K=this.peak;if(K&&T-K.t1>1.2){this.peak=null}else if(K&&this.turn*20>K.score&&T-K.t0<3)Object.assign(K,{t1:T,score:this.turn*20});if(!this.peak&&this.turn>6.5&&this.turn*20>(this.best.carve?.score||0)){this.peak={kind:'carve',t0:T-.9,t1:T,score:this.turn*20};this.wait.push(this.peak)}
@@ -127,7 +128,7 @@ export class Film{
   // world: {path, wall, things}. calm: no slow motion, for whoever asked the system for less movement
   constructor(clip,world,{calm=false}={}){this.clip=clip;this.calm=calm;const path=this.path=world.path;path.round?.(!!clip.raw(0).ring);const land=this.land=new Land(path,{...world,ramps:clip.raw(0).ramps||[]});
     // where he is, thirty times a second. C: the middle of him, which stays where it is however he turns
-    this.way=[];let n=-1e9;for(let i=0;i<clip.f.length;i++){if(clip.f[i].T-n<.03&&i<clip.f.length-1)continue;n=clip.f[i].T;const v=clip.raw(i),D=v.down;this.way.push({T:n,C:D?D.P.map((x,j)=>x+(j===2?.15:0)):v.r.P.map((x,j)=>x+v.r.up[j]*.85),s:v.r.s,u:v.r.u,v:v.v,w:v.wing?1:0,air:v.air||v.wing?1:0,cars:(v.cars||[]).map(c=>({P:c.P})),mates:(v.mates||[]).map(m=>m.r.P)})}
+    this.way=[];let n=-1e9;for(let i=0;i<clip.f.length;i++){if(clip.f[i].T-n<.03&&i<clip.f.length-1)continue;n=clip.f[i].T;const v=clip.raw(i),D=v.down;this.way.push({T:n,C:D?D.P.map((x,j)=>x+(j===2?.15:0)):v.r.P.map((x,j)=>x+v.r.up[j]*.85),s:v.r.s,u:v.r.u,v:v.v,w:v.wing&&!v.down?1:0,air:v.air||v.wing&&!v.down?1:0,cars:(v.cars||[]).map(c=>({P:c.P})),mates:(v.mates||[]).map(m=>m.r.P)})}
     land.around(this.way.filter((_,i)=>i%15===0).map(q=>q.C));this.shots=[];this.cut();
     // the way time runs, worked out once: how many seconds of film each hundredth of the moment takes
     this.clock=[];let t=0;for(const s of this.shots){s.from=t;const m=Math.ceil((s.b-s.a)*100);for(let i=0;i<m;i++){const T=s.a+(s.b-s.a)*i/m;this.clock.push([t,T]);t+=(s.b-s.a)/m/this.rate(T)}s.end=t}this.clock.push([t,this.shots.at(-1).b]);this.len=t}
@@ -139,7 +140,7 @@ export class Film{
   s(T,r=.30){return smooth(this.way,'s',T,r)}
   u(T,r=.45){return smooth(this.way,'u',T,r)}
   // what comes after another moment has begun belongs to that one: a jump just before the cliff ends at its edge
-  cut(){const{kind,t0,t1,a}=this.clip,over=kind==='flight'?null:this.way.find(q=>q.T>t1&&(q.w||RUN.LIP&&q.s>RUN.LIP-2&&this.way[0].s<RUN.LIP)),b=min(this.clip.b,over?max(over.T-.1,t1+.7):1e9),A=t1-t0,add_=(from,to,...ways)=>{from=max(from,a+.05);to=min(to,b-.02);const was=this.shots.at(-1);if(was)from=max(from,was.b);if(to-from<.25){if(was&&to>was.b)was.b=to;return}this.shots.push(this.best(from,to,ways))};
+  cut(){const{kind,t0,t1,a}=this.clip,over=kind==='flight'?null:this.way.find(q=>q.T>t1&&(q.w||flights().some(f=>q.s>f.lip-2&&this.way[0].s<f.lip))),b=min(this.clip.b,over?max(over.T-.1,t1+.7):1e9),A=t1-t0,add_=(from,to,...ways)=>{from=max(from,a+.05);to=min(to,b-.02);const was=this.shots.at(-1);if(was)from=max(from,was.b);if(to-from<.25){if(was&&to>was.b)was.b=to;return}this.shots.push(this.best(from,to,ways))};
     if(kind==='flight'){add_(t0-1.7,t0+.9,this.edge(t0));add_(t0+.9,t0+4.3,this.wing(1));add_(t1-4.4,t1-1.5,this.wing(-1));add_(t1-1.5,t1+.8,this.low(t1,.55));add_(t1+.8,b,this.far(t1+.8,b))}
     else if(kind==='carve'){const low=this.way.findLast(q=>q.air&&q.T<t0+.3)?.T??-1e9;/* not out of the jump before it */add_(max(t0-1.6,low+.1),t0-.1,this.lead());add_(max(t0-.1,low+.1),t1+.35,this.low(t1,.30),this.side());add_(t1+.35,b,this.far(t1+.35,b),this.side())}
     else if(kind==='fall'){add_(t0-1.8,t0-.15,this.side(),this.lead());add_(t0-.15,t0+1.5,this.low(t0+.7,.45),this.side());add_(t0+1.5,b,this.far(t0+1.5,b),this.side())}
@@ -158,9 +159,9 @@ export class Film{
   // on the ground beside where he comes down, very low, and he goes by. ahead: seconds after that until he is level with it
   low(t,ahead){const o=[],v=smooth(this.way,'v',t,.2),s1=this.s(t,.1),u1=this.u(t,.2);for(const more of[2,0,4.5])for(const x of[2.0,-2.0,2.9,-2.9,3.8,-3.8,5.5,-5.5]){const s=s1+v*ahead+more,H=this.land.half(s)+(RUN.GATE&&s>RUN.GATE?0:.9),u=u1+x;if(abs(u)>H+(abs(x)>5?2:0))continue;const at=this.spot(s,u,.42);o.push({name:'low',s:()=>s,at:()=>at,wide:3.1,up:.22,near:.85,low:.25})}return o}
   // far away on the slope or beside the road, the longest lens, and he comes towards it
-  far(a,b){const o=[],s1=this.s(b),snow=!!RUN.GATE&&s1>RUN.GATE;for(const[D,z]of snow?[[34,3],[48,6],[26,2],[60,9]]:[[26,1.7],[38,3.2],[18,1.6],[52,5]])for(const x of snow?[6,-6,13,-13,2,-2]:[1.2,-1.2,3,-3,-.6,.6]){const s=min(s1+D,this.path.len-4,RUN.LIP&&s1<=RUN.LIP?RUN.LIP-2:1e9,s1<FINISH-9?FINISH-5:1e9),H=this.land.half(s),u=snow?x:(x>0?1:-1)*(H-.4)+x,at=this.spot(s,clamp(u,-this.land.room(s,-1),this.land.room(s,1)),z);o.push({name:'far',s:()=>s,at:()=>at,wide:4.3,up:.35,slowly:.22,low:.8})}return o}
+  far(a,b){const o=[],s1=this.s(b),snow=!!RUN.GATE&&s1>RUN.GATE;for(const[D,z]of snow?[[34,3],[48,6],[26,2],[60,9]]:[[26,1.7],[38,3.2],[18,1.6],[52,5]])for(const x of snow?[6,-6,13,-13,2,-2]:[1.2,-1.2,3,-3,-.6,.6]){const s=min(s1+D,this.path.len-4,s1+toLip(s1-.1)-2,s1<FINISH-9?FINISH-5:1e9),H=this.land.half(s),u=snow?x:(x>0?1:-1)*(H-.4)+x,at=this.spot(s,clamp(u,-this.land.room(s,-1),this.land.room(s,1)),z);o.push({name:'far',s:()=>s,at:()=>at,wide:4.3,up:.35,slowly:.22,low:.8})}return o}
   // beside the edge of the cliff: he comes, and goes out over it
-  edge(t){const o=[],s=RUN.LIP??this.s(t);for(const x of[4.2,-4.2,5.8,-5.8,3,-3])for(const d of[-1.5,-4])o.push({name:'edge',s:()=>s+d,at:(at=>()=>at)(this.spot(s+d,this.u(t,.2)+x,.7)),wide:4.6,up:.4});return o}
+  edge(t){const o=[],s=flights().reduce((a,f)=>abs(f.lip-this.s(t))<abs(a-this.s(t))?f.lip:a,1e9),s_=this.s(t);if(abs(s-s_)>30)return this.side();for(const x of[4.2,-4.2,5.8,-5.8,3,-3])for(const d of[-1.5,-4])o.push({name:'edge',s:()=>s+d,at:(at=>()=>at)(this.spot(s+d,this.u(t,.2)+x,.7)),wide:4.6,up:.4});return o}
   // flies along with him under the wing. o_: 1 beside and a little behind, so that one sees where he is going, -1 ahead of him and lower, with the mountain he came from behind him
   wing(o_){const o=[];for(const w of[1,-1])for(const[a,b,z]of o_>0?[[-13,4,3.2],[-11,7,2.4],[-15,2,4.5]]:[[14,6,-1.5],[11,9,0],[16,3,1.5]])o.push({name:o_>0?'beside':'ahead',s:T=>this.s(T)+a,low:1.6,at:T=>{const s=this.s(T,.4)+a,p=place(this.path,s,this.u(T,.6)+w*b,0),g=this.land.high(this.land.find(p[0],p[1],s));p[2]=max(g+1.8,this.C(T,.4)[2]+z);return p},wide:7.5,up:2.3});return o}
   behind(){return[[4.8,1.9],[6,2.6]].map(([D,h])=>({name:'behind',s:T=>this.s(T)-D,at:T=>{const s=this.s(T)-D,H=this.land.half(s),u=clamp(this.u(T)*.7,-H,H),p=this.spot(s,u,0);p[2]=max(p[2]+h,this.C(T,.3)[2]+h-.9);return p},wide:3.2,up:.1}))}
