@@ -8,8 +8,8 @@ export const N=16;
 // by level (quality.js): how many puffs of dust, tufts, clods and grains there may be (what is thrown keeps to that), rate: how much is shed and thrown up by a landing, flakes in the air, veils a second, most: how many times over all of it may cover the picture, and whether it throws a shade on the snow
 export const SNOW={low:{mist:110,tuft:200,clod:24,grain:560,rate:0.28,most:1.2,flakes:260,veils:0,shade:false},
   medium:{mist:420,tuft:640,clod:120,grain:2400,rate:0.55,most:2.4,flakes:900,veils:24,shade:false},
-  high:{mist:1100,tuft:1700,clod:360,grain:7000,rate:1,most:4,flakes:2200,veils:60,shade:true},
-  ultra:{mist:1900,tuft:3000,clod:700,grain:13000,rate:1.7,most:6,flakes:3800,veils:100,shade:true}},
+  high:{mist:1300,tuft:2800,clod:360,grain:7000,rate:1,most:4,flakes:2200,veils:60,shade:true},
+  ultra:{mist:2200,tuft:4600,clod:700,grain:13000,rate:1.7,most:6,flakes:3800,veils:100,shade:true}},
   PHONE={low:{mist:60,tuft:110,clod:0,grain:300,rate:0.16,most:0.8,flakes:160,veils:0,shade:false},
   medium:{mist:120,tuft:220,clod:20,grain:700,rate:0.28,most:1.2,flakes:260,veils:0,shade:false},
   high:{mist:200,tuft:360,clod:40,grain:1300,rate:0.42,most:1.6,flakes:500,veils:12,shade:false},
@@ -46,14 +46,15 @@ export class Powder{
     const born=(u,w)=>[0,1,2].map(j=>{const x=mix(was.a[j],A[j],u),y=mix(was.b[j],B[j],u);return mix(y,x,w)});
     // it comes in clots, not evenly: along the way he has gone there is much here and little there, and it stands high here and low there
     const h1=x=>{const y=sin(x*12.9898)*43758.5453;return y-Math.floor(y)},wave=x=>{const i=Math.floor(x),f=x-i;return mix(h1(i),h1(i+1),f*f*(3-2*f))},clot=p=>{const s=p[0]*.8+p[1]*.6;return .62*wave(s*1.5)+.38*wave(s*4.3+40)};
+    // what the nose parts goes low to both sides, or it would fly in his face
     // one of them. fast: how much it is thrown, against the tufts. keep: how much of his speed it takes along
     const one=(fast,high,keep,h)=>{const u=random(),nose=random()<flat,side=nose&&random()<.5?-1:1,w=nose?rnd(.86,1.04):random()<broad?rnd(.02,.98):.80*pow(random(),1.35),p=born(u,w),c=clot(p);if(random()>.38+.75*c)return null;
-      const o=O*fast*(1.14-.42*h)*rnd(.82,1.15),z=U*high*(.16+.84*h)*mix(.55,1.18,c)*rnd(.85,1.1),fan=broad*(w-.5)*4.4+rnd(-.35,.35),j=.18+.25*much;
+      const o=(nose?.7+.035*q.speed:O)*fast*(1.14-.42*h)*rnd(.82,1.15),z=(nose?.7+.9*deep*pace:U)*high*(.16+.84*h)*mix(.55,1.18,c)*rnd(.85,1.1),fan=broad*(w-.5)*4.4+rnd(-.35,.35),j=.18+.25*much;
       return{u,p,c,v:[0,1,2].map(k=>q.v[k]*keep+q.out[k]*o*side+q.up[k]*z+q.axis[k]*fan+rnd(-j,j))}};
-    const go=(name,ring,a,f)=>{if(ring.n<2)return;for(let n=this.many(name+q.id,dt*a*away*this.room);n>0;n--)f(ring)},put=(ring,x,r,mass,life,kind,K,lift)=>ring.put([x.p[0]+q.up[0]*lift,x.p[1]+q.up[1]*lift,x.p[2]+q.up[2]*lift],t-dt*(1-x.u),x.v,r,mass,life,kind,q.gz,q.sx,q.sy,K),soft=1-.93*ice;
-    go('t',tuft,L.tuft*.82*pow(much,.75)*soft,r=>{const h=pow(random(),.7),x=one(1.25,1,rnd(.32,.50)+.12*h+.08*deep,h);if(!x)return;const s=(.030+.066*random()**2)*(.75+.45*much+.35*deep)*this.big;put(r,x,s,rnd(.5,.95)*(.7+.3*min(1,much*1.6)),rnd(.50,.95)*(.72+.28*min(1.2,much))*(1+.12*deep),4,rnd(1.0,1.8),s*.4)});
+    const go=(name,ring,a,f)=>{if(ring.n<2)return;for(let n=this.many(name+q.id,dt*a*away*this.room);n>0;n--)f(ring)},put=(ring,x,r,mass,life,kind,K,lift)=>ring.put([x.p[0]+q.up[0]*lift,x.p[1]+q.up[1]*lift,x.p[2]+q.up[2]*lift],t-dt*(1-x.u),x.v,r,mass,life,kind,q.gz,q.sx,q.sy,K),soft=(1-ice)**2;
+    go('t',tuft,L.tuft*.82*pow(much,.75)*soft,r=>{const h=pow(random(),.7),x=one(1.25,1,rnd(.32,.50)+.12*h+.08*deep,h);if(!x)return;const s=(.030+.066*random()**2)*(.75+.45*much+.35*deep)*(1.12-.40*h)*this.big;put(r,x,s,rnd(.5+.18*deep,.98)*(.7+.3*min(1,much*1.6))*mix(.45,1.05,x.c)*(1-.4*flat),rnd(.50,.95)*(.72+.28*min(1.2,much))*(1+.12*deep),4,rnd(1.0,1.8),s*.4)});
     go('m',mist,L.mist*.32*min(1.8,pow(much,1.5)*(1+.5*deep))*pace*soft,r=>{const x=one(1,1.05,rnd(.34,.60),rnd(.5,1));if(!x)return;const s=(.05+.09*random())*(.8+.35*much)*this.big;put(r,x,s,(.0024+.0044*much)*(.5+random())*this.big**1.4,rnd(1.1,2.3),1,rnd(2.2,3.4),s*.6)});
-    go('g',grain,L.grain*.66*min(1.25,much)*(1-.45*ice),r=>{const h=random(),x=one(rnd(1,1.7),1.32,rnd(.30,.66),h);if(!x)return;const s=clamp(pow(random()+.0006,-.6)*.0012*(1+.4*deep),.0011,.0075);put(r,x,s,(.6+.6*random())*(1+1.6*ice),rnd(.7,1.25),0,heavy(s),.01)});
+    go('g',grain,L.grain*(.66*min(1.25,much)*(1-.45*ice)+.07*ice*bite*g),r=>{const h=random(),x=one(rnd(1,1.7),1.32,rnd(.30,.66),h);if(!x)return;const s=clamp(pow(random()+.0006,-.6)*.0012*(1+.4*deep+.7*ice),.0011,.0085);put(r,x,s,(.6+.6*random())*(1+2.4*ice),rnd(.7,1.25),0,heavy(s),.01)});
     // clods are too heavy to fly: they are pushed off the edge, tumble a little way and lie there
     go('c',clod,L.clod*.30*much*(1-.75*ice)*(.5+.5*broad),r=>{const x=one(.62,.52,rnd(.36,.62),random());if(!x)return;const s=(.005+.017*random()**2.2)*(1+.35*deep);put(r,x,s,0,rnd(2.2,3.4),3,.45,.01);this.rest(r)});
     return much*(1-.85*ice)}
