@@ -22,6 +22,8 @@ fn sn_(l:i32,uv:vec2f,a:vec2f,b:vec2f)->vec3f{return textureSampleGrad(tGN,sW,uv
 fn nz_(p:vec2f,t:f32,o:f32,a:vec2f,b:vec2f)->vec3f{return textureSampleGrad(tGN,sW,p/t+o,SNOW_+4,a/t,b/t).rgb;}
 // ---------- what has been ridden into it (tracks.js): three windows that travel along. xy: how it leans, z: how high it stands, metres, w: how much of the ground is touched. F.free[i]: middle x, y, width, whether it is there
 fn trk(w:i32,p:vec2f,a:vec2f,b:vec2f)->vec4f{let f=F.free[w];if(f.w<.5){return vec4f(0.);}let q=(p-f.xy)/f.z;let e=max(abs(q.x),abs(q.y));if(e>.5){return vec4f(0.);}return textureSampleGrad(tSea,sW,q+.5,w,a/f.z,b/f.z)*smoothstep(.5,.46,e);}
+// only how high it stands, seen through a round hole e metres wide: a good deal cheaper
+fn trkZ(w:i32,p:vec2f,e:f32)->f32{let f=F.free[w];if(f.w<.5){return 0.;}let q=(p-f.xy)/f.z;if(max(abs(q.x),abs(q.y))>.49){return 0.;}return textureSampleLevel(tSea,sL,q+.5,w,max(log2(e/f.z*f32(textureDimensions(tSea).x)),0.)).z;}
 fn trkIn(w:i32,p:vec2f)->f32{let f=F.free[w];return select(0.,smoothstep(.5*f.z,.42*f.z,distance(p,f.xy)),f.w>.5);}
 fn tracks_(p:vec2f,a:vec2f,b:vec2f)->vec4f{let i0=trkIn(0,p);if(i0>=1.){return trk(0,p,a,b);}let i1=trkIn(1,p);var c=vec4f(0.);if(i1<1.){c=trk(2,p,a,b);}if(i1>0.){c=mix(c,trk(1,p,a,b),i1);}if(i0>0.){c=mix(c,trk(0,p,a,b),i0);}return c;}
 fn bank_(p:vec2f,a:vec2f,b:vec2f)->f32{return trk(1,p,a,b).z;}
@@ -31,7 +33,9 @@ var<private> hL:i32=9;var<private> hT:f32=1.;var<private> hA:f32=0.;var<private>
 fn upAt(p:vec2f)->f32{var h=(textureSampleLevel(tGN,sW,tn_(p)/hT,hL,hM).b-.52)*hA;if(hC>.001){h+=(textureSampleLevel(tGN,sW,p/4.6,SNOW_+2,hN).b-.5)*hC;}
  if(hW>0.){let f=F.free[0];let q=(p-f.xy)/f.z;if(max(abs(q.x),abs(q.y))<.5){h+=textureSampleLevel(tSea,sW,q+.5,0,hK).z*hW;}}return h;}
 // follows the line of sight down into that relief, then looks toward the sun from there. xy: the place it meets, z: how high that is, w: how much sun it gets
-fn march(p:vec2f,V:vec3f,N:vec3f,k:f32,j:f32)->vec4f{let nv=dot(V,N);let go=(V-N*nv).xy/max(nv,.16)*k;let n=i32((select(6.,9.,SNOWQ>2)+select(9.,14.,SNOWQ>2)*(1.-nv))*(1.-.5*net_));let dz=hD/f32(n);var z=hU-dz*j;var was=1.;var at=0.;
+fn march(p:vec2f,V:vec3f,N:vec3f,k:f32,j:f32)->vec4f{let nv=dot(V,N);let go=(V-N*nv).xy/max(nv,.16)*k;var n=i32((select(6.,9.,SNOWQ>2)+select(9.,14.,SNOWQ>2)*(1.-nv))*(1.-.5*net_));let dz=hD/f32(n);var z=hU-dz*j;var was=1.;var at=0.;
+ // the net round the rider has its shape: there the grain is only felt by the light
+ if(net_>.5&&SNOWQ<3){n=0;at=upAt(p);}
  for(var i=0;i<n;i++){let b=z-dz;let g=upAt(p+go*b)-b;if(g>=0.){var t=b+dz*g/max(g+was,1e-5);let g2=upAt(p+go*t)-t;if(g2>=0.){t+=(z-t)*g2/max(g2+was,1e-5);}else{t-=(t-b)*(-g2)/max(g-g2,1e-5);}at=t;break;}was=-g;z=b;at=b;}
  let h=p+go*at;var o=0.;let ln=dot(F.sun.xyz,N);if(ln>.02){var to=(F.sun.xyz-N*ln).xy/ln;to/=max(length(to)/7.,1.);let rise=hU-at;let m=select(3,5,SNOWQ>2);for(var i=1;i<=m;i++){let f=f32(i)/f32(m);let d=rise*f*sqrt(f);o=max(o,(upAt(h+to*d)-at-d)/(.005+.0075*f));}}
  return vec4f(h,at,1.-sat(o)*k*mix(.62,1.,sat(o/9.)));}
@@ -94,7 +98,7 @@ fn snowAt(P:vec3f,G:vec3f,V:vec3f,su:vec2f,ins:f32,deep:f32,d:f32,j:f32,bl:f32,u
  if(SNOWQ>0){var b=0.;if(clear_>.01&&d<60.){for(var i=0;i<2;i++){let r=select(.03,.071,i==1);b=max(b,(sn_(2,(hit+ld*r)/4.6,ga/4.6,gb/4.6).b-chop.b)*stir*.14-rise*r*.66);}b=smoothstep(.001,.02,b)*clear_*(.35+.7*smoothstep(.08,.5,rise));}
   if(SNOWQ>1&&px<.23){let q=sn_(2,tn_(p+ld*.127)/9.7+.37,ta/9.7,tb/9.7).b-heap.b-rise*.109;b=max(b,smoothstep(.012,.124,q)*smoothstep(3.,16.,d)*smoothstep(.08,.45,rise)*smoothstep(.23,.043,px)*min(stir+wild*.35,1.));}shade=b*(1.-.65*lose);}
  // what a wall, a drift or a clod between here and the sun takes away: a walk toward the sun over the pictures of the tracks, longer with every step. soft far from what throws it
- if(d<62.&&F.free[0].w>.5){var b=0.;let near_w=trkIn(0,p)>.6;let st=select(4,select(6,8,SNOWQ>2),SNOWQ>1);for(var i=0;i<st;i++){let r=.045*pow(select(2.6,1.72,SNOWQ>1),f32(i));let q=p+ld*r;let h=select(trk(1,q,ga+ld*r*.12,gb).z,trk(0,q,ga+ld*r*.12,gb).z,near_w||F.free[1].w<.5);b=max(b,smoothstep(0.,.006+.075*r,h-tr.z-rise*r));}shade=max(shade,b*smoothstep(62.,34.,d)*.96);}
+ if(d<select(22.,62.,SNOWQ>0)&&F.free[0].w>.5){var b=0.;let near_w=trkIn(0,p)>.6;let st=select(select(2,4,SNOWQ>0),select(6,8,SNOWQ>2),SNOWQ>1);for(var i=0;i<st;i++){let r=select(.12,.045,SNOWQ>0)*pow(select(2.6,1.72,SNOWQ>1),f32(i));let q=p+ld*r;let h=trkZ(select(1,0,near_w||F.free[1].w<.5),q,foot*.7+r*.10);b=max(b,smoothstep(0.,.006+.075*r,h-tr.z-rise*r));}shade=max(shade,b*smoothstep(select(22.,62.,SNOWQ>0),select(12.,34.,SNOWQ>0),d)*.96);}
  // the slopes beside the piste: long drifts, their overhanging crests drawn by the sun, wind-blown hollows with a shine
  var lit_=0.;var shine=0.;let hill=smoothstep(10.,21.,-ins+deep*30.)*smoothstep(2300.,1050.,d);if(hill>.01&&SNOWQ>0){let q=vec2f(dot(p,WDIR),dot(p,WSIDE))+slow.rb*3.4;let to=vec2f(dot(ld,WDIR),dot(ld,WSIDE));let r=min(foot*.92+.32,3.6);let lv=log2(max(foot*22.,6.))+res-10.;let c=vec2f(1./117.,1./37.);let h0=textureSampleLevel(tGN,sW,q*c,SNOW_+1,lv).b;let sl=(textureSampleLevel(tGN,sW,(q+to*r)*c,SNOW_+1,lv).b-h0)*.72/r*smoothstep(2.8,.16,foot)*(slow.r*.92+.39);
   let bowl=smoothstep(.46,.24,h0+(slow.g-.5)*.29);shade=max(shade,(smoothstep(0.,foot*.34+.19,sl-rise)*.36+bowl*.14)*hill);lit_=clamp(-1.26*sl+(swell-.5)*.27,-.51,.34)*hill;shine=bowl*.76*hill;}

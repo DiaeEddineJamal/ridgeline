@@ -4,8 +4,9 @@
 import {flights} from './flights.js';
 import {RUN} from './world.js';
 const {floor,round,abs,min,max,hypot,ceil}=Math,f1=x=>Number(x).toFixed(1);
+// Deep.off: test only, the land as it was
 // n: cells a side (a number that 32 divides), cell: metres of the finest, rings: how many nets, r: metres from the middle of the first picture of tracks to where the land takes over again
-export const NETS={low:{n:64,cell:.09,rings:2,r:4.6},medium:{n:128,cell:.06,rings:2,r:6.6},high:{n:192,cell:.042,rings:3,r:13.5},ultra:{n:256,cell:.034,rings:3,r:15.5}},
+export const NETS={low:{n:64,cell:.09,rings:2,r:4.6},medium:{n:128,cell:.06,rings:2,r:6.6},high:{n:160,cell:.050,rings:3,r:13.5},ultra:{n:256,cell:.034,rings:3,r:15.5}},
   PHONES={low:{n:64,cell:.09,rings:2,r:4.6},medium:{n:64,cell:.09,rings:2,r:4.6},high:{n:96,cell:.075,rings:2,r:6},ultra:{n:128,cell:.06,rings:2,r:6.6}};
 const BLOCK=8,DOTS=320,MARGIN=4;
 // ---------- the land from above. three pictures: height, metre of the course, metres across, metres inside the piste | its light | which way it faces, what it is
@@ -51,7 +52,7 @@ export class Deep{
     jobs.push(D.createRenderPipelineAsync({layout:pl(al),vertex:{module:am,entryPoint:'vs',buffers:vb},fragment:{module:am,entryPoint:'fs',targets:F.map(format=>({format}))},primitive:{topology:'triangle-list'},depthStencil:{format:'depth32float',depthCompare:'greater',depthWriteEnabled:true}}).then(p=>this.pA=p));
     jobs.push(D.createRenderPipelineAsync({layout:pl(bgl,gl),vertex:{module:wM,entryPoint:'vsDeep',buffers:[{arrayStride:8,attributes:[{shaderLocation:0,offset:0,format:'float32x2'}]}]},fragment:{module:wM,entryPoint:'fsDeep',targets:tg},primitive:{topology:'triangle-list'},depthStencil:ds()}).then(p=>this.p=p))}
   // where the nets lie in this picture. cur: what the game shows, c: its camera. gives how far the net reaches, 0: he is too high to see it
-  aim(cur,c){const{K,tracks}=this,w=tracks.W[0],s=cur.r.s,P=cur.fall?.P||cur.r.P,low=1-min(1,max(0,(c.c[2]-this.path.at(s).z+(RUN.drop?.(s)||0)-5)/6));this.on=!!(this.p&&this.pA&&tracks.on&&w.at[3]&&s>RUN.GATE-20&&low>0);if(!this.on)return 0;
+  aim(cur,c){const{K,tracks}=this,w=tracks.W[0],s=cur.r.s,P=cur.fall?.P||cur.r.P,low=1-min(1,max(0,(c.c[2]-this.path.at(s).z+(RUN.drop?.(s)||0)-5)/6));this.on=!!(!Deep.off&&this.p&&this.pA&&tracks.on&&w.at[3]&&s>RUN.GATE-20&&low>0);if(!this.on)return 0;
     const F=c.F,l=hypot(F[0],F[1])||1,x0=w.at[0],y0=w.at[1],nets=this.nets=[];
     // the finest net lies round whoever is looked at, and a little ahead of the eye when it is his own. each one keeps to the blocks of the next coarser one, and inside it
     let near=[c.c[0]+F[0]/l*2.2,c.c[1]+F[1]/l*2.2];{const d=[P[0]-c.c[0],P[1]-c.c[1]],a=hypot(...d);if(a>1.2&&a<9)near=[P[0]+F[0]/l*.8,P[1]+F[1]/l*.8]}
