@@ -1,5 +1,5 @@
 // Ramps and bumps: where they stand on this ride, how high the road is on them, and the shape they are drawn with. A ramp stands in the middle of the road and can be ridden round on both sides, a bump goes all the way across.
-import {RUN,RHW,FINISH,clamp,sst,place,crown,cross,nrm,sub} from './world.js';
+import {RUN,RHW,FINISH,clamp,sst,place,crown,bed,cross,nrm,sub} from './world.js';
 import {dice} from './rocks.js';
 const {abs,sin,cos,min,max,sqrt,PI}=Math;
 // how each kind is built, in metres: half its width, its length, its height, and how many seconds somebody who comes fast is in the air at most. u: where across the road it stands
@@ -41,7 +41,7 @@ const side=(q,x)=>q.little||!q.round?1:1-sst(.45,1,abs(x)/q.w);
 export const rise=(q,d,x=0)=>q.round?q.h*side(q,x)*sin(PI*clamp(d/q.len,0,1))**2:q.h*(d/q.len)**CURVE;
 // all of them as one mesh, twelve numbers a point: place, normal, then across, along, height (metres) and which face: 0 the way up, 1 a side, 2 the back, 3 heaped up. ten more for every kind in the order of KIND. two are not used
 export const shape=(path,list)=>{const V=[],I=[],kinds=Object.keys(KIND);let at_=0;const quad=(p,face,N)=>{const b=V.length/12;for(const[P,u,d,z,n]of p)V.push(...P,...(n||N),u,d,z,face+at_*10,0,0);I.push(b,b+1,b+2,b,b+2,b+3)};
-  for(const q of list){at_=kinds.indexOf(q.kind);const n=q.round?18:14,at=(d,x,z=rise(q,clamp(d,0,q.len),x))=>place(path,q.s+d,q.u+x,crown(q.u+x)+z),up=(d,u)=>{const e=.05,a=at(max(0,d-e),u),b=at(min(q.len-1e-6,d+e),u),c=at(d,u-e),f=at(d,u+e);return nrm(cross(sub(f,c),sub(b,a)))};
+  for(const q of list){at_=kinds.indexOf(q.kind);const n=q.round?18:14,at=(d,x,z=rise(q,clamp(d,0,q.len),x))=>place(path,q.s+d,q.u+x,(RUN.wider?bed(q.s+d,q.u+x):crown(q.u+x))+z),up=(d,u)=>{const e=.05,a=at(max(0,d-e),u),b=at(min(q.len-1e-6,d+e),u),c=at(d,u-e),f=at(d,u+e);return nrm(cross(sub(f,c),sub(b,a)))};
     const us=!q.round?[-q.w,0,q.w]:Array.from({length:13},(_,i)=>-q.w+2*q.w*i/12),far=q.len-1e-6;
     for(let i=0;i<n;i++)for(let j=0;j<us.length-1;j++){const a=far*i/n,b=far*(i+1)/n,p=[[a,us[j]],[a,us[j+1]],[b,us[j+1]],[b,us[j]]].map(([d,u])=>{const P=at(d,u);P[2]+=.004;return[P,u,d,rise(q,d,u),up(d,u)]});quad(p,q.round?3:0)}
     if(q.round)continue;const h=path.at(q.s+q.len/2).h,R=[cos(h),-sin(h),0],F=[sin(h),cos(h),0];
