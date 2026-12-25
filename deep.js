@@ -7,7 +7,7 @@ const {floor,round,abs,min,max,hypot,ceil}=Math,f1=x=>Number(x).toFixed(1);
 // n: cells a side (a number that 32 divides), cell: metres of the finest, rings: how many nets, r: metres from the middle of the first picture of tracks to where the land takes over again
 export const NETS={low:{n:64,cell:.09,rings:2,r:4.6},medium:{n:128,cell:.06,rings:2,r:6.6},high:{n:192,cell:.042,rings:3,r:13.5},ultra:{n:256,cell:.034,rings:3,r:15.5}},
   PHONES={low:{n:64,cell:.09,rings:2,r:4.6},medium:{n:64,cell:.09,rings:2,r:4.6},high:{n:96,cell:.075,rings:2,r:6},ultra:{n:128,cell:.06,rings:2,r:6.6}};
-const BLOCK=8,DOTS=320,MARGIN=3;
+const BLOCK=8,DOTS=320,MARGIN=4;
 // ---------- the land from above. three pictures: height, metre of the course, metres across, metres inside the piste | its light | which way it faces, what it is
 export const ABOVE=/*wgsl*/`
 @group(0) @binding(0) var<uniform> q:vec4f; // middle x, y, height there, metres across
@@ -55,9 +55,9 @@ export class Deep{
     const F=c.F,l=hypot(F[0],F[1])||1,x0=w.at[0],y0=w.at[1],nets=this.nets=[];
     // the finest net lies round whoever is looked at, and a little ahead of the eye when it is his own. each one keeps to the blocks of the next coarser one, and inside it
     let near=[c.c[0]+F[0]/l*2.2,c.c[1]+F[1]/l*2.2];{const d=[P[0]-c.c[0],P[1]-c.c[1]],a=hypot(...d);if(a>1.2&&a<9)near=[P[0]+F[0]/l*.8,P[1]+F[1]/l*.8]}
-    for(let i=K.rings-1;i>=0;i--){const cell=K.cell*2**i,step=cell*2*BLOCK,up=nets[i+1],half=cell*K.n/2;let m=i===K.rings-1?[x0,y0]:near;if(up){const o=up.cell*K.n/2-half-up.cell*BLOCK;m=[0,1].map(k=>min(up.m[k]+o,max(up.m[k]-o,m[k])))}
+    for(let i=K.rings-1;i>=0;i--){const cell=K.cell*2**i,up=nets[i+1],step=cell*2*(up?BLOCK:1),half=cell*K.n/2;let m=i===K.rings-1?[x0,y0]:near;if(up){const o=up.cell*K.n/2-half-up.cell*BLOCK;m=[0,1].map(k=>min(up.m[k]+o,max(up.m[k]-o,m[k])))}
       nets[i]={cell,m:up?[0,1].map(k=>up.m[k]+round((m[k]-up.m[k])/step)*step):m.map(v=>round(v/step)*step)}}
-    this.F=[F[0]/l,F[1]/l,F[2],c.c[0],c.c[1],c.fov];const a=this.at;this.fresh=hypot(a[0]-x0,a[1]-y0)>MARGIN*.6||!a[3]||abs(a[2]-P[2])>120;if(this.fresh)this.at=[x0,y0,P[2],this.wide];
+    this.F=[F[0]/l,F[1]/l,F[2],c.c[0],c.c[1],c.fov];const a=this.at;this.fresh=hypot(a[0]-x0,a[1]-y0)>MARGIN*.5||!a[3]||abs(a[2]-P[2])>120;if(this.fresh)this.at=[x0,y0,P[2],this.wide];
     this.low=low;return K.r}
   // the look from above, when he has gone on far enough. the triangles near by out of the heap of the land (see.js)
   base(e){if(!this.on)return;const{D,K,at,tracks}=this,W=tracks.W,k=tracks.size,o=new Float32Array(24);o.set(at);this.nets.forEach((n,i)=>o.set([...n.m,n.cell,K.n/2],4+i*4));o.set([this.low,W[0].span/k,(W[1]||W[0]).span/k,W[0].span],20);D.queue.writeBuffer(this.ub,0,o);if(!this.fresh)return;

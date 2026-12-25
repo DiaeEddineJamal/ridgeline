@@ -29,7 +29,7 @@ fn lay(l:i32,p:vec2f,size:f32,o:f32)->vec3f{let c=vec2f(dot(p,WD),dot(p,WS));let
 @fragment fn fs(o:LO)->@location(0) vec4f{let p=o.w;let ins=o.half-abs(o.su.y);let r=uneven(p/5.3)+uneven(p/1.7)*.45;let K=kind_(o.su,max(q.w.w,.3));let lose=smoothstep(.2,.8,K.y);let ice=smoothstep(.2,.6,K.x);
  let by=smoothstep(.5,-1.3,ins+r*1.4);let part=smoothstep(-.18,.26,uneven(p/27.)+uneven(p/9.)*.4);
  // drifts: beside the piste as the wind left them, lower in loose snow on it, and hardly any where the machine has been. two sizes over one another, so that no eye finds the sheet again
- let much=max(by*(.72+.5*smoothstep(-2.,-9.,ins)),max(lose*.55,.085*(1.-ice)))*smoothstep(${REACH}.,${REACH-9}.,abs(o.su.y));let e=lay(0,vec2f(p.y,-p.x),${TILE*1.618},.37);let d=lay(0,p,${TILE},0.)*mix(1.,.45,part)+vec3f(-e.y,e.x,e.z)*mix(.12,.62,part);
+ let much=max(by*(1.05+.65*smoothstep(-2.,-9.,ins)),max(lose*.72,.085*(1.-ice)))*smoothstep(${REACH}.,${REACH-9}.,abs(o.su.y));let e=lay(0,vec2f(p.y,-p.x),${TILE*1.618},.37);let d=lay(0,p,${TILE},0.)*mix(1.,.45,part)+vec3f(-e.y,e.x,e.z)*mix(.22,.80,part);
  // what has rolled down lies at the foot of the banks, in heaps, and a few pieces of it everywhere
  let foot=exp(-pow((ins+2.0+r*2.2)/1.7,2.))*smoothstep(-.12,.22,uneven(o.su/vec2f(11.,300.)+3.)+uneven(p/3.1)*.3);let few=max(foot,max(by*.42*smoothstep(.10,.34,uneven(p/6.1+9.)),.20*smoothstep(.16,.36,uneven(p/7.3+4.))*(1.-lose)))*(1.-ice);let c=lay(1,p,${TILE},.11);
  return vec4f(d*much+c*few,0.);}`;
