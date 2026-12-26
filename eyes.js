@@ -25,17 +25,17 @@ export const close=(g,was,dt)=>{const on=behind(g);return was===undefined?+on:cl
 // where he looks, up or down from the way he flies, seconds since the edge: over the edge, down into the valley, up at the wing while it opens, and out over the land
 const LOOK=[[-.7,-.12],[-.1,-.30],[.35,-.62],[.75,-.50],[1.02,-.34],[1.30,.18],[1.58,.98],[1.86,.92],[2.30,-.05],[2.9,-.42]];
 const along=(l,t)=>{if(t<=l[0][0])return l[0][1];for(let i=1;i<l.length;i++)if(t<=l[i][0]){const x=(t-l[i-1][0])/(l[i][0]-l[i-1][0]);return mix(l[i-1][1],l[i][1],x*x*(3-2*x))}return l.at(-1)[1]};
-// how far he looks down at himself, 0 to 1: standing and creeping, at the hand on his board, in a jump once he is on his way down, and a glance at the hand that goes to the road
-const down=g=>{const A=g.air,v=max(g.v,0),slow=(1-sst(1.2,7,v))*(A||g.wing?0:1),grab=A?.hold&&A.grab?.9*A.hold.w:0,land=A&&!g.wing&&A.T>.55?.42*sst(.35,.60,1-A.left/A.T)*sst(0,.16,A.left):0,slide=RUN.GATE||A?0:.30*(g.slideW||0)*(1-(g.moves?.clip?1:0)*.3);return max(slow,grab,land,slide)};
+// how far he looks down at himself, radians: standing and creeping, at the hand on his board, in a jump once he is on his way down, and a glance at the hand that goes to the road
+const reach=g=>{const f=g.feel;return RUN.GATE||!f?0:clamp(f.touch.x,0,1)*(1-.8*sst(.10,.60,f.held))},down=g=>{const A=g.air,v=max(g.v,0),slow=.50*(1-sst(1.2,7,v))*(A||g.wing?0:1),grab=A?.hold&&A.grab?.62*A.hold.w*sst(.10,.35,A.left??1):0,land=A&&!g.wing&&A.T>.55?.24*sst(.35,.60,1-A.left/A.T)*sst(0,.16,A.left):0,slide=RUN.GATE||A?0:.30*reach(g);return max(slow,grab,land,slide)};
 // what the ride tells about it, for the picture. h, z: which way he goes, over the ground and up. bank: how far he leans, the one spring of the ride (lean.js). load: how heavy he is, 1 standing still. up: how fast he rises, m/s
 export const gaze=g=>{const F=g.wing,snow=!!RUN.GATE,w=g.cam.eye||0,near=g.cam.near||0,own=shot(g);if(!w&&!near)return own?{w:0,near:0,shot:own}:null;const p=g.path.at(g.s),v=max(g.v,1),up=F?F.w:(g.vy||0)-p.g*v*cos(g.slip),to=snow?tillLip(g.s,g.v):-9,t=F?F.t:to>-.7?to:9,off=g.kite?g.kite.t:g.shed?g.shed.t:9,low=F&&t>2.5?1-sst(1,9,g.y+drop(g.s)):0,air=!!g.air||!!F,body=F?null:g.air?.body;
   const load=F?F.load??1:air?.1:clamp(1-(g.path.at(g.s+1.5).g-g.path.at(g.s-1.5).g)/3*v*v/9.81+.8*abs(g.lean),0,3);
-  return{shot:own,film:snow?tell(g):null,w:sst(0,1,w),near:sst(0,1,near),h:p.h+g.slip+(snow?0:.7*atan(g.vu/max(v,5))),z:atan2(up,v),up,air,bank:F?F.bank:g.lean,load,v:g.v,tuck:g.tuck||0,over:g.edge?.over||0,aside:g.edge?clamp(g.edge.aside(g),-1,1):0,k:g.path.at(g.s+v*.7).k,ahead:snow?0:clamp(near_(g.path.at(g.s+clamp(v*.95,8,30)).h-p.h),-.8,.8),down:down(g),hand:snow?0:(g.slideW||0)*(g.moves?.clip?-1:1),wing:F?sst(.3,1.6,F.t):1-sst(0,.8,off),strain:g.strain||0,
+  return{shot:own,film:snow?tell(g):null,w:sst(0,1,w),near:sst(0,1,near),h:p.h+g.slip+(snow?0:.7*atan(g.vu/max(v,5))),z:atan2(up,v),up,air,bank:F?F.bank:g.lean,load,v:g.v,tuck:g.tuck||0,over:g.edge?.over||0,aside:g.edge?clamp(g.edge.aside(g),-1,1):0,k:g.path.at(g.s+v*.7).k,ahead:snow?0:clamp(near_(g.path.at(g.s+clamp(v*.95,8,30)).h-p.h),-.8,.8),down:down(g),hand:(g.moves?.clip?-1:1)*(.30*(g.slideW||0)+.70*reach(g)),wing:F?sst(.3,1.6,F.t):1-sst(0,.8,off),strain:g.strain||0,
     flip:spin(g),nod:F?.quick?mix(-.16,-.34,sst(0,.6,F.age))+.05*F.brake-.13*F.dive+.12*low:(F||t<0?along(LOOK,t)+(F?(.05*F.brake-.13*F.dive)*sst(2,3,t)+.14*low:0):0),set:F?1:sst(-.7,-.1,t<0?t:-9),hit:g.cam.hit||0,t,body:body&&body.a?[body.axis,body.a]:null,flat:body&&body.a?g.root():null}};
 // a weight on a spring
 class Spring{constructor(k,d){this.k=k;this.d=d;this.x=this.v=0}step(to,dt){for(let n=Math.ceil(dt*200)||1,h=dt/n,i=0;i<n;i++){this.v+=((to-this.x)*this.k-this.v*this.d)*h;this.x+=this.v*h}return this.x}}
-// STILL to FAST: how wide he sees, degrees from left to right, standing and at 180 km/h. REST: how far below the way he goes he looks, on the ground and in the air. DOWN: how far down he looks when he looks at himself. LEVEL: the horizon never tips farther than this
-const STILL=96,SLOW=99,FAST=105,REST=[-.235,-.20],FOLLOW=[.66,.62],DOWN=-.50,LEVEL=25*PI/180,near_=a=>a-TAU*Math.round(a/TAU);
+// STILL to FAST: how wide he sees, degrees from left to right, standing and at 180 km/h. REST: how far below the way he goes he looks, on the ground and in the air. DOWN: and how far below that when he looks at himself, for each radian of it (down). LEVEL: the horizon never tips farther than this
+const STILL=96,SLOW=99,FAST=105,REST=[-.235,-.20],FOLLOW=[.66,.62],DOWN=-1,LEVEL=25*PI/180,near_=a=>a-TAU*Math.round(a/TAU);
 // from the top of his neck to his eyes, ahead and up. it goes with the way he looks: whoever looks down has his eyes out over his chest, and sees his knees and not his collar
 export const NOSE=.115,BROW=.125;
 // from one camera to the other, w: how much of his eyes. it is one push: from where it stands up to him and over the top of his helmet, so that he sinks out of the lower edge of the picture, and only then down into his head. on the way out the same the other way round. so it never goes through him and nothing of him has to melt away: the head is taken off (OVER) while it lies below the picture
@@ -59,23 +59,23 @@ export class Eyes{
     if(e.near>0&&e.w<1&&e.film){const h=atan2(c.F[0],c.F[1]),x=this.near.go('poles',e.film.poles(c.c,h,this.near.q.way?.v)*e.near*(1-sst(.3,.7,e.w)),11,dt);c={...c,c:[c.c[0]+cos(h)*x,c.c[1]-sin(h)*x,c.c[2]]}}
     return c}
   inside(v,e,neck,dt,tall){const r=v.r,k=a=>1-exp(-a*max(dt,0)),new_=!this.p;
-    if(new_){this.yaw=e.h;this.pitch=e.z*FOLLOW[0]+REST[0];this.lean=0;this.aloft=+e.air;this.pace=e.v;this.fov=SLOW;this.was=e;this.down=e.down;this.T=this.shock=0;this.p=neck.slice();Object.assign(this,{fall:new Spring(95,14),dip:new Spring(80,13),gape:new Spring(26,7.5),lag:new Spring(120,17)})}
+    if(new_){this.yaw=e.h;this.pitch=e.z*FOLLOW[0]+REST[0];this.lean=0;this.aloft=+e.air;this.pace=e.v;this.fov=SLOW;this.was=e;this.down=this.down_=(e.down||0)*(1-e.set);this.T=this.shock=0;this.p=neck.slice();Object.assign(this,{fall:new Spring(95,14),dip:new Spring(80,13),gape:new Spring(26,7.5),lag:new Spring(120,17)})}
     // the neck takes the small shocks out of it, but never so much that his collar comes up before his eyes
     this.p=this.p.map((x,i)=>{const n=x+(neck[i]-x)*k(i===2?20:24);return clamp(n,neck[i]-.035,neck[i]+.035)});this.T+=dt;const L=this.was;this.was=e;
     // off the ground: the lens opens a little and he comes up. down again: knees and neck give way by how hard it was
     if(e.air&&!L.air){this.fall.v+=.5;this.dip.v-=.40;this.gape.v+=14}else if(!e.air&&L.air){const x=clamp(e.up-L.up,0,11);this.fall.v-=x*.08;this.dip.v-=x*.065;this.shock=min(1,this.shock+x*.05)}
     this.aloft+=(+e.air-this.aloft)*k(e.air?7:12);this.shock*=exp(-2.6*dt);const A=this.aloft,rush=sst(12,50,e.v),drive=1-e.set;
     // where he looks: the way he goes and not the way the board points, turned into the bend he leans into, and a little to where the slope goes next. on a road to where it is in a second (ahead), before he is there, and in a slide a little toward the hand on the road
-    const to=e.h+e.bank*mix(.13,.30,e.wing)+(1-A)*(clamp(e.k*7,-.12,.12)*(e.ahead?0:1)+.52*(e.ahead||0)+.16*(e.hand||0)+.16*e.aside*(1-e.over));this.yaw+=near_(to-this.yaw)*k(e.ahead!==undefined?9:12);
+    const to=e.h+e.bank*mix(.13,.30,e.wing)+(1-A)*(clamp(e.k*7,-.12,.12)*(e.ahead?0:1)+.52*(e.ahead||0)+.42*(e.hand||0)+.16*e.aside*(1-e.over));this.yaw+=near_(to-this.yaw)*k(e.ahead!==undefined?9:12);
     // down at himself: slowly there, a little quicker back up. not under the wing, which has looks of its own
-    this.down+=((e.down||0)*(1-e.set)-this.down)*k((e.down||0)>this.down?3.6:4.4);
-    const on=e.z*mix(FOLLOW[0],FOLLOW[1],A)+mix(REST[0],REST[1],A)+(1-A)*(abs(e.bank)*.05-.05*e.tuck)+DOWN*this.down,wing=.45*e.z+e.nod;this.pitch+=(clamp(mix(on,wing,e.set),-1.15,1.1)-this.pitch)*k(mix(mix(9,5.5,A),11,e.set));
+    {const n=(e.down||0)*(1-e.set);this.down_+=(n-this.down_)*k(n>this.down_?9:13);this.down+=(this.down_-this.down)*k(n>this.down?9:13)}
+    const on=e.z*mix(FOLLOW[0],FOLLOW[1],A)+mix(REST[0],REST[1],A)+(1-A)*(abs(e.bank)*.05-.05*e.tuck),wing=.45*e.z+e.nod;this.pitch+=(clamp(mix(on,wing,e.set),-1.15,1.1)-this.pitch)*k(mix(mix(9,5.5,A),11,e.set));
     const tip=e.bank*mix(.36,.52,A),flat=LEVEL*tanh(tip/LEVEL);this.lean+=(mix(flat,tip,.4*e.wing)-this.lean)*k(9);
     // his weight: his body sinks and rises by itself, and this is only what the neck adds to it
     const fall=this.fall.step(clamp((1-e.load)*.02,-.03,.03),dt),dip=this.dip.step(clamp((e.load-1)*-.028,-.07,.05),dt),gain=dt>0?clamp((e.v-this.pace)/dt,-14,14):0;this.pace=e.v;const lag=this.lag.step(clamp(-gain*.002,-.02,.02),dt),gape=this.gape.step(0,dt);
     // what comes up from the ground through his legs, and the wind. little, or it is felt in the stomach
     const t=this.T,q=(f,i)=>sin(t*f+i*1.7)*.6+sin(t*f*1.618+i*2.9)*.4,j=(1-A)*rush*(.22+.20*abs(e.bank))+this.shock*this.shock*2.0+.5*e.hit+.5*e.strain,wind=A*rush*rush*.25;
-    const h=this.yaw+.0030*j*q(9,5),z=this.pitch+dip+.0038*j*q(29,6)+.005*wind*q(3.3,7),o=this.lean+.0030*j*q(19,8);let F=[sin(h)*cos(z),cos(h)*cos(z),sin(z)],R=[cos(h),-sin(h),0],U=cross(R,F);{const c=cos(o),s=sin(o),R1=add(mul(R,c),mul(U,-s));U=add(mul(U,c),mul(R,s));R=R1}
+    const h=this.yaw+.0030*j*q(9,5),z=max(-1.25,this.pitch+DOWN*this.down+dip)+.0038*j*q(29,6)+.005*wind*q(3.3,7),o=this.lean+.0030*j*q(19,8);let F=[sin(h)*cos(z),cos(h)*cos(z),sin(z)],R=[cos(h),-sin(h),0],U=cross(R,F);{const c=cos(o),s=sin(o),R1=add(mul(R,c),mul(U,-s));U=add(mul(U,c),mul(R,s));R=R1}
     // a turn in the air turns the world round him, all the way
     if(e.body){const f=e.flat,[x,w]=e.body,n=nrm(add(add(mul(f.r,x[0]),mul(f.f,x[1])),mul(f.up,x[2]))),c=cos(w),s=sin(w),go=v=>add(add(mul(v,c),mul(cross(n,v),s)),mul(n,dot(n,v)*(1-c)));F=go(F);R=go(R);U=go(U)}
     [R,U,F]=calmed(e.flip,R,U,F);   // a roll or a loop under the wing: he looks as if he were not turning, and then the whole picture turns

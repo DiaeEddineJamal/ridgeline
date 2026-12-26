@@ -52,7 +52,8 @@ Ride as Nico, as Aicha or as your own rider, and choose the colours of the shirt
 | In the air: the next grab | ↑ again while he holds one | Y again |
 | Start over | R | |
 | Pause | Esc | Start |
-| Film a clip | C | |
+| First or third person | C | View (left of Start) |
+| Film a clip | G | |
 
 Tap the slide to tighten your line, hold it to slow down.
 
