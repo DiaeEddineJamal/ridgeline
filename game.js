@@ -10,7 +10,7 @@ import {Jump,perform,TRICKS,SNOW} from './tricks.js';
 import {Balance,touch,over as trips,thrown} from './contact.js';
 import {medium,extra,drop,dip,bed,ROAD} from './world.js';
 import {start,pilot} from './glide.js';
-import {wings,soar,lip,open,spin,spun} from './wing.js';
+import {wings,soar,lip,open,spin,spun,plunge,landed} from './wing.js';
 import {flightAt,back,tillLip} from './flights.js';
 import {want,gaze,close} from './eyes.js';
 import {fallen} from './film.js';
@@ -382,12 +382,13 @@ export class Ride{
       else{const w=R.slope(this.s,this.u)*this.v;this.vy=q?w:q_?-q_*this.v:0;this.y=h;this.pitch=ease(this.pitch,tilt(q?R.slope(this.s,this.u):q_?-q_:0),30,dt);this.moves.air=max(0,(this.moves.air||0)-dt/.30);return false}}
     // the road falls away ever more steeply over a crest, and comes up in a dip
     if(RUN.GATES&&this.s>RUN.GATE)this.vy+=falls(this)*dt;
+    if(A.free)plunge(this,A,dt,inp);   // he has let go of the wing (wing.js)
     const g=clamp((this.path.at(this.s+1).g-this.path.at(this.s-1).g)/2*this.v*this.v,-3,3)-FALL;this.vy+=g*dt;this.y+=this.vy*dt;A.top=max(A.top,this.y);
     const room=A.room||0,left=RUN.GATES&&this.s>RUN.GATE?max(.05,until(this,FALL)-room):(this.vy+sqrt(max(0,this.vy*this.vy+2*FALL*max(0,this.y))))/FALL;A.left=left;if(!A.t)A.T=left;if(inp.trick&&A.press(inp.trick,left))this.took=(this.took||0)+1;if(inp.again)A.on(left);A.step(dt,left,!!inp.hold);{const x=A.grab?.w||0;this.moves.tight=max(.30*x*x*(3-2*x),.88*A.fold)}
     this.moves.air=min(1,(this.moves.air||0)+dt/(A.big?.12:.24));this.pitch=ease(this.pitch,left>.35?.02:0,left>.35?1.3:7,dt);
     // head first into the road, before the wheels are anywhere near it
     const b=A.body,low=b?this.y-h+.72+.80*(1-(1-cos(b.a))*(1-b.axis[2]**2)):1;if(low<.12&&this.vy<0&&!this.alone){this.spill();return true}
-    if(this.y<=h&&this.vy<0){const hard=-this.vy,l=A.land();if(l.how===2&&!this.alone){this.spill();return true}
+    if(this.y<=h&&this.vy<0){const hard=-this.vy,l=landed(this,A,A.land());if(l.how===2&&!this.alone){this.spill();return true}
       this.air=null;this.y=h;this.vy=0;this.feel.thump=hard*(l.how?1.5:1);this.hit=max(this.hit||0,min(.55,hard*.055)*(l.how?1.5:1));this.landed=this.time;if(!this.alone)this.thuds.push(hard*(A.big?1:.45));
       if(this.fair){if(l.how)this.v*=.93;else if(l.names.length)this.v=min(42,this.v+1.3)}
       if(!this.alone){if(l.pts&&!this.done){l.pts*=this.link();this.score+=l.pts;this.passes+=l.pts}if(l.how)this.v*=.93;else if(l.names.length)this.v=min(42,this.v+1.3)}

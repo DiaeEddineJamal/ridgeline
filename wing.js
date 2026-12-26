@@ -1,21 +1,28 @@
 // The wing in the ride: where he may open it, how it opens, flies, lands, stays over his head for a while and lifts him off again, and the tricks under it. game.js calls it, glide.js knows the air, sail.js the cloth, hang.js the body.
 //   g.wing   he hangs under it (glide.js, start).   g.kite   {F, t, was} he rides on the snow and it still flies small over his head.   g.shed   it is gone and falls behind him
+//   g.air.free he has let go of it and falls (plunge). g.rush what a landing gives him, paid out over half a second
 //   inp.wing the key has just gone down (E, X, the button Wing), inp.pull he pulls, inp.stunt 'roll' or 'loop' with inp.way -1 or 1: a trick has just been asked for
 // Barrel roll and loop, lifting off with a pull, how a wing carries on after a landing: after Thin Air by Hridya Agrawal (github.com/hridaya423/thinair), used with permission (rider/flight.ts, pose.ts). Points, opening in a jump, letting go, sizes and landing are ours
 import {RUN,clamp,mix,sst,drop,dip,cross,sub,add,mul,dot} from './world.js';
-import {start,fly,over,room} from './glide.js';
+import {start,fly,over,room,twist,untwist,TURN} from './glide.js';
+import {snowAt} from './snowkind.js';
 import {flightAt,crossed} from './flights.js';
 import {Sail} from './sail.js';
 import {Flow} from './flow.js';
 import {Jump,SNOW} from './tricks.js';
 import {heads,until} from './gates.js';
-const {sin,cos,abs,min,max,atan2,round,PI}=Math,ease=(x,to,r,dt)=>to+(x-to)*Math.exp(-r*dt);
+const {sin,cos,abs,min,max,sign,hypot,atan2,round,PI}=Math,ease=(x,to,r,dt)=>to+(x-to)*Math.exp(-r*dt);
 // HIGH, LEFT: over the ground, metres, or seconds of air still to come: from either on he can open it. ASK: a key pressed too early counts for so long. STAY: how long it stays over his head on the snow, LIFT: from this speed on it takes him up again, m/s, and how hard
 export const HIGH=2.5,LEFT=.8,STAY=5,LIFT=[12.5,3.6];const ASK=.35,FALLS=8.6,ROOM=1.25;   // ROOM: a trick between two wings is over so many seconds before the ground, so that there is time to open it again
 // HARD: how hard he may come down, straight into the snow, m/s: a rough landing from the first number on, a fall from the second. TIP: the same for how far the wing leans, radians
 const HARD=[8,14],TIP=[.62,1.05];
 // ---------- tricks. secs: how long one takes. up: what lifts him as he begins it, so that he has room. low: under this height there is no beginning one
-export const STUNTS={roll:{name:'Barrel roll',secs:.86,up:1.6,pts:200},loop:{name:'Loop',secs:1.12,up:3.2,pts:300}},LOW=3;
+// those without secs come out of how he flies: swinging from side to side, a dive in a circle, along the snow at speed, and falling back out of a stall
+export const STUNTS={roll:{name:'Barrel roll',secs:.86,up:1.6,pts:200},loop:{name:'Loop',secs:1.12,up:3.2,pts:300},over:{name:'Wingover',pts:170},spiral:{name:'Spiral dive',pts:260},swoop:{name:'Swoop',pts:140},drag:{name:'Hand drag',pts:220},stall:{name:'Stall',pts:240}},LOW=3;
+// SKIM: along the snow under the wing: faster than this, m/s, at most so many seconds, and what the snow takes, m/s2.   GAIN: what a landing gives at least and at most, m/s, and over how many seconds. HOLDS: for so long he keeps most of it
+const SKIM=[19,2.8,.7],GAIN=[1.4,7,.5],HOLDS=3.6;
+// STAND: how hard he can come down out of a free fall, straight into the snow, m/s: a rough landing from the first number on, a fall from the second. loose snow takes some of it. AIR: what the air takes in a fall: spread out, as he is, folded up. a man falls 200 to 290 km/h at last
+const STAND=[10.5,14.5,1.5],AIR=[.0062,.0029,.0015];
 // how far round he is, radians, and whether his head is below
 export const turnOf=F=>{const k=F?.trick;if(!k)return 0;const a=clamp(k.time/k.secs,0,1);return a*a*(3-2*a)*2*PI*k.way};
 export const inverted=F=>{const k=F?.trick,a=k?k.time/k.secs:0;return a>.24&&a<.72};
@@ -23,8 +30,10 @@ export const inverted=F=>{const k=F?.trick,a=k?k.time/k.secs:0;return a>.24&&a<.
 export const CALM={k:1};
 const begin=(g,kind,way)=>{const F=g.wing,q=STUNTS[kind],h=over(g);if(F.trick){if(F.trick.time>F.trick.secs*.5)F.next=[kind,way];return true}if(h<LOW||F.open<.9)return false;F.trick={kind,way,time:0,secs:q.secs,low:h,high:h};const up=q.up*max(.25,1-.22*(F.lifts=(F.lifts||0)+1)+.22);if(F.w<3){F.w+=up;if(h<7)F.w=max(F.w,g.path.at(g.s).g*-g.v+up)}   /* the first ones lift him most, or he would never have to come down */F.next=null;if(!g.alone)g.events.push(['stunt','go',q.name]);return true};
 // near the ground it is worth nearly double, high up a little more than half way. each different one in a flight more than the one before, the same one again less
-const done=g=>{const F=g.wing,k=F.trick,q=STUNTS[k.kind];F.trick=null;F.count++;const fresh=F.last!==k.kind,word=k.kind==='loop'&&k.way<0?'Front loop':q.name,near=1-sst(4,18,k.low),same=F.same=fresh?1:max(.35,(F.same||1)*.72),pts=round(q.pts*same*(1+.8*near+.35*sst(24,45,k.low))*(1+.25*min(4,(F.chain=(F.chain||0)+(fresh?1:0))-1))/10)*10;F.last=k.kind;
-  const n=F.names.at(-1);if(n&&n[0]===word)n[1]++;else F.names.push([word,1]);F.push=.32;if(!g.alone){const p=pts*g.link();g.score+=p;g.passes+=p;g.flow?.add(g,(.09+.06*near)*same);g.events.push(['stunt',word,p,near>.5?'close to the ground':''])}
+// low: how close to the ground it was. size: how much of it there was, 1 is a good one
+const credit=(g,kind,word,low,size=1)=>{const F=g.wing||g.kite?.F,q=STUNTS[kind];if(!F)return;F.count++;const fresh=F.last!==kind,near=1-sst(4,18,low),same=F.same=fresh?1:max(.35,(F.same||1)*.72),pts=round(q.pts*size*same*(1+.8*near+.35*sst(24,45,low))*(1+.25*min(4,(F.chain=(F.chain||0)+(fresh?1:0))-1))/10)*10;F.last=kind;
+  const n=F.names.at(-1);if(n&&n[0]===word)n[1]++;else F.names.push([word,1]);F.push=max(F.push,.32);if(!g.alone){const p=pts*g.link();g.score+=p;g.passes+=p;g.flow?.add(g,(.09+.06*near)*same);g.events.push(['stunt',word,p,near>.5?'close to the ground':''])}};
+const done=g=>{const F=g.wing,k=F.trick;F.trick=null;credit(g,k.kind,k.kind==='loop'&&k.way<0?'Front loop':STUNTS[k.kind].name,k.low);
   if(F.next){const[a,b]=F.next;F.next=null;begin(g,a,b)}};
 const times=([n,k])=>k===1?n:['','','Double ','Triple '][min(3,k)]+n.toLowerCase()+(k>3?` x${k}`:'');
 // ---------- open it
@@ -35,44 +44,81 @@ const swings=g=>{const b=g.air?.body;return!!b&&cos(b.a)<.85||!!g.air?.board&&g.
 export const open=(g,big=false)=>{const p=g.path.at(g.s),was=g.turned(),r=g.root(),A=g.air,F=start(g.v,g.vy-p.g*g.v,0,!big);if(A){const K=A.kept,l=A.land();if(K){F.names=K.names;F.pts=K.pts;F.count=K.count;F.chain=K.chain;F.last=K.last;F.same=K.same;F.lifts=K.lifts;F.old=K.age+(K.old||0)}if(l.names.length){F.names.push(...l.names.map(n=>[n,1]));F.pts+=l.pts;F.count+=l.names.length;F.chain=(F.chain||0)+1;F.last=''}}
   F.was={f:was.f,up:was.up,d:sub(was.P,r.P)};F.big=big||!!flightAt(g.s);F.s0=g.s;g.wing=F;g.air=null;g.kite=null;g.held=g.flick=g.down=0;g.moves.tight=0;g.want_=0;if(big)g.jumps++;if(!g.alone)g.events.push(...(big?[['jump',true],['gate','wing']]:[['stunt','open']]))};
 // lets go of it in the air: from there on it is a jump again, with all that belongs to one
-const let_go=g=>{const F=g.wing;g.drop_();const A=g.air=new Jump(1,true,(g.jumps++*1.93)%6.28);A.list=SNOW;A.free=true;A.room=ROOM;A.left=A.T=max(.05,until(g,FALLS)-ROOM);A.kept=F;g.edge=null};
+const let_go=g=>{const F=g.wing;g.drop_();const A=g.air=new Jump(1,true,(g.jumps++*1.93)%6.28);A.list=SNOW;A.free=true;A.vx=g.v;A.room=0;A.kept=F;g.edge=null;const f=g.fore=foresee(g,A);A.left=A.T=max(.05,f.t-(f.how>1?f.need:0));if(!g.alone)g.events.push(['stunt','off'])};
+// ---------- the free fall. it pulls at him as it does in the world, and the air holds him back the more the faster he falls: least folded up (up), most with arms and legs spread out (space). turning over and a hand at the board make him small as well
+const sail_=A=>mix(mix(AIR[1],AIR[2],A.small_||0),AIR[0],A.wide_||0);
+export const plunge=(g,A,dt,inp)=>{const p=g.path.at(g.s),spread=inp.slide&&!A.turn&&!A.grab?1:0,small=inp.tuck||A.turn||A.grab?1:0;A.small_=ease(A.small_||0,small*(1-spread),6,dt);A.wide_=ease(A.wide_||0,spread,6,dt);
+  const w=g.vy-p.g*A.vx,V=hypot(A.vx,w),k=sail_(A);A.vx=max(3,A.vx-k*V*A.vx*dt);g.v=A.vx;g.vy+=(FALLS-9.81-k*V*w)*dt;   // FALLS is what the ride itself pulls him down with in any jump
+  if((A.look=(A.look||0)-dt)<=0){A.look=.05;const f=g.fore=foresee(g,A);A.room=f.how>1&&!g.done?f.need:0}else{g.fore.t-=dt;g.fore.need=max(.1,g.fore.need)}g.fore.high=over(g)};
+// where it ends if he does nothing: t: in how many seconds, hard: how hard, straight into the snow. how: 0 he stands it, 1 only just, 2 a fall. need: how many seconds before that the wing has to open
+const foresee=(g,A)=>{const P=g.path,h=.05;let s=g.s,p=P.at(s),v=A.vx??g.v,w=g.vy-p.g*v,z=p.z+g.y,t=0,k=sail_(A),G_=0;while(t<8){const V=hypot(v,w);v-=k*V*v*h;w-=(9.81+k*V*w)*h;s+=v*h;z+=w*h;t+=h;p=P.at(s);if(z<=p.z-drop(s))break}G_=p.g+dip(s);const hard=max(0,-w-G_*v)/hypot(1,G_);return{t,hard,how:stands(hard,s,g.u),need:.45+.022*max(0,-w-G_*v),high:over(g)}};
+const stands=(hard,s,u)=>{const soft=STAND[2]*snowAt(s,u).loose;return hard>STAND[1]+soft?2:hard>STAND[0]+soft?1:0};
+// ---------- what is left of his speed when he comes down. v: over the ground, w: up, G: how steep the slope falls. he keeps what goes along the slope, so a steep fall onto a steep slope becomes speed, and the better his way fits the slope the more. low: how he came down before that, 0 to 1: a dive that ends just over the snow pays. never less than before
+const keeps=(v,w,G,low,own=1)=>{const L=hypot(1,G),n=max(0,-w-G*v)/L,along=max(1,(v-w*G)/L),fit=1-sst(.10,.60,atan2(n,along));return clamp(along/L-v+own*fit*(GAIN[0]+2.2*low),own*GAIN[0]*fit,GAIN[1])};
+const pays=(g,x)=>{if(!(x>.05)||g.done)return 0;x=min(x,max(0,42-g.v));g.rush={x,t:0,at:g.time,top:g.v+x};return x};
+const paid=(g,dt)=>{const q=g.rush;if(!q)return;const t=g.time-q.at;if(g.crash||t<0||t>HOLDS+.2||g.wing||g.air&&t>1){g.rush=null;return}const a=min(GAIN[2],q.t+dt);g.v+=q.x*(sst(0,GAIN[2],a)-sst(0,GAIN[2],q.t));q.t=a;
+  // and he runs on with it: for some seconds the snow and the wind take little of it, unless he brakes
+  if(t>GAIN[2]&&!(g.edge?.skid>.3)){const want=q.top-1.1*(t-GAIN[2]);if(g.v<want)g.v=min(want,g.v+6.5*(1-sst(1.4,HOLDS,t))*dt)}};
+// down out of a jump or a free fall, without the wing. l: what tricks.js says of it (land)
+export const landed=(g,A,l)=>{if(!g.ski||!(A.big||A.free))return l;const p=g.path.at(g.s),G=p.g+dip(g.s),w=g.vy-p.g*g.v,hard=max(0,-w-G*g.v)/hypot(1,G);
+  if(A.free){l.how=max(l.how,stands(hard,g.s,g.u));const K=A.kept;if(l.how<2){l.names=[...K.names.map(times),...l.names,...(A.t>1.1?['Free fall']:[])];l.pts=round((l.pts+K.pts+(A.t>1.1?120*min(5,A.t):0))/10)*10*(l.how?.5:1)}g.fore=null}
+  if(!l.how)l.fast=pays(g,A.free?keeps(g.v,w,G,sst(9,22,-w)):min(4,keeps(g.v,w,G,0,0)));if(l.fast>2.2&&!g.alone)g.events.push(['stunt','fast',l.fast*3.6]);return l};
 // over the edge of a cliff he flies by himself, unless he is in the middle of a trick: then as soon as that is over
 export const lip=(g,s0)=>{const f=!g.done&&crossed(s0,g.s);if(!f)return false;if(g.air?.turn||g.air?.tail){const A=g.air;A.auto=true;A.room=max(0,until(g,FALLS)-1);return false}return true};
 // at the beginning of every step. inp: his keys, own: whoever rides by himself says it here
-export const wings=(g,dt,inp)=>{if(!RUN.SAILS)return;g.want_=inp.wing?ASK:max(0,(g.want_||0)-dt);const self=inp.sure!==undefined,F=g.wing,A=g.air;
-  if(F){if(g.want_&&F.big&&F.t<.5&&!F.quick){F.fast=2.2;g.want_=0}else if(g.want_&&F.age>.5&&F.open>.9&&!F.trick&&over(g)>5&&!g.done){let_go(g);g.want_=0;return}
-    if(inp.stunt)F.ask=[inp.stunt,inp.way||1,.25];if(F.ask){if(begin(g,F.ask[0],F.ask[1])||(F.ask[2]-=dt)<=0)F.ask=null}else if(self&&!F.trick&&F.t>2.9)show(g,F);return}
+export const wings=(g,dt,inp)=>{if(!RUN.SAILS)return;paid(g,dt);g.want_=inp.wing?ASK:max(0,(g.want_||0)-dt);const self=inp.sure!==undefined,F=g.wing,A=g.air;
+  if(F){if(g.want_&&F.big&&F.t<.5&&!F.quick){F.fast=2.2;g.want_=0}else if(g.want_&&F.open>.9&&over(g)>2&&!g.done){   // at once, with whatever room there is. in a roll, or while he looks up the hill in a spiral, as soon as he is round
+        if(F.trick||F.helix&&cos(F.psi)<.6)g.want_=max(g.want_,dt*2);else{let_go(g);g.want_=0;return}}
+    F.own=!self;if(!self)round_(g,F,inp,dt);
+    if(inp.stunt)F.ask=[inp.stunt,inp.way||1,.25];if(F.ask&&!F.helix){if(begin(g,F.ask[0],F.ask[1])||(F.ask[2]-=dt)<=0)F.ask=null}else if(self&&!F.trick&&F.t>2.9)show(g,F);return}
   if(A){const h=over(g),left=(A.left||0)+(A.room||0),cliff=flightAt(g.s),kite=g.kite;if(swings(g)){if(g.want_)g.want_=max(g.want_,dt*2);return}
     if(self&&A.big&&A.wings===undefined&&g.s>RUN.GATE)A.wings=left>1&&(g.jumps+(g.salt||0))%2===0;   // whoever rides by himself shows his tricks in one jump and the wing in the next (tricks.js, perform)
-    if(!can(g))return;
+    if(!can(g))return;const fore=A.free?g.fore:null;
     // by himself: over a cliff when he does nothing or time runs out, and with the wing still over his head whenever the ground falls away
-    if(g.want_||(cliff&&drop(g.s)>5||A.free)&&!A.turn&&!A.grab&&(A.auto||left<1.7||A.t>1.3)||kite&&left>.55&&!A.turn&&!A.grab||self&&A.t>.22&&left>.75&&h>1.3&&!A.turn&&!A.grab&&!(A.plan?.length&&A.t<.5))open(g);return}
+    // in a free fall it opens by itself only where he would not stand it, and only just in time
+    if(g.want_||fore&&!(g.alone&&!self)&&fore.how>1&&fore.t<fore.need||cliff&&!A.free&&drop(g.s)>5&&!A.turn&&!A.grab&&(A.auto||left<1.7||A.t>1.3)||kite&&left>.55&&!A.turn&&!A.grab||self&&A.t>.22&&left>.75&&h>1.3&&!A.turn&&!A.grab&&!(A.plan?.length&&A.t<.5))open(g);return}
   // on the snow with the wing over his head
   const K=g.kite;if(K){K.t+=dt;const p=g.path.at(g.s),S=K.F.sail;K.F.size=ease(K.F.size,.72,2,dt);K.F.open0=1;K.bank=ease(K.bank||0,g.lean*.5+(inp.steer||0)*.12,5,dt);S?.step(dt,{t:9,brake:[0,0],load:.55,v:g.v});
     if(inp.pull&&K.t>.35&&g.v>LIFT[0]&&!g.done){const F=start(g.v,-p.g*g.v+LIFT[1],9);Object.assign(F,{sail:S,size:K.F.size,big:!!flightAt(g.s),bank:K.bank,quick:true,age:.2,s0:g.s,was:null,again:true});g.wing=F;g.kite=null;g.y+=.08;g.vy=LIFT[1];g.jumps++;if(!g.alone)g.events.push(['stunt','up']);return}
     if(K.t>STAY||g.done||g.v<7||g.s<RUN.GATE)g.drop_()}};
 // the rival shows a roll where there is room for it, one in two flights
 const show=(g,F)=>{if(F.shown||over(g)<9||(g.jumps+(g.salt||0))%2)return;F.shown=true;begin(g,'roll',g.u>0?-1:1)};
+// what comes out of how he flies: round and round, from side to side, back out of a stall
+const pillar=g=>(RUN.ARCHES||[]).some(c=>abs(c.at-g.s-8)<24);
+const round_=(g,F,inp,dt)=>{const h=over(g),turns=inp.tuck&&!inp.pull&&abs(inp.steer||0)>.6&&F.open>.9&&!F.trick,H=F.helix;
+  if(F.round){credit(g,'spiral','Spiral dive',h,.8+.25*F.round);F.round=0}
+  if(H){if(!turns||inp.steer*H.way<0||pillar(g)&&H.n)untwist(F);return}
+  F.wind=turns?(F.wind||0)+dt:0;if(F.wind>.55&&h>TURN*1.35&&!pillar(g)){twist(g,sign(inp.steer));F.wind=0;if(!g.alone)g.events.push(['stunt','go','Spiral dive'])}
+  const S=F.swung;if(S){F.swung=null;if(S.ok&&S.peak>1.17)credit(g,'over','Wingover',h,.7+1.1*sst(1.17,1.52,S.peak))}
+  if(F.stalled!==undefined){if(F.stalled!==null&&h>2)credit(g,'stall','Stall',h);F.stalled=undefined}};
+// along the snow: he came down fast and flat, holds the wing low (up) and lets the board draw through the top of it, or leans over until his hand does. says whether he goes on
+const skims=(g,F,inp,dt,hard,go,q,floor)=>{const K=F.skim,on=inp.tuck&&!inp.pull&&!F.trick&&!F.helix&&!g.done&&F.own&&g.v>(K?SKIM[0]-2:SKIM[0])&&abs(F.bank)<.60&&(K?.t||0)<SKIM[1]&&hard<HARD[0]*.85;if(!on)return false;
+  const k=F.skim??={t:0,m:0,hand:0,puff:0,way:0};k.t+=dt;k.m+=g.v*dt;k.off=0;const lean=abs(F.bank)>.16;if(lean){k.hand+=dt;k.way=sign(F.bank)}g.v=max(3,g.v-SKIM[2]*dt);if((k.puff-=dt)<=0){k.puff=.085;g.thuds.push(2.1+.03*g.v)}if(k.t<=dt*1.5){g.feel.thump=.5;g.hit=max(g.hit||0,.10)}
+  F.load=1;F.w=-(q.g+dip(g.s))*go;g.y=floor+.005;g.vy=F.w+q.g*go;return true};
+const skimmed=(g,F)=>{const k=F.skim;F.skim=null;if(!k||k.t<.28)return;const hand=k.hand>k.t*.4;credit(g,hand?'drag':'swoop',(hand?'Hand drag ':'Swoop ')+round(k.m)+' m',1,.6+.9*sst(10,70,k.m))};
 // ---------- under the wing: one step. up and down is reckoned in the world (F.w), y and vy follow from it: over the line of the path
 export const soar=(g,dt,inp,p)=>{{const B=g.bal;if(B.on>0)for(const k of['x','v','y','w','on'])B[k]=ease(B[k],0,3,dt)}   // he hangs on lines: whatever had him off balance dies away
   const F=g.wing,s0=g.s,R=g.ramps,was=over(g);if(g.done)inp={steer:clamp((-.4-g.u)*.12-F.psi*1.4,-.6,.6),dive:.45};g.under=R?.on(g.s,g.u)?R.high(g.s,g.u):0;fly(g,dt,inp,p);
   (F.sail??=new Sail(g.feel.k.seed)).step(dt,{t:F.quick?max(F.t,.36):F.t,brake:F.pulled||[0,0],load:mix(1,F.load,.8),v:F.V});
-  const push=g.alone&&!g.fair?0:(g.flow??=new Flow()).step(dt,g,inp.flow,inp.auto);if(push&&F.V<44){g.v+=push*dt;g.vu=g.v*sin(F.psi)}g.acc=0;g.u=clamp(g.u+g.vu*dt,-room(g.s)-.3,room(g.s)+.3);
+  const push=g.alone&&!g.fair?0:(g.flow??=new Flow()).step(dt,g,inp.flow,inp.auto);if(push&&F.V<44){g.v+=push*dt;g.vu=g.v*sin(F.psi)}g.acc=0;F.deep=max((F.deep||0)*Math.exp(-dt/2.2),-F.w-g.v*q_(g));g.u=clamp(g.u+g.vu*dt,-room(g.s)-.3,room(g.s)+.3);
   const go=g.v*cos(F.psi)/max(.6,1-p.k*g.u);g.s+=go*dt;g.top=max(g.top,g.v);
   const q=g.path.at(g.s),z0=g.y+p.z;g.y=z0+F.w*dt-q.z;g.vy=F.w+q.g*go;g.tuck=ease(g.tuck,F.dive,4,dt);g.slideW=0;g.moves.step(dt,0,1,false);g.moves.air=min(1,(g.moves.air||0)+dt/.3);
-  g.pitch=ease(g.pitch,clamp(atan2(F.w,g.v)*.6+q.g*.9,-.5,.5),4,dt);g.lean=ease(g.lean,F.bank*.8,8,dt);g.slip=atan2(g.vu,g.v);g.gaze=ease(g.gaze,clamp(F.bank*.5,-.42,.42),3.2,dt);g.feel.step(dt,g);
+  g.pitch=ease(g.pitch,clamp(atan2(F.w,g.v)*.6+q.g*.9,-.5,.5),4,dt);g.lean=ease(g.lean,F.bank*.8,8,dt);g.slip=F.helix?F.psi:atan2(g.vu,g.v);g.gaze=ease(g.gaze,clamp(F.bank*.5,-.42,.42),3.2,dt);g.feel.step(dt,g);
   // his body is a weight on a line some four metres long: it goes after the wing, past it and back, once or twice
-  {const w=4.6,z=.62;F.roll_=(F.roll_||0)+(w*w*(F.bank*.94-F.roll)-2*z*w*(F.roll_||0))*dt;F.roll+=F.roll_*dt;const to=clamp(atan2(F.w,g.v)*.30+.22*F.brake-.12*F.dive,-.5,.5);F.nod_=(F.nod_||0)+(w*w*(to-F.nod)-2*z*w*(F.nod_||0))*dt;F.nod+=F.nod_*dt;F.nose=ease(F.nose,atan2(F.w,g.v)*.55+.10*F.brake-.16*F.dive,3,dt)}
+  {const w=4.6,z=.62;F.roll_=(F.roll_||0)+(w*w*(F.bank*.94-F.roll)-2*z*w*(F.roll_||0))*dt;F.roll+=F.roll_*dt;const to=clamp(atan2(F.w,g.v)*.30+.22*F.brake-.12*F.dive+.75*(F.stall?.x||0),-.5,.7);F.nod_=(F.nod_||0)+(w*w*(to-F.nod)-2*z*w*(F.nod_||0))*dt;F.nod+=F.nod_*dt;F.nose=ease(F.nose,atan2(F.w,g.v)*.55+.10*F.brake-.16*F.dive,3,dt)}
   // he draws his knees up while he turns over
-  if(F.trick){const k=F.trick;k.time+=dt;k.low=min(k.low,over(g));if(k.time>=k.secs)done(g)}F.body={fold:F.trick?sin(PI*clamp(F.trick.time/F.trick.secs,0,1)):0,quick:F.quick};
+  if(F.trick){const k=F.trick;k.time+=dt;k.low=min(k.low,over(g));if(k.time>=k.secs)done(g)}F.low_=ease(F.low_||0,F.skim?1:0,F.skim?9:5,dt);F.body={fold:F.trick?sin(PI*clamp(F.trick.time/F.trick.secs,0,1)):0,quick:F.quick,skim:F.low_,hand:F.skim&&abs(F.bank)>.12?sign(F.bank)*F.low_:0,stall:F.stall?.x||0};
   for(const c of RUN.ARCHES||[])if(s0<c.at&&g.s>=c.at){const x=abs(g.u-c.u),y=g.y;if(x<c.w&&y<c.hi){if(!g.alone&&!g.paid.includes(c)){g.paid.push(c);const n=200*g.link();g.score+=n;g.passes+=n;g.flow?.add(g,.22);g.events.push(['arch',c,n])}}else if(x<c.w+1.9&&y<c.hi+1.9&&!(c.open&&x<c.w)){g.tumble();if(g.crash){g.camera(dt);return}}}
   if(RUN.GATES&&g.s>RUN.GATE&&over(g)<7&&heads(g,dt))return;
   const high=R?.on(g.s,g.u)?R.high(g.s,g.u):0,floor=high-drop(g.s);
-  if(g.y<=floor&&F.age>.12&&(!F.big||g.s>F.s0+4)){touch(g,F,q,go,floor);if(g.crash){g.camera(dt);return}}
+  if(g.y<=floor+(F.skim?.07:0)&&F.age>(F.quick?.01:.12)&&(!F.big||F.quick||g.s>F.s0+4)){if(!skims(g,F,inp,dt,max(0,-(F.w+q_(g)*go)),go,q,floor)){skimmed(g,F);touch(g,F,q,go,floor);if(g.crash){g.camera(dt);return}}}
+  else if(F.skim&&(F.skim.off=(F.skim.off||0)+dt)>.18){skimmed(g,F);if(g.v>SKIM[0])F.w=max(F.w,F.w+1.2)}
   if(g.chain&&g.time-g.chainT>4.5)g.chain=0;g.traffic.step(dt,g);if(!g.alone){g.rocks.step(dt,g);g.cones.step(dt,g)}g.mate?.step(dt);g.camera(dt)};
+const q_=g=>g.path.at(g.s).g+dip(g.s);   // how steep the ground under him is
 // down on the snow
 const touch=(g,F,q,go,floor)=>{const hard=max(0,-(F.w+(q.g+dip(g.s))*go)),tip=abs(F.bank),head=inverted(F),how=hard>HARD[1]||tip>TIP[1]||head?2:hard>HARD[0]||tip>TIP[0]||F.trick?1:0;g.y=floor;g.vy=0;
   if(how===2&&!g.alone){g.tumble();if(g.crash){g.fall.down=true;if(head||F.trick)g.fall.trick=true;return}}
+  F.helix=F.stall=null;const G=q.g+dip(g.s),fast=how?0:pays(g,keeps(g.v,F.w,G,sst(7,20,F.deep||0)));if(fast>2.2&&!g.alone)g.events.push(['stunt','fast',fast*3.6]);
   const a=g.turned();g.wing=g.edge=null;g.kite={F,t:0,was:{f:a.f,up:a.up},bank:F.bank};F.trick=F.next=null;
   g.feel.thump=max(.6,min(hard,9))*(how?1.5:1);g.hit=max(g.hit||0,min(.55,hard*.055));g.landed=g.time;if(how)g.v*=hard>HARD[0]?.8:.92;
   if(!g.alone){g.thuds.push(hard);const big=F.age+(F.old||0)>4&&!F.again||F.big&&F.age>2,names=[...F.names.map(times),...(big?['Flight']:F.names.length?[]:F.age>1.2&&!F.again?['Glide']:[])],l={how:min(1,how),names:big?['Flight',...names.slice(0,-1)]:names,pts:(big?500:F.age>.6&&!F.again?min(400,round(F.age*8)*10):0)+F.pts,t:F.age,top:0,hard,wing:true};if(how)l.pts=round(l.pts/20)*10;if(l.pts){l.pts*=g.link();g.score+=l.pts;g.passes+=l.pts}g.flow?.add(g,how?0:.05);g.events.push(['land',l])}};
@@ -85,5 +131,6 @@ export const spun=(q,w,k=1)=>{if(!w)return q;const go=v=>about(w.n,w.a*k,v),P=ad
 export const calmed=(w,R,U,F)=>{if(!w)return[R,U,F];const a=CALM.k>=1?w.a:sin(w.a)*.5*CALM.k,go=v=>about(w.n,a,v);return[go(R),go(U),go(F)]};
 // ---------- friends: in the numbers there are for tricks (net.js), those that nobody can do on snow say what a wing does: 3 it is open, 4 a roll, 10 a loop. the byte of the grab then says how he steers and pulls
 export const wired=g=>{const F=g.wing,k=F.trick;return{id:k?k.kind==='roll'?4:10:3,more:clamp(round((g.wing.bank/1.1+1)*7),0,15)|(F.trick?F.trick.way<0?1:2:F.brake>.5?1:F.dive>.5?2:0)<<4}};
-export const winged=(r,q)=>{const on=q.air&&(q.trick===3||q.trick===4||q.trick===10)&&r.s>RUN.GATE&&!!RUN.SAILS;if(!on){if(r.wing&&!r.wing.big)r.wing.down_=(r.wing.down_||0)+1;return r.wing?{...q,trick:0,steer:0,slide:false,tuck:false,dive:.5}:null}
+export const winged=(r,q)=>{const on=q.air&&(q.trick===3||q.trick===4||q.trick===10)&&r.s>RUN.GATE&&!!RUN.SAILS;if(!on){if(r.wing&&q.air&&r.wing.open>.9&&over(r)>3){let_go(r);return null}   // he has let go of his
+    if(r.wing&&!r.wing.big)r.wing.down_=(r.wing.down_||0)+1;return r.wing?{...q,trick:0,steer:0,slide:false,tuck:false,dive:.5}:null}
   if(!r.wing&&!r.crash){if(!r.air&&!r.kite)r.y+=1.2;open(r)}const k=q.trick!==3;return{...q,trick:0,slide:false,tuck:!k&&q.turns===2,pull:!k&&q.turns===1,steer:k?0:clamp(q.grip/7-1,-1,1),...(k&&!r.wing?.trick&&r.trick_!==q.t?{stunt:q.trick===4?'roll':'loop',way:q.turns===1?-1:1}:{})}};
