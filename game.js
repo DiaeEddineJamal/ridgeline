@@ -10,7 +10,7 @@ import {Jump,perform,TRICKS,SNOW} from './tricks.js';
 import {Balance,touch,over as trips,thrown} from './contact.js';
 import {medium,extra,drop,dip,bed,ROAD} from './world.js';
 import {start,pilot} from './glide.js';
-import {wings,soar,lip,open,spin,spun,plunge,landed} from './wing.js';
+import {wings,soar,lip,open,spin,spun,plunge,landed,paid} from './wing.js';
 import {flightAt,back,tillLip} from './flights.js';
 import {want,gaze,close} from './eyes.js';
 import {fallen} from './film.js';
@@ -351,6 +351,7 @@ export class Ride{
     this.acc=a;const u0=this.u;if(!fly)this.vu+=(a-need+(this.done?0:W?.side||0))*dt;this.u+=this.vu*dt;
     const pull=G*(p.g+dip(this.s))*2.9*(RUN.PULL||1)-M.rub,drag=(mix(DRAG[0],DRAG[1]*(this.small||1),this.tuck)+M.wind)*v*v,scrub=d*(1.2+.30*v)*(W?.brake??1)*M.scrub;this.v=this.done?ease(v,15,.9,dt):max(3,v+(pull-drag-scrub-(abs(a)>5?.5:0)-1.6*B.on+(this.push||0)+(this.alone&&!this.fair||fly?0:(this.flow??=new Flow()).step(dt,this,inp.flow,inp.auto))+(W?.head||0))*dt);
     if(RUN.hold&&!this.done&&this.s>RUN.GATE)this.v=max(3,this.v-RUN.hold(this.s,p.g,this.u)*dt);
+    if(this.rush)paid(this,dt);   // what a good landing gives him (wing.js)
     const s0=this.s;if(!this.done)this.top=max(this.top,this.v);this.s+=this.v*cos(atan2(this.vu,this.v))*dt/max(.6,1-k*this.u);
     if(C){this.v=max(3,this.v-C.drag*dt);if(!fly)this.vu=this.v*sin(C.way);this.s=s0+this.v*cos(C.way)*dt/max(.6,1-k*this.u)}
     if(RUN.GATE&&s0<RUN.GATE&&this.s>=RUN.GATE&&!this.alone)this.events.push(['gate','snow']);
