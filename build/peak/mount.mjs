@@ -123,7 +123,7 @@ function band(x,y,q,e,up,k,far,g,c){const s=q[0],u=q[1],cm=mid(s),x_=u-cm,o=x_<0
   const free=sst(0,13,d),off=sst(6,28,d),open=1-low(s)*sst(75,50,abs(x_)),lk=y>4800?lakeAt(x,y):-9,lake=lk>-9?sst(-.32,-.02,lk):0,road=sst(GATE_-30,GATE_+20,s);ROCK=0;
   if(d>0||t>0){let kk=SHAPE(x,y)*.85*free;kk+=(A.ridge*.9+A.cornices*.75+A.glacier*1.0+.35*A.icefall+.9*(A.flight1+A.flight2+A.flight3)+.5*A.forest+.25*A.village+.5*A.shelf+.45*A.meadow)*(pillow(x,y)-1.2)*sst(3,17,d);
     // the open slopes roll: hollows and backs of some fifty metres, on which one takes off by himself
-    kk+=(A.flight1+A.flight2+A.flight3+.7*A.glacier+.5*A.shelf+.5*A.meadow+.4*A.forest)*3.0*fbm(x/43+5,y/52,2)*sst(6,30,d);
+    kk+=(A.flight1+A.flight2+A.flight3+.7*A.glacier+.5*A.shelf+.5*A.meadow+.4*A.forest)*2.4*fbm(x/43+5,y/52,2)*sst(6,30,d);
     // steep places are rock: ribs, ledges and needles, but none so near a lane that it would hang over it
     const h=2.5,l=mix(hypot(g[0],g[1]),hypot((shape(s+h,u)-shape(s-h,u))/2/h-p.g,(shape(s,u+h)-shape(s,u-h))/2/h),w),pipe=max(A.gully,A.gorge),cr=craggy(x,y,z,l*(.92+.22*pipe),1);kk+=cr*.55*off;ROCK=sst(.62,.95,l)*sst(3,9,d);
     if(pipe>0){const nd=ridge(s/58+o*7,t/70+o*3,3)-.42,sp=max(0,1-abs(vn(s/23+o*11,t/34)))**3,top=pipe*off*open*sst(12,24,d);kk+=top*(24*max(-.2,nd)+18*sp);ROCK=max(ROCK,top*sst(.25,.6,sp))}

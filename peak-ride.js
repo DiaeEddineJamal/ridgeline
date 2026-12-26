@@ -20,18 +20,22 @@ export const climb=(g,p=g.path.at(g.s))=>{const[a,b]=tiltAt(p,g.s,g.u),vs=sqrt(m
 const ahead=(g,t)=>{const p=g.path.at(g.s),vs=sqrt(max(0,g.v*g.v-g.vu*g.vu))/max(.6,1-p.k*g.u);return[g.s+vs*t,g.u+g.vu*t]};
 // the ground falls away faster than he does: in a sixth of a second he would be a hand's breadth over it. the knees take what is less
 // g.rise: how fast he himself goes up or down, m/s. it follows the ground, but down no quicker than knees and weight can press him onto it: at an edge the ground is gone and he goes on as he was
-const SOON=.16,GAP=.075,PRESS=45;
-export const leaves=(g,dt)=>{const r=g.ramps,c=climb(g);g.rise=g.rise===undefined||c>g.rise?c:max(c,g.rise-PRESS*dt);if(r?.on(g.s,g.u))return false;const vz=g.rise,z=groundAt(g,g.s,g.u),[s,u]=ahead(g,SOON);if(r?.on(s,u))return false;return z+vz*SOON-FALL*SOON*SOON/2-groundAt(g,s,u)>GAP};
+const SOON=.16,GAP=.075,PRESS=45,BLINK=.38;
+export const leaves=(g,dt)=>{const r=g.ramps,c=climb(g);g.rise=g.rise===undefined||c>g.rise?c:max(c,g.rise-PRESS*dt);if(r?.on(g.s,g.u))return false;const vz=g.rise,z=groundAt(g,g.s,g.u),[s,u]=ahead(g,SOON);if(r?.on(s,u)||z+vz*SOON-FALL*SOON*SOON/2-groundAt(g,s,u)<=GAP)return false;
+  // a hop shorter than a blink stays in the knees
+  for(let t=.2;t<BLINK+.01;t+=.06){const[s,u]=ahead(g,t);if(z+vz*t-FALL*t*t/2<=groundAt(g,s,u))return false}return true};
 // one step in the air, reckoned in the world: he falls as a stone does whatever lies under him. s0, u0: where he was
 export const falls=(g,dt,s0,u0)=>{const P=g.path,p=P.at(g.s);g.vz??=g.vy+climb(g,p);const z=P.at(s0).z+bed(s0,u0)+g.y+g.vz*dt-FALL*dt*dt/2;g.vz-=FALL*dt;g.y=z-p.z-bed(g.s,g.u);g.vy=g.vz-climb(g,p)};
 // seconds until he is down, over the ground as it lies along his way
 export const until=(g,F=FALL)=>{const p=g.path.at(g.s),vs=sqrt(max(0,g.v*g.v-g.vu*g.vu))/max(.6,1-p.k*g.u);let z=p.z+bed(g.s,g.u)+g.y,vz=g.vz??g.vy+climb(g,p),s=g.s,u=g.u,t=0;while(t<6){vz-=F*.05;z+=vz*.05;t+=.05;s+=vs*.05;u+=g.vu*.05;if(z<=g.path.at(s).z-drop(s)+bed(s,u)&&t>.06)break}return t};
 // how hard he comes down, square to the ground, m/s. ROUGH: from the first number on it is a rough landing, from the second nobody stands it. on bare rock much sooner
-export const ROUGH=[13,17.5],ROCKY=[3,7];
+export const ROUGH=[15,20],ROCKY=[3,7];
 export const blow=(g,vy)=>{const[a,b]=tiltAt(g.path.at(g.s),g.s,g.u);return-vy/sqrt(1+a*a+b*b)};
 export const lands=(g,vy)=>{const h=blow(g,vy),L=RUN.what(g.s,g.u)===4?ROCKY:ROUGH;return h>L[1]?2:h>L[0]?1:0};
 // over the edge of a cliff: he was on the ground and is high over it now, right before or behind the metre of a lip. there the wing opens by itself
 export const edged=g=>!g.wing&&!g.crash&&(toLip(g.s)<70||!!flightAt(g.s)&&g.s-flightAt(g.s).lip<40)&&g.y+drop(g.s)>14;
+// on the level and in hollows he pushes himself along: nobody stands still because the snow is flat. m/s2
+export const skates=(g,slide)=>slide||g.done?0:4.5*sst(8,5,g.v)*(1-sst(.12,.45,climb(g)/max(g.v,2)));
 // ---------- what stops him
 const SIDE=.24;
 // says what he has run into, 'brush' if he only touched it, or nothing. full on is a fall, on its outer side it costs him speed and pushes him off
@@ -46,6 +50,6 @@ export const wall=g=>{if(g.air||g.wing||g.v<4)return 0;const p=g.path.at(g.s),[a
   const[c,e]=tiltAt(g.path.at(s),s,u),m=hypot(c,e)||1,n=(vs*c+sin(w)*e)/m;return n>.05?g.v*n:0};
 const asin_=g=>Math.asin(clamp(g.vu/max(g.v,1),-.98,.98));
 // ---------- where he gets up again: on the lane if one is near, else on the nearest place that is not steep and has nothing standing on it, never on rock
-export const upAt=(g,s,u)=>{const L=RUN.lane(s,u);if(L.ins>-24)return clamp(u,L.c-L.w*.5,L.c+L.w*.5);const p=g.path.at(s);for(let d=0;d<24;d+=2)for(const o of[-1,1]){const x=clamp(u+o*d,-RUN.reach+20,RUN.reach-20),[a,b]=tiltAt(p,s,x);if(hypot(a,b)>.75||RUN.what(s,x)===4)continue;let ok=true;for(const e of[0,5,10]){const q=g.path.at(s+e);RUN.hardNear(q.x+cos(q.h)*x,q.y-sin(q.h)*x,T=>{if(hypot(T[0]-q.x-cos(q.h)*x,T[1]-q.y+sin(q.h)*x)<T[2]+2){ok=false;return false}})}if(ok)return x}return L.c};
+export const upAt=(g,s,u)=>{const L=RUN.lane(s,u);if(L.ins>-24)return clamp(u,L.c-L.w*.5,L.c+L.w*.5);const p=g.path.at(s);for(let d=0;d<24;d+=2)for(const o of[-1,1]){const x=clamp(u+o*d,-RUN.reach+20,RUN.reach-20),[a,b]=tiltAt(p,s,x);if(hypot(a,b)>.75||RUN.what(s,x)===4)continue;let ok=true;for(const e of[0,5,10,16,23]){const q=g.path.at(s+e);RUN.hardNear(q.x+cos(q.h)*x,q.y-sin(q.h)*x,T=>{if(hypot(T[0]-q.x-cos(q.h)*x,T[1]-q.y+sin(q.h)*x)<T[2]+2){ok=false;return false}})}if(ok)return x}return L.c};
 // the frame of the ground under him: how it rises ahead and to the right, eased, for a board bridges what is smaller than it
 export const lie=(g,dt)=>{const[a,b]=tiltAt(g.path.at(g.s),g.s,g.u),q=g.lies;if(!q||!(dt>0)||dt>.2){g.lies=[a,b];return}const k=1-Math.exp(-dt*22);q[0]+=(a-q[0])*k;q[1]+=(b-q[1])*k};

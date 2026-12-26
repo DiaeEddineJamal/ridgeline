@@ -47,7 +47,7 @@ export const wings=(g,dt,inp)=>{if(!RUN.SAILS)return;g.want_=inp.wing?ASK:max(0,
     if(self&&A.big&&A.wings===undefined&&g.s>RUN.GATE)A.wings=left>1&&(g.jumps+(g.salt||0))%2===0;   // whoever rides by himself shows his tricks in one jump and the wing in the next (tricks.js, perform)
     if(!can(g))return;
     // by himself: over a cliff when he does nothing or time runs out, and with the wing still over his head whenever the ground falls away
-    if(g.want_||(cliff&&drop(g.s)>5||A.free)&&!A.turn&&!A.grab&&(A.auto||left<1.7||A.t>1.3)||kite&&left>.55&&!A.turn&&!A.grab||self&&A.t>.22&&left>.75&&h>1.3&&!A.turn&&!A.grab&&!(A.plan?.length&&A.t<.5))open(g);return}
+    if(g.want_||(cliff&&drop(g.s)>5&&(!RUN.lay||h>7)||A.free)&&!A.turn&&!A.grab&&(A.auto||left<1.7||A.t>1.3)||kite&&left>.55&&!A.turn&&!A.grab||self&&A.t>.22&&left>.75&&h>1.3&&!A.turn&&!A.grab&&!(A.plan?.length&&A.t<.5))open(g);return}
   // on the snow with the wing over his head
   const K=g.kite;if(K){K.t+=dt;const p=g.path.at(g.s),S=K.F.sail;K.F.size=ease(K.F.size,.72,2,dt);K.F.open0=1;K.bank=ease(K.bank||0,g.lean*.5+(inp.steer||0)*.12,5,dt);S?.step(dt,{t:9,brake:[0,0],load:.55,v:g.v});
     if(inp.pull&&K.t>.35&&g.v>LIFT[0]&&!g.done){const F=start(g.v,-p.g*g.v+LIFT[1],9);Object.assign(F,{sail:S,size:K.F.size,big:!!flightAt(g.s),bank:K.bank,quick:true,age:.2,s0:g.s,was:null,again:true});g.wing=F;g.kite=null;g.y+=.08;g.vy=LIFT[1];g.jumps++;if(!g.alone)g.events.push(['stunt','up']);return}
@@ -71,11 +71,11 @@ export const soar=(g,dt,inp,p)=>{{const B=g.bal;if(B.on>0)for(const k of['x','v'
   // needles, trees and houses stand in his way up there as well, and the world ends where it ends
   if(RUN.lay&&!g.alone){const h=hits(g),out=abs(g.u)>RUN.reach;if(h&&h!=='brush'||out&&!g.done){g.tumble();if(g.crash){g.fall.rock={what:out?'over the rim':INTO[h]||'into the rock'};g.camera(dt);return}}}
   const high=R?.on(g.s,g.u)?R.high(g.s,g.u):0,floor=high-drop(g.s);
-  if(g.y<=floor&&F.age>.12&&(!F.big||!(g.s<=F.s0+4))){touch(g,F,q,go,floor);if(g.crash){g.camera(dt);return}}
+  if(g.y<=floor&&F.age>.12&&(!F.big||!(g.s<=F.s0+4)||g.y<floor-.25)){touch(g,F,q,go,floor);if(g.crash){g.camera(dt);return}}
   if(g.chain&&g.time-g.chainT>4.5)g.chain=0;g.traffic.step(dt,g);if(!g.alone){g.rocks.step(dt,g);g.cones.step(dt,g)}g.mate?.step(dt);g.camera(dt)};
 // down on the snow
 const touch=(g,F,q,go,floor)=>{const T=RUN.lay&&tiltAt(q,g.s,g.u),hard=max(0,-(F.w-(T?T[0]*g.v*cos(F.psi)+T[1]*g.vu:-(q.g+dip(g.s))*go))),tip=abs(F.bank),head=inverted(F),how=hard>HARD[1]||tip>TIP[1]||head?2:hard>HARD[0]||tip>TIP[0]||F.trick?1:0;g.y=floor;g.vy=0;
-  if(how===2&&!g.alone){g.tumble();if(g.crash){g.fall.down=true;if(head||F.trick)g.fall.trick=true;return}}
+  if(how===2&&!g.alone){g.tumble();if(g.crash){g.fall.down=true;if(head||F.trick)g.fall.trick=true;else if(RUN.lay)g.fall.rock={what:'too hard'};return}}
   const a=g.turned();g.wing=g.edge=null;g.kite={F,t:0,was:{f:a.f,up:a.up},bank:F.bank};F.trick=F.next=null;
   g.feel.thump=max(.6,min(hard,9))*(how?1.5:1);g.hit=max(g.hit||0,min(.55,hard*.055));g.landed=g.time;if(how)g.v*=hard>HARD[0]?.8:.92;
   if(!g.alone){g.thuds.push(hard);const big=F.age+(F.old||0)>4&&!F.again||F.big&&F.age>2,names=[...F.names.map(times),...(big?['Flight']:F.names.length?[]:F.age>1.2&&!F.again?['Glide']:[])],l={how:min(1,how),names:big?['Flight',...names.slice(0,-1)]:names,pts:(big?500:F.age>.6&&!F.again?min(400,round(F.age*8)*10):0)+F.pts,t:F.age,top:0,hard,wing:true};if(how)l.pts=round(l.pts/20)*10;if(l.pts){l.pts*=g.link();g.score+=l.pts;g.passes+=l.pts}g.flow?.add(g,how?0:.05);g.events.push(['land',l])}};

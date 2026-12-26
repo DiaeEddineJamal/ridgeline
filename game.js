@@ -18,7 +18,7 @@ import {Sail,lay,curve} from './sail.js';
 import {heads,lead,brow,falls,until,forkAt} from './gates.js';
 import {Carve,carver,snowy,bank} from './carve.js';
 import {posed,tipped as over_} from './stance.js';
-import {free,leaves,falls as flies_,until as downIn,climb,lands,edged,upAt,lie} from './peak-ride.js';
+import {free,skates,leaves,falls as flies_,until as downIn,climb,lands,edged,upAt,lie} from './peak-ride.js';
 const {sin,cos,abs,sign,min,max,sqrt,atan2,round,PI}=Math;
 const G=9.81,GONE=5,HANG=1.40;   // GONE: how long the wing is still seen after he has let go of it. HANG: how high over his feet its lines meet
 // how his body swings under the wing while it opens, seconds since the edge and radians, feet ahead: chest up in the fall, then the wing holds him back and the legs fly out, back under it and past it, and still
@@ -356,7 +356,7 @@ export class Ride{
     const s0=this.s;if(!this.done)this.top=max(this.top,this.v);this.s+=this.v*cos(atan2(this.vu,this.v))*dt/max(.6,1-k*this.u);
     if(C){this.v=max(3,this.v-C.drag*dt);if(!fly)this.vu=this.v*sin(C.way);this.s=s0+this.v*cos(C.way)*dt/max(.6,1-k*this.u)}
     if(RUN.GATE&&s0<RUN.GATE&&this.s>=RUN.GATE&&!this.alone)this.events.push(['gate','snow']);
-    if(all)lie(this,dt);if(lip(this,s0)||all&&!this.done&&edged(this)&&!this.air?.turn&&!this.air?.free&&!this.low)this.launch();else if(this.lift(dt,inp,s0,u0))return;
+    if(all){lie(this,dt);if(!fly)this.v+=skates(this,sl)*dt}if(lip(this,s0)||all&&!this.done&&edged(this)&&!this.air?.turn&&!this.air?.free&&!this.low)this.launch();else if(this.lift(dt,inp,s0,u0))return;
     this.lean=ease(this.lean,clamp(atan2(a,G)*(1-sst(0,.85,d)),-.52,.52),mix(7,14,d),dt);this.slip=atan2(this.vu,this.v);
     C?.show(this,dt);
     this.gaze=ease(this.gaze,clamp((P.at(this.s+24).h-p.h)*.55-this.slip,-.42,.42),3.2,dt);this.feel.step(dt,this);
@@ -389,8 +389,10 @@ export class Ride{
     this.moves.air=min(1,(this.moves.air||0)+dt/(A.big?.12:.24));this.pitch=ease(this.pitch,left>.35?.02:0,left>.35?1.3:7,dt);
     // head first into the road, before the wheels are anywhere near it
     const b=A.body,low=b?this.y-h+.72+.80*(1-(1-cos(b.a))*(1-b.axis[2]**2)):1;if(low<.12&&this.vy<0&&!this.alone){this.spill();return true}
+    // he was told a moment early that the ground falls away: until it does the board stays on it
+    if(all&&this.y<=h+.01&&A.t<.2&&!flightAt(this.s)){this.y=h+.01;this.vz=max(this.vz,climb(this));this.vy=0;return false}
     if(this.y<=h&&this.vy<0){const hard=-this.vy,l=A.land(),how_=all?lands(this,this.vy):0;if(how_===2&&!this.alone){this.spill();if(this.fall&&!l.names.length){this.fall.trick=false;this.fall.rock={what:'too hard'}}return true}if(how_)l.how=max(l.how,1);if(l.how===2&&!this.alone){this.spill();return true}
-      this.air=null;this.vz=undefined;this.y=h;this.vy=0;this.feel.thump=hard*(l.how?1.5:1);this.hit=max(this.hit||0,min(.55,hard*.055)*(l.how?1.5:1));this.landed=this.time;if(!this.alone)this.thuds.push(hard*(A.big?1:.45));
+      this.air=null;this.vz=undefined;this.y=h;this.vy=0;this.feel.thump=(all?min(hard,8):hard)*(l.how?1.5:1);this.hit=max(this.hit||0,min(.55,hard*.055)*(l.how?1.5:1));this.landed=this.time;if(!this.alone)this.thuds.push(hard*(A.big?1:.45));
       if(this.fair){if(l.how)this.v*=.93;else if(l.names.length)this.v=min(42,this.v+1.3)}
       if(!this.alone){if(l.pts&&!this.done){l.pts*=this.link();this.score+=l.pts;this.passes+=l.pts}if(l.how)this.v*=.93;else if(l.names.length)this.v=min(42,this.v+1.3)}
       // a trick landed clean fills the flow, the harder the more

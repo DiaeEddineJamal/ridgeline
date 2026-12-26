@@ -5,7 +5,7 @@ const W=await import('../world.js'),run=(await import('../run-peak.js')).default
 // OPEN: the start of two hundred metres of plain piste, without a lip, a wall or a fork. AFTER: behind the first flight, where the slope runs out
 const OPEN=P_.forest+400,AFTER=RUN.LAND+20;let bad=0;const is=(w,ok,m='')=>{if(!ok)bad++;console.log(ok?'ok  ':'BAD ',w,m)},{abs,hypot,max,min,PI}=Math;let seed=7;const any=()=>(seed=(seed*48271)%2147483647)/2147483647;
 const whole=v=>[...v.r.m,...v.c.c,...v.c.F,...v.c.R,...v.c.U,v.c.fov,v.lean,...(v.wing?[...v.wing.P,...v.wing.r,...v.wing.f,...v.wing.up,v.wing.open,v.wing.size??1,v.wing.t]:[])].every(Number.isFinite)&&v.life.d.every(Number.isFinite)&&(!v.life.wing||v.life.wing.m.every(Number.isFinite));
-const auto=g=>({...G.autopilot(g),manual:true,sure:undefined}),at=(s,v=27,u=0)=>{const g=new G.Ride();g.skill='medium';g.goal=75;g.manual=true;g.mate=null;g.reset(...G.START);g.reset(s,v,u);return g};
+const auto=g=>({...G.autopilot(g),manual:true,sure:undefined}),at=(s,v=27,u=0)=>{const g=new G.Ride();g.skill='medium';g.goal=75;g.manual=true;g.mate=null;g.reset(...G.START);g.reset(s,v,u+(s>RUN.GATE?RUN.mid(s):0));return g};
 // thrown up in the middle of a wide piece of snow, h metres over it, vy up
 const up=(h,vy=0,s=OPEN+90,v=26)=>{const g=at(s,v);g.step(1/120,{steer:0});g.y+=h;g.vy=vy;g.air=new Jump(1,true,1);g.air.list=null;g.step(1/120,{steer:0});return g},until=(g,k,n,see)=>{for(let i=0;i<n&&!g.crash;i++){g.step(1/120,k(g,i));if(see)see(g,i);g.events.length=0}};
 // ---------- where he may open it
