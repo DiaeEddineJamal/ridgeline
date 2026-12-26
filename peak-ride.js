@@ -21,7 +21,7 @@ const ahead=(g,t)=>{const p=g.path.at(g.s),vs=sqrt(max(0,g.v*g.v-g.vu*g.vu))/max
 // the ground falls away faster than he does: in a sixth of a second he would be a hand's breadth over it. the knees take what is less
 // g.rise: how fast he himself goes up or down, m/s. it follows the ground, but down no quicker than knees and weight can press him onto it: at an edge the ground is gone and he goes on as he was
 const SOON=.16,GAP=.075,PRESS=45,BLINK=.38;
-export const leaves=(g,dt)=>{const r=g.ramps,c=climb(g);g.rise=g.rise===undefined||c>g.rise?c:max(c,g.rise-PRESS*dt);if(r?.on(g.s,g.u))return false;const vz=g.rise,z=groundAt(g,g.s,g.u),[s,u]=ahead(g,SOON);if(r?.on(s,u)||z+vz*SOON-FALL*SOON*SOON/2-groundAt(g,s,u)<=GAP)return false;
+export const leaves=(g,dt)=>{const r=g.ramps,c=climb(g);g.rise=g.rise===undefined||c>g.rise?c:max(c,g.rise-PRESS*dt);if(r?.on(g.s,g.u))return false;const vz=g.rise,z=groundAt(g,g.s,g.u),[s,u]=ahead(g,SOON);if(r?.on(s,u))return false;const gap=z+vz*SOON-FALL*SOON*SOON/2-groundAt(g,s,u);if(gap<=GAP||gap>12)return false;   // more than that is the edge of a cliff: he rides right up to it, and there the wing opens (edged)
   // a hop shorter than a blink stays in the knees
   for(let t=.2;t<BLINK+.01;t+=.06){const[s,u]=ahead(g,t);if(z+vz*t-FALL*t*t/2<=groundAt(g,s,u))return false}return true};
 // one step in the air, reckoned in the world: he falls as a stone does whatever lies under him. s0, u0: where he was

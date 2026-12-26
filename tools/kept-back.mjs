@@ -1,2 +1,2 @@
 // What is not released yet: the snow course (run-peak.js), what only it needs, and its files. the clouds (peak-clouds.js, peak-const.js) are loaded by the roads as well (mist.js) and lie among the rest. test/peak.mjs sees to it that nothing which is released asks for one of them
-export const kept=f=>/^(run-peak|grey|snow|peak-(air|course|mount|lay|ice|side|land|rock|trees|town))\.js$/.test(f)||/^assets-peak(\/|$)/.test(f);
+export const kept=f=>/^(run-peak|grey|snow|peak-(air|course|mount|shape|ground|ice|side|land|rock|trees|town))\.js$/.test(f)||/^assets-peak(\/|$)/.test(f);
