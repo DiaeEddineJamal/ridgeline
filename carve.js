@@ -6,7 +6,7 @@ import {Lean,Will,heavy,firm,reach} from './lean.js';
 import {toLip} from './flights.js';
 const {sin,cos,abs,sign,min,max,sqrt,asin,atan2,exp,PI}=Math,G=9.81,TAU=2*PI,near=a=>a-TAU*Math.round(a/TAU);
 // EDGE: how hard the edge holds on a firm piste, m/s2 (19.6 is two g). BITE: how soon the travel follows the board there, a second. BACK: how soon the board lines up again with where he goes. STOP: how hard a board across brakes
-const EDGE=22.4,BITE=9,BACK=2,STOP=10.5,QUICK=2.4;
+const EDGE=22.4,BITE=9,BACK=2,STOP=10.5,QUICK=2.4,FLOOR=[15,24];   // FLOOR: on the floor under a flight loose snow brakes him in full only above the second speed and not at all under the first, m/s: it is flat down there, and nobody shall crawl
 // ACROSS: how far over the board is thrown with the slide key, alone and while steering into it. FAR: farther than this from the fall line nobody can turn: past it lies the way back up the hill
 const ACROSS=[1.50,.82],FAR=1.22;
 // SOFT: so many metres of deep snow lie beside the piste before it is a fall. NET, WALL: how fast one may come against them, m/s across, and still slide along
@@ -51,7 +51,7 @@ export class Carve{
     w=clamp(w+((side-hill*sin(w))/v-k*go)*dt,-1.3,1.3);o.way=w;
     o.skid=clamp(sst(.16,1.05,abs(skew))*sst(1.5,5,v),0,1);if(abs(skew)>.1)o.side=sign(skew);
     // what slows him: the board askew, less of the slope when he goes across it, and the snow he has to push aside, the more the deeper he lies in it (snowkind.js, feel). it also gives a skidding board a wall to lean on. ice hardly brakes at all
-    o.drag=min(N,brake)*z*mix(.5,1,sst(.10,.45,z))+hill*(1-cos(w))+deep.drag-.45*ice+beside*(1.4+.13*v)*sst(2.5,6,v)-gives;
+    o.drag=min(N,brake)*z*mix(.5,1,sst(.10,.45,z))+hill*(1-cos(w))-.45*ice+(deep.drag+beside*(1.4+.13*v)*sst(2.5,6,v))*(drop(g.s)>1?sst(...FLOOR,v):1)-gives;
     return (v*sin(w)-g.vu)/dt}
   // metres beyond what he may ride on, more than .2 is a fall. beside the piste there is deep snow first; what stands there stops him or throws him
   beside(g){this.into='';const o=sign(g.u),t=abs(g.u)-RHW-extra(g.s);if(t<=0){this.stop=0;return-1}const q=stop(g.s,o),out=g.vu*o;

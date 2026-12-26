@@ -20,7 +20,7 @@ const told=(bends,ice,lanes,put,clear)=>{const K=RUN.KINDS;for(const{a,b,o}of be
 // how much ice and how much powder. n makes their outlines ragged, along the course more than across it
 const patch=(q,s,u,n)=>{const x=(s-q[0])/q[2],y=(u-q[1]-.9*sin((s-q[0])/q[2]*1.9))/q[3],r=hypot(x,y);return r>1.7?0:sst(-.10,.14,1-r+.34*n)};
 // the floor of a valley under a flight is ridden by whoever comes down early or lets go of the wing: a lane as wide as three pistes lies packed down its middle, soft snow only at its sides, so that nobody crawls there. LANE: half its width, metres
-const LANE=11.5,valley=(s,u)=>sst(-1.1,1.3,abs(u-1.8*sin(s/47))-LANE-2.6*fbm(s/23+7,u/9+31,3));
+const LANE=20,valley=(s,u)=>sst(-1.1,1.3,abs(u-1.8*sin(s/47))-LANE-2.6*fbm(s/23+7,u/9+31,3));
 const work=(P,s,u,wide)=>{const a=abs(u),D=RUN.drop?.(s)||0,below=flightAt(s)?sst(.25,1.8,D):0,floor_=below?below*valley(s,u):0;if(below>=1)return[0,floor_];if(a>wide+3)return[0,1];
   const n=fbm(s/11,u/3.2+17,3),m=fbm(s/19+40,u/7+sign(u)*9,3);let ice=0,loose=0;for(const q of P.ice)if(abs(s-q[0])<q[2]*1.8)ice=max(ice,patch(q,s,u,n));for(const q of P.tongues)if(abs(s-q[0])<q[2]*1.8)loose=max(loose,patch(q,s,u,m));
   // the lane along the edge: two to three metres, wide inside a bend. at the run-out of the flight, where all is as wide as the valley, it keeps to its edge
