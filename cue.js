@@ -19,8 +19,8 @@ export const trickRows=(g,{how=0,alt=0,said}={})=>{const A=g.air?.big?g.air:null
   const flip=one('down'),turns=[one('left'),one('right')];if(on?.pair){const l=[[turns[0],'left'],[turns[1],'right'],[flip,'down']].filter(q=>on.pair.includes(q[1])).map(q=>q[0]);l.forEach((p,i)=>{p.pale=false;p.name=i===l.length-1?short(on):''})}
   const last=said?.what==='fall'?fallRow(said,how):A?can(g)?pair(sign('wing',how),'Wing',{hot:true}):null:pair(sign('alt',how),alt?'The other tricks':'Hold for others',{now:!!alt});
   return[turns,[flip],[one('up')],...(last?[[last]]:[])]};
-// falling free: how high, and whether to open the wing or to land it like this
-export const fallRow=(said,how=0)=>pair(said.wing&&how<2?sign('wing',how):[],said.name,{hot:said.hot||said.wing,now:said.hot,good:said.good});
+// falling free: how high, and whether to open the wing or to land it like this. only just is said in amber, green is for clean
+export const fallRow=(said,how=0)=>pair(said.wing&&how<2?sign('wing',how):[],said.name,{hot:said.hot||said.wing||said.hard,now:said.hot,good:said.good});
 // ---------- under the wing: what can be tried next stands alone until he knows it (wingkeys.js), then rolls and loops. near the ground there is no beginning a roll or a loop
 export const wingRows=(g,{how=0,said}={})=>{const F=g.wing;if(!F)return[];const k=F.trick?.kind,low=over(g)<LOW+1||F.open<.9,with_=x=>[SIGN.slide[how],SIGN[x][how]];
   return[...(said?.what==='try'?[[pair(said.caps,said.name)]]:[[pair(with_('sides'),'Roll',{now:k==='roll',pale:low&&k!=='roll'})],[pair(with_('ends'),'Loop',{now:k==='loop',pale:low&&k!=='loop'})]]),[pair(SIGN.pull[how],'Climb',{now:F.brake>.5}),pair(SIGN.dive[how],'Dive',{now:F.dive>.5})],[pair(SIGN.wing[how],'Let go',{pale:!!F.trick})]]};

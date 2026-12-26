@@ -10,7 +10,7 @@ import {Jump,perform,TRICKS,SNOW} from './tricks.js';
 import {Balance,touch,over as trips,thrown} from './contact.js';
 import {medium,extra,drop,dip,bed,ROAD} from './world.js';
 import {start,pilot} from './glide.js';
-import {wings,soar,lip,open,spin,spun,plunge,landed,paid} from './wing.js';
+import {wings,soar,lip,open,spin,spun,apart,settle,plunge,landed,paid} from './wing.js';
 import {flightAt,back,tillLip} from './flights.js';
 import {want,gaze,close} from './eyes.js';
 import {fallen} from './film.js';
@@ -370,8 +370,8 @@ export class Ride{
       const b=this.birds;if(b){if(b.age>=0)b.age+=dt;else if(b.s-this.s<max(30,this.v*1.95)&&b.s>this.s-20||b.s-this.s<75&&this.traffic.list.some(q=>q.v>1&&abs(q.s-b.s)<20)){b.age=0;if(abs(b.s-this.s)<60)this.events.push(['birds'])}if(b.age>6||this.s>b.s+30)this.birds=null}
       if(!this.crash){this.cones.step(dt,this);for(const w of this.parts)if(!w.past&&this.s>w.site.at+(w.site.len||9)){w.past=true;const pts=(w.kind==='works'?200:250)*this.link();this.score+=pts;this.passes+=pts;this.events.push(['clear',w.kind,pts])}}else this.cones.step(dt,this)}
     this.mate?.step(dt);this.camera(dt)}
-  // up and down: over a ramp or a bump, off it into the air, and back on the road. y: how high the wheels are over the bare road, vy: how fast that grows. inp.trick: a trick begun in this moment (tricks.js), inp.hold: its key is still down. says whether it ended in a fall
-  lift(dt,inp,s0,u0){const R=this.ramps;if(!R)return false;let A=this.air;const q=R.on(this.s,this.u);const F=drop(this.s),q_=dip(this.s);let h=(q?R.high(this.s,this.u):0)-F;
+  // up and down: over a ramp or a bump, off it into the air, and back on the road. up: how fast the ground itself comes up against the line of the path, as it does on the floor under a flight: from there it is told whether he leaves it and whether he is down again. y: how high the wheels are over the bare road, vy: how fast that grows. inp.trick: a trick begun in this moment (tricks.js), inp.hold: its key is still down. says whether it ended in a fall
+  lift(dt,inp,s0,u0){const R=this.ramps;if(!R)return false;let A=this.air;const q=R.on(this.s,this.u);const F=drop(this.s),q_=dip(this.s),up=q_?-q_*(this.s-s0)/dt:0;let h=(q?R.high(this.s,this.u):0)-F;
     // the side of a ramp is a wall: whoever comes against it from the lane slides along it
     if(q&&!A&&h-this.y>.10&&abs(u0-q.u)>q.w){this.u=q.u+sign(u0-q.u)*(q.w+.02);this.vu*=-.2;this.hit=max(this.hit||0,.3);h=-F}
     const tilt=x=>clamp(Math.atan(x),-.42,.42);
@@ -379,8 +379,8 @@ export class Ride{
     if(q?.kind==='over'&&this.v<14)this.v=min(14,this.v+18*dt);
     if(!A&&RUN.GATES&&brow(this)){this.y+=.09;this.vy=0;this.flung=true}
     if(!A){const free=this.y+this.vy*dt-FALL*dt*dt/2,l=this.lip,was=R.on(s0,u0)||(l&&this.s>l.s&&this.s-l.s-l.len<1.6?l:undefined);if(q)this.lip=q;   // lip: the ramp he was on last. a friend is moved to where he says he is, which may be just past it
-      if(free>h+1e-3&&(this.vy>1.5||this.y-h>.07)){const big=!!was&&!was.little||!!this.flung;this.flung=false;A=this.air=new Jump(1,big,(this.jumps*1.93+this.feel.k.seed*2.1)%6.28);A.list=this.strapped?SNOW:TRICKS;if(was)this.vy=min(this.vy,was.up)+(big&&this.edge?this.edge.push(this,this.vy):0);this.jumps++;if(!this.alone&&big)this.thuds.push(1.5);if(!this.alone)this.events.push(['jump',big])}
-      else{const w=R.slope(this.s,this.u)*this.v;this.vy=q?w:q_?-q_*this.v:0;this.y=h;this.pitch=ease(this.pitch,tilt(q?R.slope(this.s,this.u):q_?-q_:0),30,dt);this.moves.air=max(0,(this.moves.air||0)-dt/.30);return false}}
+      if(free>h+1e-3&&(this.vy-up>1.5||this.y-h+up*dt>.07)){const big=!!was&&!was.little||!!this.flung;this.flung=false;A=this.air=new Jump(1,big,(this.jumps*1.93+this.feel.k.seed*2.1)%6.28);A.list=this.strapped?SNOW:TRICKS;if(was)this.vy=min(this.vy,was.up)+(big&&this.edge?this.edge.push(this,this.vy):0);this.jumps++;if(!this.alone&&big)this.thuds.push(1.5);if(!this.alone)this.events.push(['jump',big])}
+      else{const w=R.slope(this.s,this.u)*this.v;this.vy=q?w:up;this.y=h;this.pitch=ease(this.pitch,tilt(q?R.slope(this.s,this.u):q_?-q_:0),30,dt);this.moves.air=max(0,(this.moves.air||0)-dt/.30);return false}}
     // the road falls away ever more steeply over a crest, and comes up in a dip
     if(RUN.GATES&&this.s>RUN.GATE)this.vy+=falls(this)*dt;
     if(A.free)plunge(this,A,dt);   // he has let go of the wing (wing.js)
@@ -388,11 +388,11 @@ export class Ride{
     const room=A.room||0,left=RUN.GATES&&this.s>RUN.GATE?max(.05,until(this,FALL)-room):(this.vy+sqrt(max(0,this.vy*this.vy+2*FALL*max(0,this.y))))/FALL;A.left=left;if(!A.t)A.T=left;if(inp.trick&&A.press(inp.trick,left))this.took=(this.took||0)+1;if(inp.again)A.on(left);A.step(dt,left,!!inp.hold);{const x=A.grab?.w||0;this.moves.tight=max(.30*x*x*(3-2*x),.88*A.fold)}
     this.moves.air=min(1,(this.moves.air||0)+dt/(A.big?.12:.24));this.pitch=ease(this.pitch,left>.35?.02:0,left>.35?1.3:7,dt);
     // head first into the road, before the wheels are anywhere near it
-    const b=A.body,low=b?this.y-h+.72+.80*(1-(1-cos(b.a))*(1-b.axis[2]**2)):1;if(low<.12&&this.vy<0&&!this.alone){this.spill();return true}
-    if(this.y<=h&&this.vy<0){const hard=-this.vy,l=landed(this,A,A.land());if(l.how===2&&!this.alone){this.spill();return true}
-      this.air=null;this.y=h;this.vy=0;this.feel.thump=hard*(l.how?1.5:1);this.hit=max(this.hit||0,min(.55,hard*.055)*(l.how?1.5:1));this.landed=this.time;if(!this.alone)this.thuds.push(hard*(A.big?1:.45));
-      if(this.fair){if(l.how)this.v*=.93;else if(l.names.length)this.v=min(42,this.v+1.3)}
-      if(!this.alone){if(l.pts&&!this.done){l.pts*=this.link();this.score+=l.pts;this.passes+=l.pts}if(l.how)this.v*=.93;else if(l.names.length)this.v=min(42,this.v+1.3)}
+    const b=A.body,low=b?this.y-h+.72+.80*(1-(1-cos(b.a))*(1-b.axis[2]**2)):1;if(low<.12&&this.vy<up&&!this.alone){this.spill();return true}
+    if(this.y<=h&&(this.vy<up||up&&this.vy<=up+.01)){const hard=max(0,up-this.vy),l=landed(this,A,A.land());if(l.how===2&&!this.alone){this.spill();return true}
+      const was=A.turn&&A.big&&this.ski&&this.turned();this.air=null;this.y=h;this.vy=0;if(was)this.soft=apart(was,this.root(),this.time);this.feel.thump=hard*(l.how?1.5:1);this.hit=max(this.hit||0,min(.55,hard*.055)*(l.how?1.5:1));this.landed=this.time;if(!this.alone)this.thuds.push(hard*(A.big?1:.45));
+      if(this.fair&&!A.free){if(l.how)this.v*=.93;else if(l.names.length)this.v=min(42,this.v+1.3)}
+      if(!this.alone){if(l.pts&&!this.done){l.pts*=this.link();this.score+=l.pts;this.passes+=l.pts}if(A.free);/* what that gives or takes is told in landed */else if(l.how)this.v*=.93;else if(l.names.length)this.v=min(42,this.v+1.3)}
       // a trick landed clean fills the flow, the harder the more
       if(!this.alone&&l.names.length&&!l.how)this.flow?.add(this,min(.34,.08+l.pts/4500)*(RUN.GATES?1.6:1));
       if(!this.alone)this.events.push(['land',{...l,hard}])}
@@ -407,7 +407,7 @@ export class Ride{
   // where its lines meet: over the place his feet are reckoned at. this point goes its even way, and he swings under it
   hold_(){const r=this.root();return[r.P[0],r.P[1],r.P[2]+HANG*(RIDERS[this.who]||RIDERS.me).size[2]]}
   // lets go of it
-  drop_(){const air=!!this.wing,at=this.canopy(),was=air?this.hung():this.root(),p=this.path.at(this.s),h=p.h+this.slip;if(at)this.shed={...at,t:0,s:this.s,u:this.u,was:{f:was.f,up:was.up},v:[sin(h)*this.v*.92,cos(h)*this.v*.92,-p.g*this.v+4],plain:!air};this.kite=null;if(air)this.wing=this.edge=null}
+  drop_(){const air=!!this.wing,at=this.canopy(),was=air?this.hung():this.root(),p=this.path.at(this.s),h=p.h+this.slip;if(at)this.shed={...at,t:0,s:this.s,u:this.u,was:{f:was.f,up:was.up},v:[sin(h)*this.v*.92,cos(h)*this.v*.92,-p.g*this.v+4],plain:!air};this.kite=null;if(air){this.wing=this.edge=null;this.soft=apart(was,this.root(),this.time)}}
   // the wing without him: the air stops it at once, it goes up a little, falls over backwards, crumples, and lies in the snow
   adrift(dt){const q=this.shed,k=1-Math.exp(-dt*2.4);q.v[0]-=q.v[0]*k;q.v[1]-=q.v[1]*k;q.v[2]+=(-2.5-q.v[2])*(1-Math.exp(-dt*(q.t<.35?1.2:3)));const was=q.P;q.P=q.P.map((x,i)=>x+q.v[i]*dt);q.s+=Math.hypot(q.v[0],q.v[1])*dt;{const p=this.path.at(q.s),g=p.g+drop(q.s+.5)-drop(q.s-.5);q.floor=p.z-drop(q.s);q.fall=[-g*sin(p.h),-g*cos(p.h)]}if(q.P[2]<q.floor+.15)q.P[2]=q.floor+.15;
     // it tips back over its tail and a little to one side
@@ -415,8 +415,8 @@ export class Ride{
   // three directions in the air: heading as he goes, tipped to the right by b, nose up by a
   airy(b,a){const h=this.path.at(this.s).h+this.slip,R=[cos(h),-sin(h),0],f=[sin(h)*cos(a),cos(h)*cos(a),sin(a)],u=cross(R,f);return{f,r:sub(mul(R,cos(b)),mul(u,sin(b))),up:add(mul(u,cos(b)),mul(R,sin(b)))}}
   // he hangs under it and swings after it, feet and board with him
-  hung(){const F=this.wing,q=this.kite||this.shed,r=this.root(),k=F?sst(.05,2.2,this.y+drop(this.s)):0,a=F?this.airy(F.roll*k,(F.nod*sst(1.6,2.6,F.t)+curve(NOD,F.t)*(F.quick?.3:1))*k):q.was,w=F?sst(.02,.45,F.age):1-sst(0,.3,q.t),b=F?.was||r;if(F?.was)r.P=add(r.P,mul(F.was.d,1-w));   // was: how he hung in the air before he opened it
-    const f=nrm(add(mul(b.f,1-w),mul(a.f,w))),up0=add(mul(b.up,1-w),mul(a.up,w)),R=nrm(cross(f,up0)),up=cross(R,f),z=HANG*(RIDERS[this.who]||RIDERS.me).size[2],P=F?add(r.P,mul(sub([0,0,z],mul(up,z)),w*k)):r.P;return spun({...r,P,r:R,f,up,m:new Float32Array([...R,0,...f,0,...up,0,...P,1])},spin(this))}   // and all of it turns over in a roll or a loop
+  hung(){const F=this.wing,r=this.root(),k=sst(.05,2.2,this.y+drop(this.s)),a=this.airy(F.roll*k,(F.nod*sst(1.6,2.6,F.t)+curve(NOD,F.t)*(F.quick?.3:1))*k),w=sst(.02,.45,F.age),b=F.was||r;if(F.was)r.P=add(r.P,mul(F.was.d,1-w));   // was: how he hung in the air before he opened it
+    const f=nrm(add(mul(b.f,1-w),mul(a.f,w))),up0=add(mul(b.up,1-w),mul(a.up,w)),R=nrm(cross(f,up0)),up=cross(R,f),z=HANG*(RIDERS[this.who]||RIDERS.me).size[2],P=add(r.P,mul(sub([0,0,z],mul(up,z)),w*k));return spun({...r,P,r:R,f,up,m:new Float32Array([...R,0,...f,0,...up,0,...P,1])},spin(this))}   // and all of it turns over in a roll or a loop
   // on snow: the board has no wheels there
   get ski(){return!!RUN.GATE&&this.s>RUN.GATE+5}
   // the boots are in the bindings, or will be before he is down again: from the ramp at the gate on (board.js, tricks.js)
@@ -514,7 +514,8 @@ export class Ride{
   // the three directions stand exactly at right angles. a fall keeps this frame while the body slides on, and half a degree off had put him 30 cm into the bank after 40 m
   root(){const p=this.path.at(this.s),P=place(this.path,this.s,this.u,bed(this.s,this.u)+this.y+bank(this)),o=this.slip+(this.edge?this.edge.aside(this):0),h=p.h+o,f=nrm([sin(h),cos(h),Math.tan(this.pitch)-p.g*cos(o)]),up=nrm(cross(nrm([cos(h),-sin(h),p.g*sin(o)]),f)),r=cross(f,up);return{P,r,f,up,s:this.s,u:this.u,...(this.edge?{yaw:o}:{}),m:this.fall?this.fall.root.m:new Float32Array([...r,0,...f,0,...up,0,...P,1])}}
   // the same with the turns he makes in the air: all of him and the board, about the middle of his body
-  turned(){if(this.wing||this.kite?.t<.3||this.shed?.t<.3&&!this.shed.plain&&(!this.air||this.air.free))return this.hung();const r=this.root(),b=this.air?.body,e=this.air?.big&&this.feel.whole(this.moves.air||0,this.air.left||0);return e?tipped(b?this.rolled(r,b):r,e):b?this.rolled(r,b):r}
+  // just off the wing he still hangs as he did under it, and comes over from there, whatever he has begun by then (settle)
+  turned(){if(this.wing)return this.hung();const r=this.root(),b=this.air?.body,e=this.air?.big&&this.feel.whole(this.moves.air||0,this.air.left||0);return settle(e?tipped(b?this.rolled(r,b):r,e):b?this.rolled(r,b):r,this)}
   rolled(r,b){const x=mul(r.r,b.axis[0]),y=mul(r.f,b.axis[1]),z=mul(r.up,b.axis[2]),n=nrm(add(add(x,y),z)),c=cos(b.a),s=sin(b.a),go=v=>add(add(mul(v,c),mul(cross(n,v),s)),mul(n,dot(n,v)*(1-c))),M=add(r.P,mul(r.up,WAIST)),P=sub(M,go(mul(r.up,WAIST))),R=go(r.r),f=go(r.f),up=go(r.up);return{...r,P,r:R,f,up,m:new Float32Array([...R,0,...f,0,...up,0,...P,1])}}
   // on a steep road a camera that looks at the rider looks down the hill, the horizon leaves the picture and the road seems flat. it is turned back up by most of the slope,
   // so that the rider stands low in the picture and the road falls away under the horizon

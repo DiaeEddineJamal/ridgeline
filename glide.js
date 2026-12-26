@@ -7,24 +7,24 @@ const {sin,cos,tan,abs,sign,min,max,sqrt,hypot,atan,atan2,asin,exp,PI}=Math;
 export const G=9.81;const OPEN=[.55,1.5],TRIM=22,LEAN=[1.95,1.1],FALL=[.025,.14,4,40],STALL=[10,17,-.6],DRAG=.0043,STORM=[33,47,1.2],THIN=[5,3.4,12,26];   // LEAN: how hard it turns at most, in g, and in a dive. FALL: how much steeper than the slope it sinks, low and high over it. THIN: under so many metres the ground pushes it on, how hard, and between which speeds that comes
 const ease=(x,to,r,dt)=>to+(x-to)*exp(-r*dt);
 // SWING: whoever steers over to the other side while he still hangs out to the first one swings up higher each time: how soon and how late that may come, seconds, how far out he has to be, radians, and how much more each time brings
-// SPIRAL: turns round and round in a steep dive: how fast round (radians a second), how fast through the air, how steep down (radians), how far it leans. one turn costs some 21 m (TURN)
+// SPIRAL: turns round and round in a steep dive: how fast round (radians a second), how fast through the air, how steep down (radians) with room below and from low down, how far it leans, how fast he turns back out of one that has hardly begun. one turn costs some 21 m (TURN), a flat one half of that. RING: from so high up there is one, metres. he has dived a little by then: it is some 15 m where the keys go down
 // STALL: held back too long the wing stops flying: slower than this, m/s, pulled for so long, and only so high over the ground
-const SWING=[.5,2.7,.80,.36],SPIRAL={round:2.35,fast:26,steep:-.30,lean:1.30},STALLS=[15.5,1.9,20];export const TURN=22;
+const SWING=[.5,2.7,.80,.36],SPIRAL={round:2.35,fast:26,steep:-.30,flat:-.08,lean:1.30,back:3.1},STALLS=[15.5,1.9,20];export const TURN=22,RING=10.5;
 const ways=a=>a-2*PI*Math.round(a/2/PI);
 // steering over to the other side: whether that fits the swing. F.swung says it to wing.js, F.sw is how high he swings by now, 0 to 1
 const swings=(F,steer,h,dt)=>{const st=abs(steer)>.5?sign(steer):0;F.gap=(F.gap||0)+dt;F.peak=max(F.peak||0,F.bank*(F.side||0));
   if(st&&st!==F.side){const right=!!F.side&&F.peak>SWING[2]&&F.gap>SWING[0]&&F.gap<SWING[1]&&!F.trick&&h>7;if(F.side)F.swung={peak:F.peak,ok:right};F.sw=right?min(1,(F.sw||0)+SWING[3]):0;F.side=st;F.gap=F.peak=0}
   else if(F.gap>SWING[1]||F.trick||h<5)F.sw=ease(F.sw||0,0,2.5,dt);return F.sw||0};
-// round and round. H: {way, a: how far round, radians, rate, n: whole turns, out: he comes out of it when he next looks down the valley}
-const spiral=(r,dt,p)=>{const F=r.wing,H=F.helix,Q=SPIRAL;H.rate=ease(H.rate,Q.round,2.6,dt);H.a+=H.rate*dt;H.t+=dt;F.psi=ways(H.a*H.way);const low=over(r)<TURN*1.3,end=2*PI*(H.n+1),soft=H.out||low?1-sst(end-1.3,end-.1,H.a):1;
-  F.V=ease(hypot(r.v,F.w),Q.fast,.9,dt);H.g=ease(H.g,mix(-.16,Q.steep,soft),2.6,dt);const out=F.V*cos(H.g),R=out/Q.round;F.w=F.V*sin(H.g);r.v=out;r.vu=out*sin(F.psi);
-  F.bank_+=((H.way*Q.lean*mix(.35,1,soft)-F.bank)*70-F.bank_*15)*dt;F.bank+=F.bank_*dt;F.load=ease(F.load,mix(1.4,min(4.4,hypot(1,out*H.rate/G)),min(1,H.t/.8)),6,dt);
+// round and round. H: {way, a: how far round, radians, rate, n: whole turns, steep, out: he comes out of it when he next looks down the valley, and hurries to get there, back: he turns back the way he came, over: and swings on to the other side}
+const spiral=(r,dt,p)=>{const F=r.wing,H=F.helix,Q=SPIRAL;const from=2*PI*H.n,end=from+2*PI;H.rate=ease(H.rate,H.back?-min(Q.back,.5+3.4*(H.a-from)):Q.round*(H.out?1.5:1),H.back?7:2.6,dt);H.a+=H.rate*dt;H.t+=dt;F.psi=ways(H.a*H.way);const low=over(r)<TURN*1.3,soft=H.soft=ease(H.soft??1,H.back?sst(.1,1.3,H.a-from):H.out||low?1-sst(end-1.3,end-.1,H.a):1,12,dt),on=soft*sst(0,.5,H.t);
+  F.V=ease(hypot(r.v,F.w),Q.fast,.9,dt);H.g=ease(H.g,mix(max(-.16,H.steep),H.steep,soft),2.6,dt);const out=F.V*cos(H.g),R=out/Q.round;F.w=F.V*sin(H.g);r.v=out;r.vu=out*sin(F.psi);r.vu*=H.back?sst(-1,8,room(r.s)-r.u*sign(r.vu)):sst(-.6,3,room(r.s)-r.u*sign(r.vu));   // far to the side he is held softly
+  F.bank_+=((H.way*Q.lean*(H.back?-.6*soft:mix(.35,1,soft))-F.bank)*70-F.bank_*15)*dt;F.bank+=F.bank_*dt;F.load=ease(F.load,mix(1.4,min(4.4,hypot(1,out*H.rate/G)),min(1,H.t/.8)),6,dt);
   // the middle of his circle stays over the valley, and goes along down it
-  const mid=r.u+H.way*R*cos(F.psi),far=max(0,room(r.s)-R-1);r.u+=clamp((clamp(mid,-far,far)-mid)*.9,-7,7)*dt;r.s+=5.5*dt;
-  if(H.a>=end-.10){F.round=++H.n;if(H.out||low){F.helix=null;F.side=0;F.sw=0;F.push=1;r.vu=0;F.psi=0}}};
-export const twist=(r,way)=>{const F=r.wing,a=(F.psi||0)*way;F.helix={way,a,g:atan2(F.w,r.v),rate:.5,n:0,t:0,out:false};F.sw=0;F.round=0};
-// he wants out of it, or has to: at the end of the turn he is in
-export const untwist=F=>{if(F.helix)F.helix.out=true};
+  const mid=r.u+H.way*R*cos(F.psi),far=max(0,room(r.s)-R-1);r.u+=clamp((clamp(mid,-far,far)-mid)*.9,-7,7)*on*dt;r.s+=5.5*on*dt;
+  const free=()=>{F.helix=null;F.push=1;F.sw=0;Object.assign(F,H.over?{side:H.way,peak:SWING[2]+.45,gap:SWING[0]+.1}:{side:0})};if(H.back){if(H.a<from+.06)free()}else if(H.a>=end-.10){F.round=++H.n;if(H.out||low)free()}};
+export const twist=(r,way)=>{const F=r.wing,a=(F.psi||0)*way;F.helix={way,a,g:atan2(F.w,r.v),rate:.5,n:0,t:0,steep:mix(SPIRAL.flat,SPIRAL.steep,sst(RING,TURN*1.35,over(r))),out:false};F.sw=0;F.round=0};
+// he wants out of it, or has to. hardly begun he turns back the short way, else he hurries round to the end of the turn he is in. other: he steers over to the other side, that is quicker still and swings him out there. again: he wants it after all
+export const untwist=(F,other)=>{const H=F.helix;if(!H)return;H.over=!!other;if(H.back||H.out&&!other)return;const x=H.a-2*PI*H.n;if(x<(other?PI:H.n?.9:2.1))H.back=true;else H.out=true},again=F=>{const H=F.helix;if(H?.back||H?.out)H.back=H.out=H.over=false};
 // t: the clock of the opening, seconds since the edge (sail.js WHEN, hang.js WAY). open: how much it carries, open0: how much of it is seen. roll, nod: how he hangs under it, nose: how it stands in the air. age: seconds since he opened it. size: 1 the full wing, smaller the one for a jump
 // quick: opened in a jump: it is out of its bag at once, and its clock runs faster until it flies
 export const start=(v,w,t=0,quick=false)=>({t:quick?.36:t,w,bank:0,bank_:0,dive:0,brake:0,open:t>OPEN[1]?1:0,open0:t>OPEN[1]?1:0,roll:0,nod:0,nose:atan2(w,v)*.5,load:t>OPEN[1]?1:0,age:t,quick,fast:quick?2.6:1,size:quick?.80:1,psi:0,push:0,trick:null,spin:0,count:0,names:[],pts:0,big:!quick});
