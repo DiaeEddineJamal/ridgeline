@@ -392,7 +392,7 @@ export class Ride{
       if(this.fair){if(l.how)this.v*=.93;else if(l.names.length)this.v=min(42,this.v+1.3)}
       if(!this.alone){if(l.pts&&!this.done){l.pts*=this.link();this.score+=l.pts;this.passes+=l.pts}if(l.how)this.v*=.93;else if(l.names.length)this.v=min(42,this.v+1.3)}
       // a trick landed clean fills the flow, the harder the more
-      if(!this.alone&&l.names.length&&!l.how)this.flow?.add(this,min(.34,.08+l.pts/4500));
+      if(!this.alone&&l.names.length&&!l.how)this.flow?.add(this,min(.34,.08+l.pts/4500)*(RUN.GATES?1.6:1));
       if(!this.alone)this.events.push(['land',{...l,hard}])}
     return false}
   // over the lip: from here on only the air holds him (wing.js)

@@ -26,7 +26,7 @@ export class Race{
     while(m&&this.j<l.length&&m.s>=l[this.j].to){this.him[this.j]=m.done&&this.j===l.length-1?m.done.t:g.time-(m.s-l[this.j].to)/max(3,m.v);this.j++}
     // how far one flight carries him, over a cliff or off a jump
     if(g.wing||g.air?.big)this.off??=g.s;else if(this.off!==null){if(!g.crash)this.flight=max(this.flight,g.s-this.off);this.off=null}
-    if(this.i>=l.length||g.s<l[this.i].to||g.crash)return null;const i=this.i++,q=l[i],t=g.done&&i===l.length-1?g.done.t:g.time-(g.s-q.to)/max(3,g.v),sec=t-(this.at[i-1]??0);this.at[i]=t;this.sec[i]=sec;
+    if(this.i>=l.length||g.s<l[this.i].to||g.crash||this.i===l.length-1&&!g.done)return null;const i=this.i++,q=l[i],t=g.done&&i===l.length-1?g.done.t:g.time-(g.s-q.to)/max(3,g.v),sec=t-(this.at[i-1]??0);this.at[i]=t;this.sec[i]=sec;
     const first=!(this.best[i]<=sec);if(first)this.new[i]=sec;const M=medal(sec,this.row?.each[i]);
     return{i,word:q.word,t,sec,medal:M,first:first&&this.best[i]!==undefined,part:this.best[i]===undefined?undefined:sec-this.best[i],best:this.run[i]===undefined?undefined:t-this.run[i],him:m?this.him[i]!==undefined?t-this.him[i]:-(g.s-m.s)/max(8,m.v):undefined,last:i===l.length-1}}
   // the best trick of the ride: the landing that paid most
