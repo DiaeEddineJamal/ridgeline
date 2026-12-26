@@ -799,8 +799,7 @@ fn seaHQ(o:VO,V:vec3f,L:vec3f,E:vec3f,d:f32,P:vec2f,t:f32)->FO{var fo:FO;
   let w=exp(-de*(.5+.5/down)*vec3f(.34,.085,.075));var bed=mix(vec3f(.150,.125,.085),vec3f(.045,.050,.034),smoothstep(.42,.62,vn2(Pb*.055)+.25*hi-.1));
   let clear_=smoothstep(.70,.18,fp)*smoothstep(.15,1.1,de)*exp(-de*.16)*sunny;if(clear_>.01){let q=Pb*.78+.62*vec2f(vn2(Pb*.31+t*.11),vn2(Pb*.27-t*.09));bed*=1.+clear_*(2.6*threads(q,t*.9)-.45);}body+=(bed*w+vec3f(.010,.052,.050)*(1.-w.x)*w.z)*day*.40;}
  let toSun=pow(sat(dot(-V,L)*.5+.5),4.);body+=vec3f(.006,.040,.029)*E*sunny*toSun*smoothstep(.05,1.1,hi+up_*.7)*(.35+.65*sat(1.-nv*1.5))*select(1.,.10+.9*smoothstep(.02,.22,dot(sl,-L.xy)/max(length(L.xy),.05)),SEAF);
- var sk0=skyIn(R,sg);if(F.mirK.x>.003){let g=glassy(o.w,R,sg*1.15);let k=g.w*F.mirK.x;sk0=mix(sk0,g.rgb,k);mir=mix(mir,1.,k);} // what really stands there (mirror.js)
-let sk_=mix(vec3f(.030,.031,.034),mix(sk0,vec3f(lum3(sk0)),.16)*vec3f(.80,.87,.88),mix(1.,mir,.86));
+ let sk0=skyIn(R,sg);let sk_=mix(vec3f(.030,.031,.034),mix(sk0,vec3f(lum3(sk0)),.16)*vec3f(.80,.87,.88),mix(1.,mir,.86));
  var c=mix(body,sk_,fr)+sunSpec(N,V,L,sqrt(sqrt(ms*2.)),vec3f(.02))*E*o.l.w*.9*sunny;c*=1.+1.6*F.sunE.w*smoothstep(.02,.2,V.z);
  let far=sat(d/2600.);var foam=0.;
  if(SEAF){ // white where the water has folded over, torn into lace as it ages. far off it is a share of white

@@ -26,7 +26,7 @@ const DESK={
 DESK.medium.bounce={slices:1,steps:5,light:false,touch:0};
 DESK.high.bounce={slices:1,steps:10,light:true,touch:9};
 DESK.ultra.bounce={slices:1,steps:13,light:true,touch:14};
-DESK.medium.glass={size:.25,water:false};DESK.high.glass={size:.36};DESK.ultra.glass={size:.5};
+DESK.medium.glass={size:.25,water:false};DESK.high.glass={size:.36};DESK.ultra.glass={size:.44};
 DESK.high.calm=DESK.ultra.calm=true;   // thin things hold still (calm.js)
 for(const l of Object.values(DESK))if(l.bounce)l.corners=false;
 // a phone: a small screen with very fine dots, little memory, and a chip that gets warm. textures of trees, cliffs and props at half their width (all the screen can show), those of the road and the riders in full. the picture is built up to nearly the dots of the screen
