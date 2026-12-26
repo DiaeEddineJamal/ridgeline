@@ -8,7 +8,7 @@ import {KINDS as SKIES,choice as sky_,choose as skyTo} from './weather.js';
 import {CREDITS} from './credits.js';
 import {ROADS,keyOf,opened,saved,go} from './roads.js';
 import {part,keepPart} from './roads.js';
-import {Race,parts,shape,rows as medalRows,COLOURS,medal} from './race.js';
+import {Race,parts as cutUp,shape,rows as medalRows,COLOURS,medal} from './race.js';
 import {Way,Gain,splitLine,medalLine,partsList} from './race-show.js';
 import {Tape,Ghost} from './ghost.js';
 import {Cue,HELP,SIGN as CAPS,level as howMuch,trickRows,wingRows,kiteRows} from './cue.js';
@@ -93,7 +93,7 @@ export async function play({level,frame,stats,D,cv,say,Q,setSize,cut,move,ts,lig
   // ---------- the menu. while it is open on the first page the two of them ride on behind it, without end
   const far=m=>`${num(Math.round(m))} m`,kept_=n=>n===RUN.name?top:saved(n),called=n=>ROADS.find(r=>r.name===n).word,cap=t=>t[0].toUpperCase()+t.slice(1),isOpen=n=>opened().some(r=>r.name===n),ends=n=>!!ROADS.find(r=>r.name===n)?.ends,about_=n=>ROADS.find(r=>r.name===n)?.about;let where=RUN.name;
   // ---------- the race on a run that has parts (race.js): their times, their bests and medals, and the best ride as a ghost (ghost.js). chase: he races his own best run and nobody else
-  const PARTS_=parts(RUN,START[0],FINISH),SHAPE_=shape(PARTS_),race=new Race(PARTS_,medalRows(RUN.name,PARTS_),window.HANDS?null:part(RUN.name,'parts',SHAPE_)),tape=new Tape();let ghost=null,chase=false,ghostOn=true;try{ghostOn=localStorage.getItem('low-sun-ghost')!=='0'}catch(e){}
+  const PARTS_=cutUp(RUN,START[0],FINISH),SHAPE_=shape(PARTS_),race=new Race(PARTS_,medalRows(RUN.name,PARTS_),window.HANDS?null:part(RUN.name,'parts',SHAPE_)),tape=new Tape();let ghost=null,chase=false,ghostOn=true;try{ghostOn=localStorage.getItem('low-sun-ghost')!=='0'}catch(e){}
   const wake=()=>{ghost=PARTS_.length&&!window.HANDS?new Ghost(g,part(RUN.name,'ghost',SHAPE_)):null;if(!ghost?.on)ghost=null};wake();const haunts=()=>!!ghost&&mine&&!room&&(ghostOn||chase);
   // the time of day the road was loaded with. another one is loaded like another road
   let LIT=hour();const start=(m,n=RUN.name,alone_=false)=>{leave();chase=alone_;if(n!==RUN.name||phone&&hour()!==LIT){try{sessionStorage.setItem('low-sun-start',m)}catch(e){}go(n);return}mode=m;mine=true;paused=false;M.close();snd.rest(false);snd.wake();restart()};

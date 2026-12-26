@@ -142,7 +142,8 @@ fn chuteP(n:u32,u:f32,c:f32)->vec3f{let S=SL[n];let H=S.h[6].xyz;let z=normalize
 @vertex fn vsCord(v:VI,@builtin(instance_index) n:u32)->VO{let S=SL[n];let top=vec4f(v.n,0.);let way=v.a;let k=v.p.x;let A=laid(n,sailV(n,cordAt(k,top,way,S)),0.,0.);let B=sailV(n,cordAt(k+.02,top,way,S))-sailV(n,cordAt(k-.02,top,way,S));
  let eye=F.cam.xyz-A;let d=length(eye);let side=normalize(cross(B,eye)+vec3f(1e-6));let wide=select(select(select(select(.0011,.0013,way.z>2.5),.014,way.z>3.5),.005,way.z>4.5),.0085,way.z>5.5);let px=d*F.cR.w*.62;let w=max(wide,px);
  var o=fin(A+side*v.p.y*w,normalize(eye/d+side*v.p.y*.8),vec4f(k,v.p.y,way.z,top.y),vec3f(f32(n),wide/w,1.),vec4f(vec3f(up0()),1.));o.q=F.vpP*vec4f(sailV0(n,cordAt(k,top,way,S))+side*v.p.y*w,1.);if(S.d.z>.5&&(way.z<4.5||way.z>5.5)){o.p=vec4f(0.,0.,2.,1.);}return o;}
-fn gone(o:VO)->bool{let d=distance(F.cam.xyz,o.w);if(SL[u32(o.sd.x+.5)].col[0].w<.5){return d<select(.13,.62,abs(o.a.z-4.)<.1&&o.a.w<1.5);}let e=mix(1.7,3.4,SL[u32(o.sd.x+.5)].col[2].w);return d<e&&smoothstep(.35*e,e,d)<noiseT(o.p.xy);}
+fn gone(o:VO)->bool{let d=distance(F.cam.xyz,o.w);let g_=SL[u32(o.sd.x+.5)].col[0].w;if(g_>.2&&g_<.3&&noiseT(o.p.xy)<.52){return true;}   // the wing of the ghost is see-through as he is (ghost.js)
+ if(SL[u32(o.sd.x+.5)].col[0].w<.5){return d<select(.13,.62,abs(o.a.z-4.)<.1&&o.a.w<1.5);}let e=mix(1.7,3.4,SL[u32(o.sd.x+.5)].col[2].w);return d<e&&smoothstep(.35*e,e,d)<noiseT(o.p.xy);}
 // the pattern: a broad band swept back toward the tips, with a pale edge, and a low sun over the middle, below. x: metres across, y: metres from the nose
 // e, f: how much of it one dot covers
 fn dye(n:u32,u:f32,c:f32,top:bool,e:f32,f:f32)->vec3f{let S=SL[n];let x=c+.34*abs(u);var k=mix(S.col[0].rgb,S.col[1].rgb,smoothstep(.40-e,.40+e,x)*smoothstep(.62+e,.62-e,x));k=mix(k,S.col[2].rgb,smoothstep(.62-e,.62+e,x)*smoothstep(.72+e,.72-e,x));
