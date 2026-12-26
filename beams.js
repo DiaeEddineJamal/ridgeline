@@ -24,8 +24,8 @@ fn lampAir(p:vec3f,ax:vec3f,wide:f32,dir:vec3f,far:f32,j:f32,n:i32)->f32{let v=p
  for(var i=0;i<n;i++){let t=t0+h*tan(mix(a,b,(f32(i)+j)/f32(n)));let w=F.cam.xyz+dir*t-p;let l=length(w)+.05;let c=dot(w,ax)/l;s+=smoothstep(wide,mix(wide,1.,.7),c)*(.35+hg(dot(w,-dir)/l,.45)*3.)*exp(-l*.035);}return s*(b-a)/h/f32(n);}
 fn lampsAir(dir:vec3f,far:f32,j:f32)->vec3f{var o=vec3f(0.);
  for(var i=0;i<3;i++){let a=F.carA[i];if(a.z<-9e3||distance(a.xyz,F.cam.xyz)>170.){continue;}let g=-F.carC[i].w;let fw=vec3f(sin(a.w),cos(a.w),g);let up=vec3f(0.,0.,.70);let r=vec3f(fw.y,-fw.x,0.);let ax=normalize(fw+vec3f(0.,0.,-.03));
-  for(var k=0;k<2;k++){let s=f32(k)*2.-1.;o+=vec3f(1.,.92,.78)*1.7*lampAir(a.xyz+fw*2.45+r*.61*s+up,ax,.93,dir,far,j,select(4,9,distance(a.xyz,F.cam.xyz)<60.));}
-  o+=vec3f(1.,.05,.02)*.07*lampAir(a.xyz-fw*2.45+up,-fw,-.2,dir,far,j,2)*select(1.,2.4,F.carC[i].x>1.5);}
+  for(var k=0;k<2;k++){let s=f32(k)*2.-1.;o+=vec3f(1.,.92,.78)*.95*lampAir(a.xyz+fw*2.45+r*.61*s+up,ax,.93,dir,far,j,select(4,9,distance(a.xyz,F.cam.xyz)<60.));}
+  o+=vec3f(1.,.05,.02)*.045*lampAir(a.xyz-fw*2.45+up,-fw,-.2,dir,far,j,2)*select(1.,2.4,F.carC[i].x>1.5);}
  for(var i=0;i<${LAMPS};i++){let l=Y.lamp[i];if(l.w>0.){o+=vec3f(1.,.68,.38)*1.5*l.w*lampAir(l.xyz,vec3f(0.,0.,-1.),.25,dir,far,j,3);}}return o;}
 // beams as the eye knows them: from the sun outward through every gap in crowns and ridges, dark where something stands before it. asked of the picture itself, an eighth of its size, along the way from each dot to the sun
 // it does not matter how far off a dot is, so there is nothing to tremble at the rims of leaves. x: how much of the way is open sky, y: how far the sun can be told to be in the picture at all
