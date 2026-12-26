@@ -14,6 +14,7 @@
 //   bounce         light thrown from thing to thing and the fine shade of the sun, found in the picture (bounce.js). it takes the place of the shade in corners
 //   woods, lush     up to how many metres the woods on the slopes are real trees and not pictures of them, how much more grass and undergrowth stands beside the road, and wild: on the land beyond that (wild.js; runs with WOODS)
 //   rain, mirror    how many drops fall, and whether a wet road mirrors what stands beside it
+//   glass           what stands mirrored in water, ice and a wet road (mirror.js): size of that picture as a share of this one, water: false for ice only
 //   lite            the ground plain: its colour from above and one grain over it (real.js)
 //   sea             water whose waves meet and break, with the clouds mirrored in it (shaders.js: seaHQ)
 import {phone,ios} from './phone.js';
@@ -25,6 +26,7 @@ const DESK={
 DESK.medium.bounce={slices:1,steps:5,light:false,touch:0};
 DESK.high.bounce={slices:1,steps:10,light:true,touch:9};
 DESK.ultra.bounce={slices:1,steps:13,light:true,touch:14};
+DESK.medium.glass={size:.25,water:false};DESK.high.glass={size:.36};DESK.ultra.glass={size:.5};
 DESK.high.calm=DESK.ultra.calm=true;   // thin things hold still (calm.js)
 for(const l of Object.values(DESK))if(l.bounce)l.corners=false;
 // a phone: a small screen with very fine dots, little memory, and a chip that gets warm. textures of trees, cliffs and props at half their width (all the screen can show), those of the road and the riders in full. the picture is built up to nearly the dots of the screen
