@@ -31,7 +31,7 @@ export const lensed=(s,q)=>{if(!q)return s;const cut=(a,b,t)=>{const i=s.indexOf
   const bind='\n@group(0) @binding(8) var flare_:texture_2d<f32>;';
   if(q.div>2){cut('  var gh=vec3f(0.);','c+=E*gh*vz;}','}\n c+=textureSampleLevel(flare_,s,uv,0.).rgb;');return s+bind}
   // a drop on the glass catches the light on the side that looks to it
-  cut('if(o.sn.z>0.){// rays','c+=E*gh*vz;}',`let fl_=textureSampleLevel(flare_,s,uv,0.);c+=fl_.rgb;${s.includes('let wet_=')?`if(wet_.w>.001&&fl_.a>0.){let w_=-wet_.xy*vec2f(as_,1.);let t_=(o.sn.xy-uv)*vec2f(as_,1.);let h_=dot(w_,t_)/max(length(w_)*length(t_),1e-6);let tn_=textureSampleLevel(lo,s,uv,0.).rgb;c+=mix(vec3f(1.),tn_/max(lum(tn_),1e-5),.6)*fl_.a*min(wet_.w*10.,1.)*(.16+.84*smoothstep(.1,.95,h_));}`:''}`);
+  cut('if(o.sn.z>0.){// rays','c+=E*gh*vz;}',`let fl_=textureSampleLevel(flare_,s,uv,0.);c+=fl_.rgb;${s.includes('let wet_=')?`if(wet_.w>.001&&fl_.a>0.){let w_=-wet_.xy*vec2f(as_,1.);let t_=(o.sn.xy-uv)*vec2f(as_,1.);let h_=dot(w_,t_)/max(length(w_)*length(t_),1e-6);let tn_=textureSampleLevel(lo,s,uv,0.).rgb;c+=mix(vec3f(1.),tn_/max(lum(tn_),1e-5),.6)*fl_.a*min(wet_.w*10.,1.)*(.10+.55*smoothstep(-.2,.9,h_)+1.6*pow(max(h_,0.),14.)*smoothstep(.2,.9,length(w_)*30.));}`:''}`);
   return s+bind};
 // ---------- the picture of the lens
 const code=(q,wide)=>{const G=GHOSTS.slice(0,q.ghosts),n=G.length,own=GHOSTS.map((g,i)=>[g,i]).filter(([g,i])=>i<n&&g.r[1]<.35&&Math.abs(g.k[1]-1)>.2).slice(0,q.own).map(x=>x[1]);return wide+/*wgsl*/`
@@ -69,13 +69,15 @@ struct V{@builtin(position) p:vec4f,@location(0) g:vec2f,@location(1) @interpola
  if(sun){let night=smoothstep(.15,1.,F.wx[3].y);col=F.sunE.rgb*mix(1.,.035,night);let g=Q.a.x*Q.b.y*pow(1.-min(F.wx[1].x,1.),1.5)*mix(1.,.55,night);
   if(j<N){pw=g*see.x*inn*off*(1.-Q.a.y)+g*see.x*inn*off*Q.a.y*Q.a.z*select(0.,.5,GH[min(j,N-1)].r.y>.45);}
   else{what=j-N+1;if(what==1){pw=select(0.,1.,see.y>.003)*(1.-smoothstep(.49,.55,e));}else if(what==2){pw=g*see.x*inn*off*(1.-Q.a.y);}else{pw=g*see.x*(1.-smoothstep(.8,1.15,e));}}
-  o.h=vec4f(e,see.y,g,night);}
+  // drops on the glass (air.js) gather whatever sun comes through between the clouds, so how thick those are is left out here: its light is fainter by as much already
+  let dew=Q.a.x*see.x*(1.-smoothstep(.55,.95,e))*mix(1.,.6,night);if(what==3){pw=max(pw,select(0.,.0016,dew>.01));}
+  o.h=vec4f(e,see.y,dew,night);}
  else{// lamps are as bright as the picture shows them, whatever it is exposed for
   let ex=max(F.cam.w*textureLoad(eye,vec2i(0),0).x,1e-6);let l=Q.at[li-1];col=Q.col[li-1].rgb/ex;pw=l.w*see.x*inn*mix(.35,1.,Q.a.x)*Q.a.x;what=select(0,1,j==OWN);if(what==0){j=array<i32,${Math.max(own.length,1)}>(${own.length?own:0})[j];pw*=off*(1.-Q.a.y);}o.h=vec4f(e,see.y,1.,1.);}
  if(!(pw>.0015)){return o;}
  var at=vec2f(0.);var r=vec2f(as_,1.);
  if(what==0){let g=GH[j];at=g.k.y*p*long_;r=vec2f(max(g.r.x,max(g.r.y,g.r.z))*1.16+abs(g.k.x-g.k.z)*far);pw*=g.e*(1.-smoothstep(.70,1.15,g.cut*far));if(!sun){r*=.8;}}
- else if(what==1){at=p;r=vec2f(select(.13,.66,sun));}else if(what==2){at=p;r=vec2f(1.25,.030);}
+ else if(what==1){at=p;r=vec2f(select(.36,.66,sun));}else if(what==2){at=p;r=vec2f(1.25,.030);}
  o.g=at+q*r;o.p=vec4f(o.g.x/as_,-o.g.y,0.,1.);o.s=vec4f(p*select(1.,long_,what==0),far,0.);o.c=vec4f(col,pw);o.i=vec4i(what,j,select(0,1,sun),li);return o;}
 fn h2(p:vec2f)->vec3f{var q=fract(vec3f(p.xyx)*vec3f(.1031,.1030,.0973));q+=dot(q,q.yxz+33.33);return fract((q.xxy+q.yzz)*q.zyx);}
 fn vn(p:vec2f)->f32{let i=floor(p);var f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i).x,h2(i+vec2f(1.,0.)).x,f.x),mix(h2(i+vec2f(0.,1.)).x,h2(i+vec2f(1.,1.)).x,f.x),f.y);}
@@ -94,7 +96,7 @@ fn iris(q:vec2f)->f32{let w=6.2831853/7.;let a=atan2(q.y,q.x)+.36;let l=length(q
   if(o.i.z==1){// rays run out to a point, some long, some short. they stand out most while something covers part of the disc. bare eyes see many fine short ones
    let sh=o.h.y;let ff=mix(2.5464791,5.4112681,Q.a.y);let ak=round((an+.31)*ff);let da=an+.31-ak/ff;let hr=fract(sin((ak+7.)*12.9898)*43758.5453);let ln=mix(.13,.38,hr*hr)*(1.+.25*sin(an*2.+1.))*mix(1.,.62,Q.a.y);let st=exp(-pow(abs(l*sin(da)/(.0021+.0034*exp(-l*30.))),2.))*pow(max(1.-l/ln,0.),1.6);let half_=4.*sh*(1.-sh);let vz=pow(max(sh,0.),.92);let Ew=mix(E,vec3f(El),.62);let end=pow(max(1.-l/.33,0.),1.5);
    c=Ew*vz*(st*(.30+.58*half_)*Q.a.x*mix(1.,.6,Q.a.y)*mix(1.,.3,min(F.wx[1].x,1.))+.0085*end/(1.+l*l*130.))+Ew*sh*(6.*exp(-l*l*1480.)+1.1*end/pow(1.+l*l*278.,2.1));} // the disc, and round it glare that thins out without a rim, which would make a ball of it
-  else{let ak=round(an*2.2281692);let da=an-ak/2.2281692;let st=exp(-pow(abs(l*sin(da)/.0017),2.))*pow(max(1.-l/.055,0.),2.);let end=max(1.-l/.065,0.);c=E*pw*(st*.9+.9*exp(-l*l*14000.)+.075*end*end);a=lum(E)*pw*.25*end*end;}}
+  else{let ak=round(an*2.2281692);let da=an-ak/2.2281692;let st=exp(-pow(abs(l*sin(da)/.0017),2.))*pow(max(1.-l/.055,0.),2.);let end=max(1.-l/.065,0.);c=E*pw*(st*.9+.9*exp(-l*l*14000.)+.075*end*end);let dew=max(1.-l/.17,0.);a=lum(E)*pw*.9*dew*dew;}}
  else if(o.i.x==2){let d=abs(g-p)*vec2f(.8,1.);let w=max(1.-d.x,0.);c=mix(vec3f(El),E,.5)*vec3f(.84,.95,1.12)*pw*(exp(-d.y*d.y/2.2e-5)+.25*exp(-d.y*d.y/1.6e-4))*w*w*(.11*smoothstep(.9,.35,far)+.042);}
  else{let d=g-p;let l=length(d);let Ew=mix(E,vec3f(El),.45);let e=o.h.x;let mine=1.-Q.a.y;
   // just outside the picture the sun lays a veil over it
@@ -108,7 +110,7 @@ fn iris(q:vec2f)->f32{let w=6.2831853/7.;let a=atan2(q.y,q.x)+.36;let l=length(q
    let w=vec2f(g.x*.86+g.y*.5,g.y*.86-g.x*.5);let wipe=smoothstep(.52,.86,vn(vec2f(w.x*1.3,w.y*17.)+3.*vn(w*1.7)))*smoothstep(.35,.75,vn(w*2.1+9.));c+=mix(E,vec3f(El),.3)*pw*lit*(dirt*.060+wipe*.034)*road;}
   // goggles: the light runs along the rim of the pane, broad and soft, in the colours of its coating
   if(Q.a.z*Q.a.y>.01){let b=vec2f(g.x/as_,g.y);let t=pow(b.x*b.x*b.x*b.x+b.y*b.y*b.y*b.y,.25);let x=(t-.95)/.105;let gd=normalize(g+vec2f(1e-5));let on=dot(gd,to);let w=pow(.5+.5*on,2.5)+.30*pow(max(-on,0.),5.);let hue=mix(vec3f(1.,.62,.30),vec3f(.52,.62,1.1),smoothstep(-.9,.9,x+.4*on));c+=mix(E,vec3f(El),.4)*hue*pw*Q.a.y*exp(-x*x)*w*.085;}
-  a=El*pw*.055*exp(-l*1.3);}
+  a=El*o.h.z*.75*exp(-l*2.6);}
  return vec4f(min(max(c,vec3f(0.)),vec3f(3e4)),a);}`};
 export class Lens{
   // wide: the text that says what the numbers of a picture are (shaders.js), uF: those numbers, shade: the two wide shade maps, lamps: the street lamps, near: how he sees through his own eyes on this run: on snow he wears goggles
@@ -122,12 +124,12 @@ export class Lens{
   size(w,h,{make,dep,col,eye}){this.as=w/h;const t=make(Math.max(2,Math.ceil(w/this.q.div)),Math.max(2,Math.ceil(h/this.q.div)),'rgba16float');this.tex=t;this.v=t.createView();const V=x=>x.createView(),d=V(dep),c=V(col),bg=(st,k,s)=>this.D.createBindGroup({layout:this.gl,entries:[{buffer:this.uF},{buffer:this.u},d,st,V(eye[k]),c,this.shade[s],this.sC].map((resource,binding)=>({binding,resource}))});
     this.gL=[0,1].map(k=>[0,1].map(s=>bg(this.st[1-k],k,s)));this.gD=[0,1].map(k=>bg(this.st[k],k,0));this.fresh=true}
   // the brightest few lamps that shine at the camera. each keeps its place in the list as long as it is among them, or it would take over what the one before it was seen of
-  find(c,F,cars,lit){const l=[],q=this.q.lamps;if(!q||lit<=0)return;for(const a of cars||[]){const f=[Math.sin(a.h),Math.cos(a.h),a.g||0],r=[f[1],-f[0]];for(const s of[-1,1]){const p=[a.P[0]+f[0]*2.4+r[0]*.61*s,a.P[1]+f[1]*2.4+r[1]*.61*s,a.P[2]+f[2]*2.4+.70],d=p.map((x,i)=>c[i]-x),D=Math.hypot(...d)||1,on=(d[0]*f[0]+d[1]*f[1]+d[2]*f[2])/D;if(on<.55||D>220)continue;l.push({id:'c'+a.id+s,p,w:Math.min(1,((on-.55)/.45)**2*Math.min(1,55/D))*Math.min(1,(220-D)/60),c:[1,.90,.72]})}}
-    for(let i=0;i<this.lamps.length;i++){const[x,y,z,h]=this.lamps[i],dx=x-c[0],dy=y-c[1],D=Math.hypot(dx,dy);if(D>110||dx*F[0]+dy*F[1]<1)continue;l.push({id:i,p:[x+Math.sin(h)*1.36,y+Math.cos(h)*1.36,z+5.56],w:.42*Math.min(1,16/Math.max(D,4))*Math.min(1,(110-D)/30),c:[1,.60,.27]})}
+  find(c,F,cars,lit){const l=[],q=this.q.lamps;if(!q||lit<=0)return;for(const a of cars||[]){const f=[Math.sin(a.h),Math.cos(a.h),-(a.g||0)],r=[f[1],-f[0]];for(const s of[-1,1]){const p=[a.P[0]+f[0]*2.4+r[0]*.61*s,a.P[1]+f[1]*2.4+r[1]*.61*s,a.P[2]+f[2]*2.4+.70],d=p.map((x,i)=>c[i]-x),D=Math.hypot(...d)||1,on=(d[0]*f[0]+d[1]*f[1]+d[2]*f[2])/D;if(on<.55||D>220)continue;l.push({id:'c'+a.id+s,p,w:Math.min(1,((on-.55)/.45)**2*Math.min(1,55/D))*Math.min(1,(220-D)/60),c:[1,.90,.72]})}}
+    if(this.dusk!==false)for(let i=0;i<this.lamps.length;i++){const[x,y,z,h]=this.lamps[i],dx=x-c[0],dy=y-c[1],D=Math.hypot(dx,dy);if(D>110||dx*F[0]+dy*F[1]<1)continue;l.push({id:i,p:[x+Math.sin(h)*1.36,y+Math.cos(h)*1.36,z+5.56],w:.85*Math.min(1,22/Math.max(D,4))*Math.min(1,(110-D)/30),c:[1,.60,.27]})}
     for(const v of l){v.w*=lit;if(this.slots.some(s=>s?.id===v.id))v.w_=v.w*1.25;else v.w_=v.w}
     l.sort((a,b)=>b.w_-a.w_).length=Math.min(l.length,q);const to=this.slots.map(s=>s&&l.find(v=>v.id===s.id)||null);for(const v of l)if(!to.includes(v)){const k=to.indexOf(null);to[k]=v;v.fresh=1}this.slots=to}
   // after the exposure of the picture is known. flip: which of the two memories is written, cur: which shade map holds. eyes: how far in his own eyes, night: how dark, sun: where it stands
-  draw(e,{flip,cur,c,F,sun,night,eyes=0,cars,dt,cut}){const a=this.a,k=FLARES[flaring()][1],low=Math.max(0,Math.min(1,(sun[2]-.16)/.52)),lit=Math.max(0,Math.min(1,night*9))*(.25+.75*Math.max(0,Math.min(1,(night-.1)/.6)));a.fill(0);
+  draw(e,{flip,cur,c,F,sun,night,cloud=0,eyes=0,cars,dt,cut}){const a=this.a,k=FLARES[flaring()][1],low=Math.max(0,Math.min(1,(sun[2]-.16)/.52)),lit=Math.max(Math.max(0,Math.min(1,night*9))*(.35+.65*Math.max(0,Math.min(1,(night-.1)/.6))),.3*Math.max(0,Math.min(1,(cloud-.3)/.35)));this.dusk=night>0;a.fill(0); // by day in rain the cars have their lamps on, the street has not
     if(k>0||this.fresh)this.find(c,F,cars,k>0?lit:0);const back=this.fresh||cut;a.set([k,eyes,this.goggles?1:0,back?-1:Math.max(dt,0),this.as,1-.82*low*low*(3-2*low),0,0]);if(k>0&&lit>0)this.slots.forEach((s,i)=>{if(s){a.set([...s.p,s.w],8+i*4);a.set([...s.c,s.fresh||0],8+(this.n+i)*4)}});this.D.queue.writeBuffer(this.u,0,a);
     const pass=(view,pi,g,n,m)=>{const r=e.beginRenderPass({colorAttachments:[{view,loadOp:'clear',storeOp:'store'}]});if(n){r.setPipeline(pi);r.setBindGroup(0,g);r.draw(n,m)}r.end()};
     pass(this.st[flip],this.pL,this.gL[flip][cur],3,1);pass(this.v,this.p,this.gD[flip],k>0||this.q.lamps?6:0,lit>0&&k>0?this.count:this.q.lamps?this.q.ghosts+3:this.count);this.fresh=false}
