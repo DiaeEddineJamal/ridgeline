@@ -50,7 +50,7 @@ CARS:[],MEET:[],PAIRS:[],EVENTS:{},FLOCKS:[],GULLS:[],PLACES:[60,...Object.entri
 FLY:CAM,
 NICO:{FIRST:304,FASTEST:277,SLOWEST:320,NEAR:[284,316],TIGHT:[281,312],DEMO:304,OWN:[2600,4000],RISE:[60,300],TIRE:[4000,6900],MOST:440},PAR:352,
 side:sides(PATH,{GATE,FLIGHTS,FINISH,CUTS}),found:stand,
-slope,hold,quick,FORK,FORKS,GATES,BLOCKS,FLIGHTS,LIPS,KINDS,across,furnish(WJ,WB,path){furnish(this,WJ,WB,path);furnishGround(WJ,WB)},
+slope,hold,quick,FORK,FORKS,GATES,BLOCKS,FLIGHTS,LIPS,KINDS,across,furnish(WJ,WB,path){furnishGround(WJ,WB);furnish(this,WJ,WB,path)},
 // the whole mountain is ground (peak-ground.js), and lanes run over it (peak-ways.js). lane(s,u): the one he is on or nearest to, LANES, CHOICES, ROUTES: all of them by name, colour, from and to. u goes to 200 on both sides
 lay,slopes,what,hardNear,grounds,reach:REACH,lane,mid,middleOf,LANES,CHOICES,ROUTES,
 BROW:LIPS[0].s,GATE,LIP,LAND,drop,wider,RAMPS,ARCHES,SAILS:true,KIT:true,

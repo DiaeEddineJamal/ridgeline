@@ -25,7 +25,7 @@ export const falls=(g,dt,s0,u0)=>{const P=g.path,p=P.at(g.s);g.vz??=g.vy+climb(g
 // seconds until he is down, over the ground as it lies along his way
 export const until=(g,F=FALL)=>{const p=g.path.at(g.s),vs=sqrt(max(0,g.v*g.v-g.vu*g.vu))/max(.6,1-p.k*g.u);let z=p.z+bed(g.s,g.u)+g.y,vz=g.vz??g.vy+climb(g,p),s=g.s,u=g.u,t=0;while(t<6){vz-=F*.05;z+=vz*.05;t+=.05;s+=vs*.05;u+=g.vu*.05;if(z<=g.path.at(s).z-drop(s)+bed(s,u)&&t>.06)break}return t};
 // how hard he comes down, square to the ground, m/s. ROUGH: from the first number on it is a rough landing, from the second nobody stands it. on bare rock much sooner
-export const ROUGH=[11,17],ROCKY=[3,7];
+export const ROUGH=[13,17.5],ROCKY=[3,7];
 export const blow=(g,vy)=>{const[a,b]=tiltAt(g.path.at(g.s),g.s,g.u);return-vy/sqrt(1+a*a+b*b)};
 export const lands=(g,vy)=>{const h=blow(g,vy),L=RUN.what(g.s,g.u)===4?ROCKY:ROUGH;return h>L[1]?2:h>L[0]?1:0};
 // over the edge of a cliff: he was on the ground and is high over it now, right before or behind the metre of a lip. there the wing opens by itself

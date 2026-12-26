@@ -20,11 +20,11 @@ const ROWS=256,CAP=14;
 export function wall(ed,{n=256,cell=.5}={}){const LIP=ed.f.lip,EDGE=ed.L,A=40,nx=Math.ceil((EDGE.length-80)/cell/n),mid=(EDGE.length-1)/2,w=n*nx+1,h=ROWS+1,P=new Float32Array(w*h*3),info=new Float32Array(w*h*2);
   // which way out is, held steady over some metres, or the sheet would fold in the bays
   const E=l=>{const i=cl(l,0,EDGE.length-1.001),k=floor(i),t=i-k;return[mix(EDGE[k][0],EDGE[k+1][0],t),mix(EDGE[k][1],EDGE[k+1][1],t)]},out=l=>{const a=E(l-11),b=E(l+11),d=hypot(b[0]-a[0],b[1]-a[1])||1;return[-(b[1]-a[1])/d,(b[0]-a[0])/d]};
-  for(let i=0;i<w;i++){const l=min(EDGE.length-20,A+i*cell),c=CLIFF(l-mid),[x,y]=E(l),N=out(l),q=su(x+N[0]*-1,y+N[1]*-1),atLip=q&&abs(q[0]-LIP)<14?sst(20,10,abs(q[1])):0;
+  for(let i=0;i<w;i++){const l=min(EDGE.length-20,A+i*cell),c=CLIFF(l-mid),[x,y]=E(l),N=out(l),q=su(x+N[0]*-1,y+N[1]*-1),atLip=q&&abs(q[0]-LIP)<14?sst(20,10,abs(q[1])):0,ridden=q&&abs(q[0]-LIP)<70?sst(190,170,abs(q[1])):0;   // wherever one can ride off it the snow ends in a plain edge: a cornice that stands up would hide the valley from who comes to it
     const up=(d)=>ground(x-N[0]*d,y-N[1]*d,undefined,[max(.01,d),l-mid,ed],1),low=(d)=>ground(x+N[0]*d,y+N[1]*d,undefined,[-d,l-mid,ed],-1);const zt=up(1.2),zb=min(low(7),low(13),low(3)+2)-2.5,H=max(.5,zt-zb);
     // 1. the snow on top comes out from under the plateau and hangs a little over the rock
-    const lipO=(.55+.75*(.5+.5*vn(l/7,3))+.35*vn(l/2.2,9))*(1-atLip)+.12*atLip,over=.16+.5*(.5+.5*vn(l/11,5))*(1-atLip);
-    let first=0;for(let j=0;j<h;j++){const k=(j*w+i)*3;let d,z,m=0;if(j<=CAP){const t=j/CAP;if(t<.55){const e=mix(4.6,.25,t/.55);d=-e;z=up(e)+mix(-.35,over,sst(0,.6,t/.55))*(1-atLip)-(atLip?.03*atLip+(t<.1?.2:0):0)}else{const a=(t-.55)/.45*2.5;d=-.25+(lipO+.25)*Math.sin(min(a,1.57))-(a>1.57?(a-1.57)*.55:0);z=up(.25)+over*(1-atLip)-(1-Math.cos(a))*(.42+.3*over)}first=z}
+    const lipO=(.55+.75*(.5+.5*vn(l/7,3))+.35*vn(l/2.2,9))*(1-atLip)*(1-.6*ridden)+.12*atLip,over=(.16+.5*(.5+.5*vn(l/11,5))*(1-atLip))*(1-.94*ridden);
+    let first=0;for(let j=0;j<h;j++){const k=(j*w+i)*3;let d,z,m=0;if(j<=CAP){const t=j/CAP;if(t<.55){const e=mix(4.6,.25,t/.55);d=-e;z=up(e)+mix(-.35,over-.10*ridden,sst(0,.6,t/.55))*(1-atLip)-(atLip?.03*atLip+(t<.1?.2:0):0)}else{const a=(t-.55)/.45*2.5;d=-.25+(lipO+.25)*Math.sin(min(a,1.57))-(a>1.57?(a-1.57)*.55:0);z=up(.25)+over*(1-atLip)-(1-Math.cos(a))*(.42+.3*over)}first=z}
       else{const t=(j-CAP)/(ROWS-CAP),qz=mix(first,zb,t**1.12),Q=layer(x,y,qz),Q0=layer(x,y,zt);const wake=sst(0,.02,t);d=mix(lipO*.5,.15+relief(l,Q,Q0)*mix(.35,1,sst(0,.12,t))*sst(-.02,.10,t)+3.2*sst(0,.12,t)+(zt-qz)*.05,wake);if(d<.6)d=.6+(d-.6)*.12;z=qz;m=1;
         // where it stands behind the lip nothing may reach into the way of who takes off
         if(atLip>0)d=mix(d,min(d,.35+(zt-qz)*.30),atLip)}

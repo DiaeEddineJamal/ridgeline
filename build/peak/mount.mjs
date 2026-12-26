@@ -83,7 +83,7 @@ const SHAPE=(x,y)=>{const a=x*.829+y*.559,b=-x*.559+y*.829;return 2.6*fbm(a/74+2
 export const PADS=[];
 // the frozen lake: an oval behind and right of the finish. above 0 on the ice, 1 in its middle
 const LK=(()=>{const p=place(path,FINISH+130,52),h=path.at(FINISH+130).h;return{x:p[0],y:p[1],c:cos(h),z:sin(h)}})();export const lakeAt=(x,y)=>{const dx=x-LK.x,dy=y-LK.y,a=(dx*LK.z+dy*LK.c)/235,b=(dx*LK.c-dy*LK.z)/150;return 1-hypot(a,b)-.07*vn(x/70,y/70)-.03*vn(x/22,y/22)};
-const NAMES=['ridge','cornices','gully','gorge','glacier','icefall'],amounts=s=>{const o={};for(const n of NAMES)o[n]=inPart(n,s,40);return o},AM=[];for(let s=0;s<FINISH+900;s+=4)AM.push(amounts(s));
+const NAMES=['ridge','cornices','gully','gorge','glacier','icefall','flight1','flight2','flight3','forest','village','shelf','meadow'],amounts=s=>{const o={};for(const n of NAMES)o[n]=inPart(n,s,40);return o},AM=[];for(let s=0;s<FINISH+900;s+=4)AM.push(amounts(s));
 // the ground at a place. q: su(x,y), e: edge(x,y). up: 1 the upper land only, -1 the lower one only (for the cliffs, which want both)
 export function ground(x,y,q=su(x,y),e=edge(x,y),up=0){
   // which stretch: the one he stands on, or by the edges
@@ -121,7 +121,9 @@ function band(x,y,q,e,up,k,far,g,c){const s=q[0],u=q[1],cm=mid(s),x_=u-cm,o=x_<0
   // toward the rim it goes over into the smooth mountain, and so it does right under a cliff, away from the middle
   let w=1-sst(148,197,abs(u));if(k>0)w*=mix(1,sst(CUTS4[k]+2,CUTS4[k]+60,s),sst(30,64,abs(x_)));const own=q[2]-drop(s)+S;let z=mix(far,own,w);
   const free=sst(0,13,d),off=sst(6,28,d),open=1-low(s)*sst(75,50,abs(x_)),lk=y>4800?lakeAt(x,y):-9,lake=lk>-9?sst(-.32,-.02,lk):0,road=sst(GATE_-30,GATE_+20,s);ROCK=0;
-  if(d>0||t>0){let kk=SHAPE(x,y)*.85*free;kk+=(A.ridge*.9+A.cornices*.75+A.glacier*1.0+.35*A.icefall)*(pillow(x,y)-1.2)*sst(3,17,d);
+  if(d>0||t>0){let kk=SHAPE(x,y)*.85*free;kk+=(A.ridge*.9+A.cornices*.75+A.glacier*1.0+.35*A.icefall+.9*(A.flight1+A.flight2+A.flight3)+.5*A.forest+.25*A.village+.5*A.shelf+.45*A.meadow)*(pillow(x,y)-1.2)*sst(3,17,d);
+    // the open slopes roll: hollows and backs of some fifty metres, on which one takes off by himself
+    kk+=(A.flight1+A.flight2+A.flight3+.7*A.glacier+.5*A.shelf+.5*A.meadow+.4*A.forest)*3.0*fbm(x/43+5,y/52,2)*sst(6,30,d);
     // steep places are rock: ribs, ledges and needles, but none so near a lane that it would hang over it
     const h=2.5,l=mix(hypot(g[0],g[1]),hypot((shape(s+h,u)-shape(s-h,u))/2/h-p.g,(shape(s,u+h)-shape(s,u-h))/2/h),w),pipe=max(A.gully,A.gorge),cr=craggy(x,y,z,l*(.92+.22*pipe),1);kk+=cr*.55*off;ROCK=sst(.62,.95,l)*sst(3,9,d);
     if(pipe>0){const nd=ridge(s/58+o*7,t/70+o*3,3)-.42,sp=max(0,1-abs(vn(s/23+o*11,t/34)))**3,top=pipe*off*open*sst(12,24,d);kk+=top*(24*max(-.2,nd)+18*sp);ROCK=max(ROCK,top*sst(.25,.6,sp))}
