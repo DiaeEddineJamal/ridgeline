@@ -2,7 +2,8 @@
 //   g.wing   he hangs under it (glide.js, start).   g.kite   {F, t, was} he rides on the snow and it still flies small over his head.   g.shed   it is gone and falls behind him
 //   inp.wing the key has just gone down (E, X, the button Wing), inp.pull he pulls, inp.stunt 'roll' or 'loop' with inp.way -1 or 1: a trick has just been asked for
 // Barrel roll and loop, lifting off with a pull, how a wing carries on after a landing: after Thin Air by Hridya Agrawal (github.com/hridaya423/thinair), used with permission (rider/flight.ts, pose.ts). Points, opening in a jump, letting go, sizes and landing are ours
-import {RUN,clamp,mix,sst,drop,dip,cross,sub,add,mul,dot} from './world.js';
+import {RUN,clamp,mix,sst,drop,dip,cross,sub,add,mul,dot,bed,centre,tiltAt} from './world.js';
+import {hits,INTO,edged} from './peak-ride.js';
 import {start,fly,over,room} from './glide.js';
 import {flightAt,crossed} from './flights.js';
 import {Sail} from './sail.js';
@@ -37,7 +38,7 @@ export const open=(g,big=false)=>{const p=g.path.at(g.s),was=g.turned(),r=g.root
 // lets go of it in the air: from there on it is a jump again, with all that belongs to one
 const let_go=g=>{const F=g.wing;g.drop_();const A=g.air=new Jump(1,true,(g.jumps++*1.93)%6.28);A.list=SNOW;A.free=true;A.room=ROOM;A.left=A.T=max(.05,until(g,FALLS)-ROOM);A.kept=F;g.edge=null};
 // over the edge of a cliff he flies by himself, unless he is in the middle of a trick: then as soon as that is over
-export const lip=(g,s0)=>{const f=!g.done&&crossed(s0,g.s);if(!f)return false;if(g.air?.turn||g.air?.tail){const A=g.air;A.auto=true;A.room=max(0,until(g,FALLS)-1);return false}return true};
+export const lip=(g,s0)=>{const f=!g.done&&(crossed(s0,g.s)&&(!RUN.lay||over(g)>4));if(!f)return false;if(g.air?.turn||g.air?.tail){const A=g.air;A.auto=true;A.room=max(0,until(g,FALLS)-1);return false}return true};
 // at the beginning of every step. inp: his keys, own: whoever rides by himself says it here
 export const wings=(g,dt,inp)=>{if(!RUN.SAILS)return;g.want_=inp.wing?ASK:max(0,(g.want_||0)-dt);const self=inp.sure!==undefined,F=g.wing,A=g.air;
   if(F){if(g.want_&&F.big&&F.t<.5&&!F.quick){F.fast=2.2;g.want_=0}else if(g.want_&&F.age>.5&&F.open>.9&&!F.trick&&over(g)>5&&!g.done){let_go(g);g.want_=0;return}
@@ -55,23 +56,25 @@ export const wings=(g,dt,inp)=>{if(!RUN.SAILS)return;g.want_=inp.wing?ASK:max(0,
 const show=(g,F)=>{if(F.shown||over(g)<9||(g.jumps+(g.salt||0))%2)return;F.shown=true;begin(g,'roll',g.u>0?-1:1)};
 // ---------- under the wing: one step. up and down is reckoned in the world (F.w), y and vy follow from it: over the line of the path
 export const soar=(g,dt,inp,p)=>{{const B=g.bal;if(B.on>0)for(const k of['x','v','y','w','on'])B[k]=ease(B[k],0,3,dt)}   // he hangs on lines: whatever had him off balance dies away
-  const F=g.wing,s0=g.s,R=g.ramps,was=over(g);if(g.done)inp={steer:clamp((-.4-g.u)*.12-F.psi*1.4,-.6,.6),dive:.45};g.under=R?.on(g.s,g.u)?R.high(g.s,g.u):0;fly(g,dt,inp,p);
+  const F=g.wing,s0=g.s,u0=g.u,R=g.ramps,was=over(g);if(g.done)inp={steer:clamp((centre(g.s,g.u)-.4-g.u)*.12-F.psi*1.4,-.6,.6),dive:.45};g.under=R?.on(g.s,g.u)?R.high(g.s,g.u):0;fly(g,dt,inp,p);
   (F.sail??=new Sail(g.feel.k.seed)).step(dt,{t:F.quick?max(F.t,.36):F.t,brake:F.pulled||[0,0],load:mix(1,F.load,.8),v:F.V});
   const push=g.alone&&!g.fair?0:(g.flow??=new Flow()).step(dt,g,inp.flow,inp.auto);if(push&&F.V<44){g.v+=push*dt;g.vu=g.v*sin(F.psi)}g.acc=0;g.u=clamp(g.u+g.vu*dt,-room(g.s)-.3,room(g.s)+.3);
   const go=g.v*cos(F.psi)/max(.6,1-p.k*g.u);g.s+=go*dt;g.top=max(g.top,g.v);
-  const q=g.path.at(g.s),z0=g.y+p.z;g.y=z0+F.w*dt-q.z;g.vy=F.w+q.g*go;g.tuck=ease(g.tuck,F.dive,4,dt);g.slideW=0;g.moves.step(dt,0,1,false);g.moves.air=min(1,(g.moves.air||0)+dt/.3);
+  const q=g.path.at(g.s),z0=g.y+p.z+(RUN.lay?bed(s0,u0):0);g.y=z0+F.w*dt-q.z-(RUN.lay?bed(g.s,g.u):0);g.vy=F.w+q.g*go;g.tuck=ease(g.tuck,F.dive,4,dt);g.slideW=0;g.moves.step(dt,0,1,false);g.moves.air=min(1,(g.moves.air||0)+dt/.3);
   g.pitch=ease(g.pitch,clamp(atan2(F.w,g.v)*.6+q.g*.9,-.5,.5),4,dt);g.lean=ease(g.lean,F.bank*.8,8,dt);g.slip=atan2(g.vu,g.v);g.gaze=ease(g.gaze,clamp(F.bank*.5,-.42,.42),3.2,dt);g.feel.step(dt,g);
   // his body is a weight on a line some four metres long: it goes after the wing, past it and back, once or twice
   {const w=4.6,z=.62;F.roll_=(F.roll_||0)+(w*w*(F.bank*.94-F.roll)-2*z*w*(F.roll_||0))*dt;F.roll+=F.roll_*dt;const to=clamp(atan2(F.w,g.v)*.30+.22*F.brake-.12*F.dive,-.5,.5);F.nod_=(F.nod_||0)+(w*w*(to-F.nod)-2*z*w*(F.nod_||0))*dt;F.nod+=F.nod_*dt;F.nose=ease(F.nose,atan2(F.w,g.v)*.55+.10*F.brake-.16*F.dive,3,dt)}
   // he draws his knees up while he turns over
   if(F.trick){const k=F.trick;k.time+=dt;k.low=min(k.low,over(g));if(k.time>=k.secs)done(g)}F.body={fold:F.trick?sin(PI*clamp(F.trick.time/F.trick.secs,0,1)):0,quick:F.quick};
-  for(const c of RUN.ARCHES||[])if(s0<c.at&&g.s>=c.at){const x=abs(g.u-c.u),y=g.y;if(x<c.w&&y<c.hi){if(!g.alone&&!g.paid.includes(c)){g.paid.push(c);const n=200*g.link();g.score+=n;g.passes+=n;g.flow?.add(g,.22);g.events.push(['arch',c,n])}}else if(x<c.w+1.9&&y<c.hi+1.9&&!(c.open&&x<c.w)){g.tumble();if(g.crash){g.camera(dt);return}}}
+  for(const c of RUN.ARCHES||[])if(s0<c.at&&g.s>=c.at){const x=abs(g.u-c.u),y=g.y+(RUN.lay?bed(g.s,g.u):0);if(x<c.w&&y<c.hi){if(!g.alone&&!g.paid.includes(c)){g.paid.push(c);const n=200*g.link();g.score+=n;g.passes+=n;g.flow?.add(g,.22);g.events.push(['arch',c,n])}}else if(x<c.w+1.9&&y<c.hi+1.9&&!(c.open&&x<c.w)){g.tumble();if(g.crash){g.camera(dt);return}}}
   if(RUN.GATES&&g.s>RUN.GATE&&over(g)<7&&heads(g,dt))return;
+  // needles, trees and houses stand in his way up there as well, and the world ends where it ends
+  if(RUN.lay&&!g.alone){const h=hits(g),out=abs(g.u)>RUN.reach;if(h&&h!=='brush'||out&&!g.done){g.tumble();if(g.crash){g.fall.rock={what:out?'over the rim':INTO[h]||'into the rock'};g.camera(dt);return}}}
   const high=R?.on(g.s,g.u)?R.high(g.s,g.u):0,floor=high-drop(g.s);
   if(g.y<=floor&&F.age>.12&&(!F.big||g.s>F.s0+4)){touch(g,F,q,go,floor);if(g.crash){g.camera(dt);return}}
   if(g.chain&&g.time-g.chainT>4.5)g.chain=0;g.traffic.step(dt,g);if(!g.alone){g.rocks.step(dt,g);g.cones.step(dt,g)}g.mate?.step(dt);g.camera(dt)};
 // down on the snow
-const touch=(g,F,q,go,floor)=>{const hard=max(0,-(F.w+(q.g+dip(g.s))*go)),tip=abs(F.bank),head=inverted(F),how=hard>HARD[1]||tip>TIP[1]||head?2:hard>HARD[0]||tip>TIP[0]||F.trick?1:0;g.y=floor;g.vy=0;
+const touch=(g,F,q,go,floor)=>{const T=RUN.lay&&tiltAt(q,g.s,g.u),hard=max(0,-(F.w-(T?T[0]*g.v*cos(F.psi)+T[1]*g.vu:-(q.g+dip(g.s))*go))),tip=abs(F.bank),head=inverted(F),how=hard>HARD[1]||tip>TIP[1]||head?2:hard>HARD[0]||tip>TIP[0]||F.trick?1:0;g.y=floor;g.vy=0;
   if(how===2&&!g.alone){g.tumble();if(g.crash){g.fall.down=true;if(head||F.trick)g.fall.trick=true;return}}
   const a=g.turned();g.wing=g.edge=null;g.kite={F,t:0,was:{f:a.f,up:a.up},bank:F.bank};F.trick=F.next=null;
   g.feel.thump=max(.6,min(hard,9))*(how?1.5:1);g.hit=max(g.hit||0,min(.55,hard*.055));g.landed=g.time;if(how)g.v*=hard>HARD[0]?.8:.92;

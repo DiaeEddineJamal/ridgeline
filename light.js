@@ -1,7 +1,7 @@
 // The soft light that reaches whatever moves on the road, and the shade its own body throws into it.
 // Along the road stand points whose light was traced beforehand (build/probes.mjs): six colours each, one for every way a surface can face. Every picture, the light at each rider and car is blended from the points round it.
 // The bodies themselves are bars with round ends that follow the bones. The shaders ask them how much of the sky they take from the road and from each other (barL in shaders.js).
-import {place,crown,clamp,mix} from './world.js';
+import {place,crown,clamp,mix,RUN,profile} from './world.js';
 import {xf} from './motion.js';
 import {below,around} from './loop.js';
 export const MOST=6,KEY=60,BAR=KEY+MOST,DCK=BAR+MOST*36,RND=DCK+MOST*4,SOFT=RND+MOST;   // MOST: how many riders there can be. where in Frame after bn, in vec4s, each part begins: prb, key, bar, dck, rnd
@@ -20,7 +20,7 @@ export class Soft{
   at(x,y,s,o){const{ds,n,u:U,h:H}=this.head;let p=this.path.at(s);for(let i=0;i<2;i++){s+=(x-p.x)*Math.sin(p.h)+(y-p.y)*Math.cos(p.h);if(!this.path.ring)s=clamp(s,0,this.path.len-2);p=this.path.at(s)}const u=(x-p.x)*Math.cos(p.h)-(y-p.y)*Math.sin(p.h),S=clamp(s/ds,0,n-1.001),i=Math.floor(S),fs=S-i,V=clamp((u-U[0])/(U[1]-U[0]),0,U.length-1.001),j=Math.floor(V),fu=V-j,a=this.a,C=this.C,nu=U.length;
     for(let h=0;h<2;h++)for(let k=0;k<6;k++){const q=(o+h*6+k)*4;for(let c=0;c<3;c++){const g=(I,J)=>C[(((I*2+h)*nu+J)*6+k)*3+c];a[q+c]=mix(mix(g(i,j),g(i,j+1),fu),mix(g(i+1,j),g(i+1,j+1),fu),fs)}}
     below(this.path,s,u,H,a,o);
-    a[o*4+3]=p.z+crown(clamp(u,-3.7,3.7))+H[0];a[o*4+7]=1/(H[1]-H[0]);a[o*4+11]=around(this.path,s,this.ns)}
+    a[o*4+3]=(this.head.floor&&RUN.lay&&s>RUN.GATE?p.z+profile(s,u):p.z+crown(clamp(u,-3.7,3.7)))+H[0];a[o*4+7]=1/(H[1]-H[0]);a[o*4+11]=around(this.path,s,this.ns)}
   // called once a rider's bones are set: which = 0 himself, 1 to 5 the others. Qb turns a point of the body at rest into his own frame, v.r.m that one into the world
   body(which,v,Qb){const m=v.r.m,w=(b,p)=>{const q=xf(Qb[b],p);return[0,1,2].map(i=>m[i]*q[0]+m[4+i]*q[1]+m[8+i]*q[2]+m[12+i])},J=n=>w(this.bone(this.of[n]||n),this.J[n]),a=this.a,O=(BAR+which*36)*4,c=[0,0,0];let n=0;
     for(const[A,B,r,s,e]of BARS){const p=J(A),q=J(B),o=O+n*8;for(let i=0;i<3;i++){a[o+i]=mix(p[i],q[i],s);a[o+4+i]=mix(p[i],q[i],e)}a[o+3]=r;n++}

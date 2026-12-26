@@ -104,7 +104,7 @@ class Land{
   built(x,y,z,low=.2){const h=this.houses.get(floor(x)*1e5+floor(y));return!!h&&h[1]-h[0]>.7&&z>h[0]-.3&&z<h[1]+low}
   // where a place is as seen from the road, s: a guess. the nearest leg of the road counts
   find(x,y,s){const P=this.path;let p;for(let i=0;i<3;i++){p=P.at(s);const d=(x-p.x)*sin(p.h)+(y-p.y)*cos(p.h);s+=clamp(d,-25,25)}p=P.at(s);return{s,u:(x-p.x)*cos(p.h)-(y-p.y)*sin(p.h),p}}
-  high({s,u,p}){let z=p.z+(abs(u)<RHW?crown(u)-drop(s):profile(s,u));if(abs(u)<RHW+1)for(const q of this.ramps||[])if(s>q.s-.3&&s<q.s+q.len+.4&&abs(u-(q.u||0))<q.w+.4)z+=q.h*clamp((s-q.s)/q.len+.25,0,1);return z}
+  high({s,u,p}){let z=p.z+(abs(u)<RHW&&!RUN.lay?crown(u)-drop(s):profile(s,u));if(abs(u)<RHW+1)for(const q of this.ramps||[])if(s>q.s-.3&&s<q.s+q.len+.4&&abs(u-(q.u||0))<q.w+.4)z+=q.h*clamp((s-q.s)/q.len+.25,0,1);return z}
   // how far out one may stand there
   room(s,o){if(this.path.under(s)>0)return BORE-1.1;const l=this.wall?.[o>0?'R':'L'],i=clamp(s/2|0,0,(l?.length||1)-1);return l?min(l[i],l[max(0,i-1)],l[min(l.length-1,i+1)])-.9:99}
   half(s){return RHW+extra(s)}

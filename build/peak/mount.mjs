@@ -1,6 +1,6 @@
 // The plan of the land round the long snow course. Told along the course and not by places on a map: for every part how the land lies to its left and its right, out to three kilometres. Out of that comes a smooth mountain (macro), three edges cut through it where one takes off, and near the way the exact ground one rides on.
 import {W,RUN,path,place,crown,RHW,FINISH,drop,wider,half,mix,cl,sst,fbm,vn,ridge,hypot,min,max,abs,floor,exp,sin,cos,PI,Grid,sign,h2,OUT,have,save,read,lap} from './base.mjs';
-import {FLIGHTS,PARTS,P_,inPart,CUTS,cutAt,across,CLOUDS,LAKE,LIPS} from '../../peak-mount.js';
+import {FLIGHTS,PARTS,P_,inPart,CUTS,cutAt,across,CLOUDS,LAKE,LIPS} from '../../peak-mount.js';import {shape,beside,NOTCHES} from '../../peak-shape.js';import {mid,insideOf,BAND} from '../../peak-ways.js';
 export {CUTS};export const LAKEZ=path.at(FINISH+60).z;
 // where the four near pictures of shade lie, and the far one: x0, y0, width (peak-rock.js has the same numbers)
 export const TILE=2048,TX=-684,TY=-200,NT=4,MID=[300,3400];
@@ -40,9 +40,11 @@ const T=[0,8,20,45,90,180,350,700,1500,3000],SIDES=[
  [FINISH+260,  [0,0,0,0,1,16,80,180,180,-30],            [0,0,0,0,0,0,-3,-34,-110,-210]],
  [FINISH+900,  [0,1,3,8,20,60,120,200,160,-60],          [0,0,-1,-4,-14,-34,-60,-90,-140,-220]]];
 const kn=(l,t)=>{let i=1;while(i<T.length-1&&T[i]<t)i++;const a=T[i-1],b=T[i],x=cl((t-a)/(b-a));return l[i-1]+(l[i]-l[i-1])*x};
-export const side=(s,o,t)=>{let i=1;while(i<SIDES.length-1&&SIDES[i][0]<s)i++;const a=SIDES[i-1],b=SIDES[i],k=o>0?2:1;return mix(kn(a[k],t),kn(b[k],t),sst(a[0],b[0],s))};
+// within 180 m the plan the ride has as well (peak-shape.js), from 350 m on the table above
+export const side=(s,o,t)=>t<=180?beside(s,o,t):t<350?mix(beside(s,o,180),side_(s,o,350),(t-180)/170):side_(s,o,t);
+const side_=(s,o,t)=>{let i=1;while(i<SIDES.length-1&&SIDES[i][0]<s)i++;const a=SIDES[i-1],b=SIDES[i],k=o>0?2:1;return mix(kn(a[k],t),kn(b[k],t),sst(a[0],b[0],s))};
 // ---------- the edges: one goes through every lip, straight as the lip itself for forty metres, then with bays and noses, falling back up the hill to both sides. l runs from its left end to its right one
-const LONG=330;export const EDGES=FLIGHTS.map((f,q)=>{const p=path.at(f.lip-.05),c=cos(p.h),z=sin(p.h),L=[];for(let l=-LONG-60;l<=LONG+60;l++){const a=abs(l),k=sst(16,60,a),back=k*(9*vn(l/47+q*9,3)+5*vn(l/19+q*5,7)+ (q===1?-.10:.12)*(a-16)*1-10*sst(18,46,a)*vn(l/90+4,q)),d=back*1;L.push([p.x+c*l+z*d,p.y-z*l+c*d])}return{f,q,L,x:p.x,y:p.y,c,z}});
+const LONG=330;export const EDGES=FLIGHTS.map((f,q)=>{const p=path.at(f.lip-.05),c=cos(p.h),z=sin(p.h),L=[];for(let l=-LONG-60;l<=LONG+60;l++){const a=abs(l),k=sst(16,60,a),d=-k*max(0,7+.11*(a-16)+6*vn(l/47+q*9,3)+3.5*vn(l/19+q*5,7));L.push([p.x+c*l+z*d,p.y-z*l+c*d])}return{f,q,L,x:p.x,y:p.y,c,z}});
 // how far a place lies behind (above 0, on the upper land) or before an edge, and at which metre along it
 export const edgeOf=(e,x,y)=>{const dx=x-e.x,dy=y-e.y,l=dx*e.c-dy*e.z,a=dx*e.z+dy*e.c,i=cl(round_(l+LONG+60),0,e.L.length-1);let b=1e18,k=i;const r=abs(a)<60?26:6;for(let j=max(0,i-r);j<=min(e.L.length-1,i+r);j++){const d=(e.L[j][0]-x)**2+(e.L[j][1]-y)**2;if(d<b){b=d;k=j}}const A=e.L[max(0,k-1)],B=e.L[min(e.L.length-1,k+1)],m=hypot(B[0]-A[0],B[1]-A[1])||1,tx=(B[0]-A[0])/m,ty=(B[1]-A[1])/m,px=x-e.L[k][0],py=y-e.L[k][1],n=tx*py-ty*px,al=tx*px+ty*py;return[abs(al)<1.5?-n:-sign(n)*Math.sqrt(b),k-LONG-60+al]};
 const round_=Math.round;
@@ -50,12 +52,12 @@ export const CLIFF=l=>1-sst(LONG-150,LONG-20,abs(l));
 export const edge=(x,y)=>{let b=null;for(const e of EDGES){if(abs(y-e.y)>260||hypot(x-e.x,y-e.y)>LONG+90)continue;const q=edgeOf(e,x,y);if(!b||abs(q[0])<abs(b[0]))b=[q[0],q[1],e]}return b};
 // ---------- the smooth mountain, on a grid of eight metres for every stretch between two edges: every twelve metres of the course says how high the land would be as seen from there, the near ones count most
 const C8=8,NX=258,NY=1026,X0=TX-8,Y0=TY-8,CUTS4=[0,...FLIGHTS.map(f=>f.lip),FINISH+900];
-const ZL=s=>path.at(s).z-drop(s),smp=(a,b,d)=>{const l=[];for(let s=a;s<=b;s+=d){const p=path.at(s);l.push({s,x:p.x,y:p.y,c:cos(p.h),z:sin(p.h),h:ZL(s),w:half(s)})}return l};
+const ZL=s=>path.at(s).z-drop(s),smp=(a,b,d)=>{const l=[];for(let s=a;s<=b;s+=d){const p=path.at(s),c=mid(s),X=p.x+cos(p.h)*c,Y=p.y-sin(p.h)*c;l.push({s,x:X,y:Y,c:cos(p.h),z:sin(p.h),h:ZL(s),w:half(s)})}return l};
 const field=(l,x,y,pw=3)=>{let a=0,n=0;for(const p of l){const dx=x-p.x,dy=y-p.y,q=dx*dx+dy*dy,w=1/(q*q*(pw>2?q/1e4:1)+3e4),u=dx*p.c-dy*p.z,d=Math.sqrt(q);a+=w*(p.h+side(p.s,u<0?-1:1,max(0,d-p.w))*1);n+=w}return a/n};
 class Rect{constructor(nx,ny,cell,x0,y0,h){Object.assign(this,{nx,ny,cell,x0,y0,h:h||new Float32Array(nx*ny)})}
   cubic(x,y){const{nx,ny,h}=this,u=cl((x-this.x0)/this.cell,1,nx-2.001),v=cl((y-this.y0)/this.cell,1,ny-2.001),i=floor(u),j=floor(v),w=f=>{const g=1-f;return[g*g*g/6,(3*f*f*f-6*f*f+4)/6,(3*g*g*g-6*g*g+4)/6,f*f*f/6]},a=w(u-i),b=w(v-j);let s=0;for(let q=0;q<4;q++){const k=(j+q-1)*nx+i-1;s+=b[q]*(a[0]*h[k]+a[1]*h[k+1]+a[2]*h[k+2]+a[3]*h[k+3])}return s}
   at(x,y){const n=this.nx,u=cl((x-this.x0)/this.cell,0,n-1.001),v=cl((y-this.y0)/this.cell,0,this.ny-1.001),i=floor(u),j=floor(v),a=u-i,b=v-j,k=j*n+i,h=this.h;return(h[k]*(1-a)+h[k+1]*a)*(1-b)+(h[k+n]*(1-a)+h[k+n+1]*a)*b}}
-const KEY='macro3_'+Math.round(SIDES.flat(3).reduce((a,v,i)=>(a*31+v*7+i)%1e9,1))+'_'+Math.round(FINISH);
+const KEY='macro4_'+Math.round([200,700,1000,1300,1700,2300,2900,3500,3900,4500,5100,5800,6500,7000].reduce((a,s)=>(a*17+[20,45,90,180].reduce((q,t)=>q+beside(s,1,t)*3+beside(s,-1,t),0)*10)%1e9,1))+'_'+Math.round(SIDES.flat(3).reduce((a,v,i)=>(a*31+v*7+i)%1e9,1))+'_'+Math.round(FINISH);
 const macros=(()=>{const l=[];for(let q=0;q<4;q++){const n=KEY+'_'+q+'.f32';if(have(n)){l.push(new Rect(NX,NY,C8,X0,Y0,read(n)));continue}const g=new Rect(NX,NY,C8,X0,Y0),A=q?CUTS4[q]+2:0,B=CUTS4[q+1]-1,P=smp(A,B,12),y0=Math.min(...P.map(p=>p.y))-1100,y1=Math.max(...P.map(p=>p.y))+1100;for(let j=0;j<NY;j++){const y=Y0+j*C8;if(y<y0||y>y1){g.h.fill(-2000,j*NX,(j+1)*NX);continue}const N=P.filter(p=>abs(p.y-y)<1100);for(let i=0;i<NX;i++)g.h[j*NX+i]=field(N,X0+i*C8,y)}save(n,g.h);l.push(g)}return l})();lap('the smooth mountain');
 // the whole of it far off, coarse: for the hills
 const ALL=smp(0,FINISH+700,40);export const wide=(x,y)=>field(ALL,x,y,3);
@@ -90,7 +92,8 @@ export function ground(x,y,q=su(x,y),e=edge(x,y),up=0){
   if(e){k=e[2].q;c=CLIFF(e[1]);const hi=at(macros[k]),lo=at(macros[k+1]),u=up?up>0:e[0]>0,soft=60+.35*max(0,abs(e[1])-150),w=sst(-soft,soft,e[0]),d=u?hi:lo;const m=[0,1,2].map(j=>mix(mix(lo[j],hi[j],w),d[j],c));z=m[0];g=[m[1],m[2]];if(up)k=up>0?k:k+1;else k=e[0]>0?k:k+1}
   else{const m=plain_(x,y);k=m[3];z=m[0];g=[m[1],m[2]]}
   if(z<-1500)return null;
-  const mine=q&&q[0]>=CUTS4[k]-.2&&q[0]<=CUTS4[k+1]+.2,s=mine?q[0]:0,u=mine?q[1]:0,t=mine?abs(u)-half(s):1e9,o=u<0?-1:1,A=mine?AM[min(AM.length-1,round_(s/4))]:null,l=hypot(g[0],g[1]);
+  const mine=q&&q[0]>=CUTS4[k]-.2&&q[0]<=CUTS4[k+1]+.2;if(mine&&abs(q[1])<BAND)return band(x,y,q,e,up,k,z,g,c);
+  const s=mine?q[0]:0,u=mine?q[1]:0,t=mine?abs(u-mid(s))-half(s):1e9,o=u<0?-1:1,A=mine?AM[min(AM.length-1,round_(s/4))]:null,l=hypot(g[0],g[1]);
   // near the way the land goes by the metre of the course he is at, farther off by the smooth mountain
   let kk=SHAPE(x,y),pipe=0;const lk=y>4800?lakeAt(x,y):-9,lake=lk>-9?sst(-.32,-.02,lk):0;
   if(A){pipe=max(A.gully,A.gorge);kk+=(A.ridge*1.0+A.cornices*.8+A.glacier*1.15)*(pillow(x,y)-1.2)*sst(3,16,t)*(1-sst(120,230,t))}
@@ -111,18 +114,40 @@ export function ground(x,y,q=su(x,y),e=edge(x,y),up=0){
   // the lake is level, and nothing round the finish lies lower than its ice
   if(lake>0&&t>.4)z=mix(z,mix(max(z,LAKEZ+.9),LAKEZ-.02,sst(-.05,.03,lk)),lake*sst(.4,3,t));
   return z}
+// ---------- the ground one rides on, within 200 m of the line: the plan of the ride (shape), and on it waves, pillows, rock and cracks, none of them where a lane runs. d: metres beside the nearest lane
+const into=[0],low=s=>{let k=0;for(const[a,,w]of NOTCHES)k=max(k,1-sst(w*.6,w*1.3,abs(s-a)));return k};
+export let ROCK=0;   // how much of the last place that was asked is bare rock, for the map of what lies there (field.mjs)
+function band(x,y,q,e,up,k,far,g,c){const s=q[0],u=q[1],cm=mid(s),x_=u-cm,o=x_<0?-1:1,t=abs(x_)-half(s),d=max(0,-insideOf(s,u)),S=shape(s,u,into),A=AM[min(AM.length-1,round_(s/4))],p=path.at(s);
+  // toward the rim it goes over into the smooth mountain, and so it does right under a cliff, away from the middle
+  let w=1-sst(148,197,abs(u));if(k>0)w*=mix(1,sst(CUTS4[k]+2,CUTS4[k]+60,s),sst(30,64,abs(x_)));const own=q[2]-drop(s)+S;let z=mix(far,own,w);
+  const free=sst(0,13,d),off=sst(6,28,d),open=1-low(s)*sst(75,50,abs(x_)),lk=y>4800?lakeAt(x,y):-9,lake=lk>-9?sst(-.32,-.02,lk):0,road=sst(GATE_-30,GATE_+20,s);ROCK=0;
+  if(d>0||t>0){let kk=SHAPE(x,y)*.85*free;kk+=(A.ridge*.9+A.cornices*.75+A.glacier*1.0+.35*A.icefall)*(pillow(x,y)-1.2)*sst(3,17,d);
+    // steep places are rock: ribs, ledges and needles, but none so near a lane that it would hang over it
+    const h=2.5,l=mix(hypot(g[0],g[1]),hypot((shape(s+h,u)-shape(s-h,u))/2/h-p.g,(shape(s,u+h)-shape(s,u-h))/2/h),w),pipe=max(A.gully,A.gorge),cr=craggy(x,y,z,l*(.92+.22*pipe),1);kk+=cr*.55*off;ROCK=sst(.62,.95,l)*sst(3,9,d);
+    if(pipe>0){const nd=ridge(s/58+o*7,t/70+o*3,3)-.42,sp=max(0,1-abs(vn(s/23+o*11,t/34)))**3,top=pipe*off*open*sst(12,24,d);kk+=top*(24*max(-.2,nd)+18*sp);ROCK=max(ROCK,top*sst(.25,.6,sp))}
+    kk*=(1-lake)*(s<GATE_?mix(.5,1,road)*sst(2,20,t):1);if(A.glacier>0||A.icefall>0)kk-=3.2*crack(x,y,s,max(d-1,0))*sst(2,8,d);z+=kk;
+    if(e&&c>0&&(up?up<0:e[0]<0)){const a=-e[0];if(a>=0&&a<44)z+=5.5*c*(1-a/44)**1.7*(.75+.6*vn(e[1]/15,a/40))*sst(4,26,abs(x_)-half(s)*.5)}
+    // a low bank where the groomer leaves off, gentle enough to be ridden over, and drifts behind it
+    if(s<GATE_)z+=banked(s,t,o,x,y)*(1-sst(16,75,t));else if(d>0)z+=banked(s,d,o,x,y)*.42*sst(0,2.2,d)*(1-sst(16,75,d))}
+  for(const[px,py,pz,r]of PADS){const X=x-px,Y=y-py;if(X>r*2.1||X<-r*2.1||Y>r*2.1||Y<-r*2.1)continue;const D=hypot(X,Y);if(D<r*2.1&&d>.4)z=mix(z,mix(pz,z,sst(r,r*2.1,D+.8*vn(x/4,y/4))),sst(.4,3,d))}
+  if(e&&c>.3&&(up?up>0:e[0]>0)&&d>1){const b=e[0];if(b<5&&b>-1)z-=.9*(1-sst(0,5,b))*c}
+  if(lake>0&&d>.4)z=mix(z,mix(max(z,LAKEZ+.6),LAKEZ-.02,sst(-.05,.03,lk)),lake*sst(.4,5,d));return z}
+const GATE_=RUN.GATE;
 // the smooth mountain, where no edge is near: its stretches go over into each other, the more softly the farther off
 export const plain_=(x,y)=>{let k=0,near=null;for(const e of EDGES){const d=edgeSide(e,x,y);if(d<0)k=e.q+1;if(!near||abs(d)<abs(near[0]))near=[d,e.q]}const at=m=>[m.cubic(x,y),(m.at(x+5,y)-m.at(x-5,y))/10,(m.at(x,y+5)-m.at(x,y-5))/10],e=EDGES[near[1]],r=hypot(x-e.x,y-e.y),S=min(420,60+.35*max(0,r-150));if(abs(near[0])>S)return[...at(macros[k]),k];const w=sst(-S,S,near[0]),hi=at(macros[near[1]]),lo=at(macros[near[1]+1]);return[0,1,2].map(j=>mix(lo[j],hi[j],w)).concat(k)};
 const edgeSide=(e,x,y)=>{const d=(x-e.x)*e.z+(y-e.y)*e.c;return -d};
 // is that place ice of the lake?
 export const onLake=(x,y,z)=>lakeAt(x,y)>.0&&abs(z-LAKEZ)<.25;
 // ---------- houses, told by the course: metre, metres across, which way the front looks (90: over the way from the left side), tone. near: with its small parts
-const C_=(k,s,u,h,t=0,near=true)=>{const p=place(path,s,u);return{k,x:p[0],y:p[1],h:path.at(s).h+h*PI/180,t,near}};
+const C_=(k,s,u0,h,t=0,near=true)=>{const u=u0+(abs(u0)<45?mid(s):0),p=place(path,s,u);return{k,x:p[0],y:p[1],h:path.at(s).h+h*PI/180,t,near}};
+const ROOM_={towerA:12,towerB:11,towerC:14,blockA:18,blockB:16,chaletA:9.5,chaletB:10.5,hut:5};
 export const HOUSES=[C_('hut',60,17,265,1),C_('chaletA',150,-24,75,1),C_('hut',206,-19,95,2),C_('hut',R+18,16,250,0),
   C_('chaletB',V-24,-24,75,1),C_('hut',V-6,21,262,0),C_('towerA',V+38,-30,80,2),C_('chaletA',V+30,25,265,1),C_('blockB',V+84,-33,88,1),C_('towerC',V+92,31,272,0),C_('chaletA',V+128,-22,82,0),C_('blockA',V+146,33,265,2),C_('towerB',V+176,-29,92,1),C_('chaletB',V+196,24,260,2),C_('chaletA',V+226,-23,88,2),C_('towerA',V+252,32,268,0),C_('hut',V+262,-19,95,1),C_('blockB',V+302,-31,92,0),C_('chaletB',V+318,25,265,1),C_('towerC',V+352,33,270,2),C_('chaletA',V+364,-24,85,1),C_('towerB',V+402,-31,95,0),C_('chaletA',V+412,23,262,0),C_('hut',V+448,-20,90,2),C_('chaletB',V+462,26,268,1),C_('blockA',V+498,-35,88,2),C_('chaletA',V+522,24,265,2),
   C_('towerA',V+70,-78,70,1,false),C_('blockA',V+130,-82,84,0,false),C_('towerB',V+206,-74,95,2,false),C_('towerC',V+286,-84,80,1,false),C_('blockB',V+366,-80,96,0,false),C_('chaletA',V+160,-58,80,1,false),C_('chaletB',V+246,-56,85,0,false),C_('chaletA',V+330,-60,95,2,false),C_('chaletB',V+430,-66,88,1,false),C_('towerB',V+120,72,275,0,false),C_('blockB',V+214,76,264,1,false),C_('towerA',V+306,74,270,2,false),C_('chaletA',V+64,58,262,0,false),C_('chaletB',V+176,56,268,1,false),C_('chaletA',V+390,60,272,2,false),
-  C_('hut',S+60,-23,80,1),C_('chaletA',S+170,25,262,0),C_('chaletA',M+92,27,265,1),C_('hut',M+176,-22,85,0),C_('chaletB',M+236,-29,80,2),C_('hut',M+300,31,268,1),C_('chaletA',M+396,-28,95,0),C_('chaletB',M+420,30,262,2),C_('hut',M+470,-24,88,1),C_('chaletA',M+520,28,270,0),C_('chaletA',FINISH-40,-34,95,1),C_('chaletB',FINISH-14,38,268,2),C_('hut',FINISH+34,-27,100,0),C_('chaletA',FINISH+70,-52,120,2)];
-const ROOM={towerA:12,towerB:11,towerC:14,blockA:18,blockB:16,chaletA:9.5,chaletB:10.5,hut:5};
+  C_('hut',S+60,-23,80,1),C_('chaletA',S+170,25,262,0),C_('chaletA',M+92,27,265,1),C_('hut',M+176,-22,85,0),C_('chaletB',M+236,-29,80,2),C_('hut',M+300,31,268,1),C_('chaletA',M+396,-28,95,0),C_('chaletB',M+420,30,262,2),C_('hut',M+470,-24,88,1),C_('chaletA',M+520,28,270,0),C_('chaletA',FINISH-40,-34,95,1),C_('chaletB',FINISH-14,38,268,2),C_('hut',FINISH+34,-27,100,0),C_('chaletA',FINISH+70,-52,120,2),
+  // by the ways at the sides
+  C_('hut',F+392,-158,60,1),C_('hut',F+330,154,250,2),C_('hut',V+470,-139,70,0),C_('chaletA',V+214,158,262,1),C_('hut',V+262,160,258,2),C_('chaletB',FINISH+22,-122,70,1),C_('hut',FINISH-34,-114,60,2),C_('hut',FINISH-60,112,280,0),C_('hut',FINISH+6,113,275,1)].filter(h=>{const q=su(h.x,h.y);return q&&insideOf(q[0],q[1])<-ROOM_[h.k]-2});
+const ROOM=ROOM_;
 for(const h of HOUSES){const q=su(h.x,h.y);h.z=ground(h.x,h.y);h.r=ROOM[h.k];h.s=q[0];h.u=q[1]}for(const h of HOUSES)PADS.push([h.x,h.y,h.z,h.r]);
 // ---------- where the woods are: how many trees a part has, and patches of them. none higher than TOP, none where it is steeper than a tree can hold
 export const TOP=path.at(F).z+60,WOODS=[[0,.0],[I,0],[G+300,0],[G+470,.25],[F+20,.75],[F+110,1.05],[V-40,1.0],[V+30,.34],[E-40,.40],[E+60,.30],[E+430,.42],[O+40,.55],[f2.lip,.8],[f2.land,.95],[f3.land,.92],[M+300,.80],[FINISH,.62],[FINISH+400,.7]];

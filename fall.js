@@ -2,7 +2,7 @@
 // Works in world metres and starts from whatever pose the rider was in.
 // Nothing holds the body as a whole. Every joint has a muscle of its own that pulls toward an aim of its own: strong just before and at a blow, weak between blows. What a muscle gives to a limb it takes from what the limb hangs on, so muscles alone
 // never turn or move the whole: that comes from the feet that catch, from the ground and from what stands in the way. In the air a body drawn in turns faster, one stretched out slower.
-import {RHW,BORE,crown,profile,clamp,cross,nrm,sub,add,mul,dot} from './world.js';
+import {RUN,RHW,BORE,crown,profile,clamp,cross,nrm,sub,add,mul,dot} from './world.js';
 const TUBE=[BORE,BORE];   // how far off the wall of a tunnel is
 const mid=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2],len=a=>Math.hypot(a[0],a[1],a[2]);
 // the turn that takes one set of three axes to another, as a quaternion
@@ -89,7 +89,7 @@ export class Fall{
     const bx=sub(add(f(B[1]),f(B[3])),add(f(B[0]),f(B[2]))),by=sub(add(f(B[0]),f(B[1])),add(f(B[2]),f(B[3])));const y=nrm(by),bz=nrm(cross(bx,y));return{hip:fr(sub(f(N.hr),f(N.hl)),sub(s,h)),chest:fr(sub(f(N.sr),f(N.sl)),sub(f(N.n),h)),board:[cross(y,bz),y,bz],h,c:mid(s,f(N.n)),b:mul(add(add(f(B[0]),f(B[1])),add(f(B[2]),f(B[3]))),.25)}}
   // height and slope of the ground under a point. its place along the road is sought with short steps: far outside a bend a full step would jump over it, back and forth, ever farther. s and u, its place along and beside the road, are kept from step to step
   ground(p){const P=this.path;let c;for(let i=0;i<2;i++){c=P.at(p.s);const x=p.x[0]-c.x,y=p.x[1]-c.y,S=Math.sin(c.h),C=Math.cos(c.h);p.s+=.6*(x*S+y*C);if(!P.ring)p.s=clamp(p.s,1,P.len-3);p.u=x*C-y*S}
-    const f=u=>Math.abs(u)<RHW?crown(u):profile(p.s,u),z=f(p.u),k=(f(p.u+.06)-f(p.u-.06))/.12,S=Math.sin(c.h),C=Math.cos(c.h),off=Math.abs(p.u)>RHW,g=c.g-(off?(profile(p.s+.4,p.u)-profile(p.s-.4,p.u))/.8:0);const T=P.under(p.s)>0?TUBE:this.wall?.[p.u>0?'R':'L'],w=p.s/2,i=Math.max(0,Math.min(T?T.length-2:0,Math.floor(w)));return{e:[C,-S],far:T?T[i]+(T[i+1]-T[i])*(w-i):99,z:c.z+z,n:nrm([S*g-C*k,C*g+S*k,1]),soft:off&&T!==TUBE}}
+    const f=u=>Math.abs(u)<RHW&&!RUN.lay?crown(u):profile(p.s,u),z=f(p.u),k=(f(p.u+.06)-f(p.u-.06))/.12,S=Math.sin(c.h),C=Math.cos(c.h),off=Math.abs(p.u)>RHW||!!RUN.lay,g=c.g-(off?(profile(p.s+.4,p.u)-profile(p.s-.4,p.u))/.8:0);const T=P.under(p.s)>0?TUBE:this.wall?.[p.u>0?'R':'L'],w=p.s/2,i=Math.max(0,Math.min(T?T.length-2:0,Math.floor(w)));return{e:[C,-S],far:T?T[i]+(T[i+1]-T[i])*(w-i):99,z:c.z+z,n:nrm([S*g-C*k,C*g+S*k,1]),soft:off&&T!==TUBE}}
   to(t){let dt=Math.min(.1,t-this.t);this.t=t;this.over+=Math.max(0,dt);while(this.over>=STEP){this.over-=STEP;this.step(STEP)}}
   // the car that was hit: bonnet and cabin as two boxes, from front to back, from side to side and up. a body is pushed out by the nearest face and takes on the car's speed there.
   // the board goes under. no more than 12 mm a step, or the parts that began inside would be shot out
