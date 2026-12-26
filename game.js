@@ -363,7 +363,7 @@ export class Ride{
     if(this.chain&&this.time-this.chainT>CHAIN)this.chain=0;
     if(d>.5){this.slideM+=this.v*dt;this.slideRun+=this.v*dt;const q=this.v*dt*worth(this.v,need)*(W?.pay??1);this.score+=q;this.runPts+=q;this.slides+=q}else if(d<.05&&this.slideRun){this.lastRun=[this.slideRun,this.runPts];this.slideRun=this.runPts=0}
     // edges: nothing holds the rider in. a warning shiver on the white line, and the first wheel in the gravel ends the ride
-    const e=C?C.beside(this):abs(this.u)-RHW-extra(this.s);if(e>-.28)this.hit=max(this.hit||0,.10+.5*(e+.28));if(e>.20&&!this.air&&!this.wing){this.tumble();if(C?.into&&this.fall)this.fall.rock={what:C.into};if(drop(this.s)>0)this.camera(dt);return}
+    const e=C?C.beside(this):abs(this.u)-RHW-extra(this.s);if(e>-.28)this.hit=max(this.hit||0,.10+.5*(e+.28));if(e>.20&&(!this.air||all&&abs(this.u)>RUN.reach+3)&&!this.wing){this.tumble();if(C?.into&&this.fall)this.fall.rock={what:C.into};if(drop(this.s)>0)this.camera(dt);return}
     if(RUN.GATES&&this.s>RUN.GATE&&heads(this,dt))return;
     this.traffic.step(dt,this);if(!this.alone){this.rocks.step(dt,this);for(const h of this.rocks.hits)if(!h.told){h.told=1;if(!h.roll)this.events.push(['stone',h])}
       // a pebble rattles the board and costs a little speed, anything the size of a fist stops it dead
@@ -391,7 +391,7 @@ export class Ride{
     const b=A.body,low=b?this.y-h+.72+.80*(1-(1-cos(b.a))*(1-b.axis[2]**2)):1;if(low<.12&&this.vy<0&&!this.alone){this.spill();return true}
     // he was told a moment early that the ground falls away: until it does the board stays on it
     if(all&&this.y<=h+.01&&A.t<.2&&!flightAt(this.s)){this.y=h+.01;this.vz=max(this.vz,climb(this));this.vy=0;return false}
-    if(this.y<=h&&this.vy<0){const hard=-this.vy,l=A.land(),how_=all?lands(this,this.vy):0;if(how_===2&&!this.alone){this.spill();if(this.fall&&!l.names.length){this.fall.trick=false;this.fall.rock={what:'too hard'}}return true}if(how_)l.how=max(l.how,1);if(l.how===2&&!this.alone){this.spill();return true}
+    if(this.y<=h&&(this.vy<0||all&&this.y<h-.25)){const hard=max(0,-this.vy),l=A.land(),how_=all?lands(this,this.vy):0;if(how_===2&&!this.alone){this.spill();if(this.fall&&!l.names.length){this.fall.trick=false;this.fall.rock={what:'too hard'}}return true}if(how_)l.how=max(l.how,1);if(l.how===2&&!this.alone){this.spill();return true}
       this.air=null;this.vz=undefined;this.y=h;this.vy=0;this.feel.thump=(all?min(hard,8):hard)*(l.how?1.5:1);this.hit=max(this.hit||0,min(.55,hard*.055)*(l.how?1.5:1));this.landed=this.time;if(!this.alone)this.thuds.push(hard*(A.big?1:.45));
       if(this.fair){if(l.how)this.v*=.93;else if(l.names.length)this.v=min(42,this.v+1.3)}
       if(!this.alone){if(l.pts&&!this.done){l.pts*=this.link();this.score+=l.pts;this.passes+=l.pts}if(l.how)this.v*=.93;else if(l.names.length)this.v=min(42,this.v+1.3)}
