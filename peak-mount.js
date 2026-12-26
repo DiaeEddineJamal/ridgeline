@@ -39,11 +39,8 @@ const grade=s=>{let g=MEAN(s)*.81+ROLL(s)*(sin(s/8.7+1.3*sin(s/61))*.75+.45*sin(
   const up=q.h<4?.16:.14,out=min(.47,.34+q.h*.011);g=mix(g,up,sst(q.s-30,q.s-12,s)*(1-sst(q.s-1.5,q.s+1.5,s)));   // level before it, so that he sees the edge and leaves it flat
   if(s>q.s-1.5){const w=sst(q.s-1.5,q.s+1.5,s),face=mix(q.g,out,sst(q.s+q.len-1.5,q.s+q.len+2.5,s));g=mix(g,mix(face,g,sst(q.s+q.len+14,q.s+q.len+64,s)),w)}}return g};
 export const slope=(s,g)=>s>FINISH-8?0:s<GATE-12||flying(s)?g:s<GATE+20?mix(g,grade(max(s,GATE)),sst(GATE-12,GATE+20,s)):grade(s);
-// the ride pulls 2.9 times as hard as a real slope does (game.js): a part of it is taken back, m/s2. steep places stay the quick ones, and a face as steep as a wall counts as a steep slope and no more
-const EVEN=.165,AT=.29,KEEP=.42;
 // the quick side of a fork: a little more pull there, m/s2
 export const quick=(s,u)=>{const q=forkAt(s);if(!q)return 0;const x=u-mid(s);return x*q.quick>4&&abs(x)<16?1.7*q.quick*sst(q.from,q.from+20,s)*(1-sst(q.to-15,q.to+10,s)):0};
-export const hold=(s,g,u)=>{if(s<GATE||flying(s))return 0;const e=min(EVEN+KEEP*(g-AT),.30),k=min(sst(GATE,GATE+30,s),1),q=forkAt(s),quick=q&&u*q.quick>4?sst(q.from,q.from+20,s)*(1-sst(q.to-15,q.to+10,s)):0;return k*(9.81*2.9*max(0,g-e)-1.7*quick*(q?.quick||1))};
 // ---------- forks: something that stands in the middle, a high side on the left with a jump, a quick one on the right. isle: how wide that is, half of it. what: i ice, t trees
 export const FORKS=[{from:I+240,to:I+376,nose:I+234,isle:3.4,left:-10.4,right:10.2,room:6,quick:1.7,what:'i'},{from:F+128,to:F+318,nose:F+124,isle:3.8,left:-10.6,right:10.4,room:6,quick:1,what:'t'},{from:M+262,to:M+390,nose:M+258,isle:3.4,left:-10.4,right:10.2,room:6,quick:1,what:'t'}];
 export const forkAt=s=>FORKS.find(f=>s>f.from-60&&s<f.to+20)||null;

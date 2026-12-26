@@ -16,7 +16,7 @@ const CLEAR=.70,room=(g,P,h)=>{let lo=-9,hi=9,high=0;const v=max(g.v,6),S1=sin(g
   {const S=sin(h),C=cos(h);for(const T of around(P[0],P[1])){const x=T[0]-P[0],y=T[1]-P[1];if(T[3]>P[2]+.3)near(x*S+y*C,x*C-y*S,min(T[4]??T[2],.9))}}
   // the other riders: whoever is between a metre ahead of him and five behind
   {const a=lo,b=hi;for(const m of g.mates||[]){const r=m.r;if(!r||m.gone||abs(r.s-g.s)>9)continue;const[d,y]=turn(r.s-g.s,r.u-g.u);if(d<1&&d>-5)near(d,y,.5)}if(lo>hi||lo>1.1||hi<-1.1){high=1;lo=a;hi=b}}
-  const near_=lo>-9||hi<9;for(const o of[-1,1])for(const s of[g.s-3,g.s+v*.3]){const q=RUN.side?.(s,o),e=RHW+extra(s)+(q?q.at:SOFT)-.45;if(o>0)hi=min(hi,e-g.u);else lo=max(lo,-e-g.u)}return[lo,hi,near_,high]};
+  const near_=lo>-9||hi<9;for(const o of[-1,1])for(const s of[g.s-3,g.s+v*.3]){const q=RUN.side?.(s,o),m=RUN.lay&&q?RUN.mid(s):0,e=(RUN.lay&&q?RHW+RUN.wider(s):RHW+extra(s))+(q?q.at:SOFT)-.45,x=g.u-m;if(RUN.lay&&q&&abs(x)>e)continue;/* from behind a wall it is none */if(o>0)hi=min(hi,e-x);else lo=max(lo,-e-x)}return[lo,hi,near_,high]};
 // where the way goes next, as he sees it, from -1, far to the left, to 1: the line through the gates a second and a half to two and a half ahead, and the bend of the piste. right before the fork nobody knows which way he will take
 const next=(g,v)=>{const F=forkAt(g.s),open=F?sst(F.from-110,F.from-70,g.s)*(1-sst(F.nose-4,F.nose+10,g.s)):0,p=g.path.at(g.s);let x=0;for(const t of[1.5,2,2.5]){const d=v*t;x+=((RUN.GATES?.length?(along(min(g.s+d,FINISH+60),fork(g),RUN.lane?.(g.s,g.u).r||0)-g.u)*(1-open)/d:0)+(g.path.at(g.s+d*.6).h-p.h)*.6)/3}return tanh((x-g.slip*.35)/.075)};
 // a gate comes in the next one to three seconds, on the side of the fork where he is: how much of it there is, and where it stands, metres ahead of him on his way and to the right
@@ -29,7 +29,7 @@ const KEEP=.62,poles=(g,P,c,h,way,v,turn)=>{const S=sin(h),C=cos(h),k=h-g.path.a
 export const falling=(g,x)=>{const S=sin(g.slip),C=cos(g.slip),q=g.path,a=g.s+x*C-C,b=g.u+x*S-S,A=q.at(a),B=q.at(a+C*2),d=(A.z+profile(a,b)-B.z-profile(a+C*2,b+S*2))/2;return abs(d)>1.6?A.g*C:d};
 // ---------- the wishes, 0 to 1 each, only next is -1 to 1. added to what eyes.js tells about the ride (gaze)
 export const tell=g=>{const path=g.path,s=g.s,v=max(g.v,6),all_=RUN.lay&&s>RUN.GATE,at=all_?x=>falling(g,x):x=>path.at(s+x).g,A=g.air?.big&&!g.wing?g.air:null,on=!g.air&&!g.wing,p=path.at(s),t=tillLip(s,g.v),S=sin(g.slip),C=cos(g.slip);
-  // he leaves the ground soon: a ramp on his line, or ground that falls away faster than he does (gates.js, brow). load: right now, calm: far enough off that nothing has to keep still for it
+  // he leaves the ground soon: a ramp on his line, or ground that falls away faster than he does (peak-ride.js, leaves). load: right now, calm: far enough off that nothing has to keep still for it
   let load=0,soon=0;if(on){for(const q of g.ramps?.list||[]){const d=(q.s+q.len-s)/v;if(q.little||d<0||d>1.5||abs(g.u-q.u)>q.w+.6)continue;load=max(load,sst(.75,.2,d));soon=max(soon,sst(1.5,.9,d))}
     if(s>RUN.GATE&&drop(s)<=0)for(let i=1;i<=15;i++){const d=i*.1,b=(at(v*d+1.2)-at(v*d-1.2))/2.4*v*v/G,w=sst(1.0,1.4,b);if(w>0){load=max(load,w*sst(.75,.2,d));soon=max(soon,w*sst(1.5,.9,d))}}}
   // in the air: big, how long a jump it is. part: how much of it is over

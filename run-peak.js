@@ -15,9 +15,8 @@ import {alpine} from './peak-air.js';
 import {hollow} from './eyes.js';
 import {LAND_,painted,profile_,sheets_} from './peak-land.js';
 import {flags,furnish} from './peak-course.js';
-import {COURSE,FINISH,GATE,FLIGHTS,FORKS,GATES,JUMPS,BLOCKS,ARCHES,LIPS,KINDS,CUTS,CLOUDS,LAKE,slope,hold,quick,wider,drop,across,P_} from './peak-mount.js';
+import {COURSE,FINISH,GATE,FLIGHTS,FORKS,GATES,JUMPS,BLOCKS,ARCHES,LIPS,KINDS,CUTS,CLOUDS,LAKE,slope,quick,wider,drop,across,P_} from './peak-mount.js';
 import {sides} from './peak-side.js';
-import {stand} from './carve.js';
 import {lane,mid,middleOf,LANES,CHOICES,ROUTES,REACH} from './peak-ways.js';
 import {lay,slopes,what,hardNear,furnishGround,grounds} from './peak-ground.js';
 // ?grey=1: the old course in plain grey, for riding tests
@@ -49,8 +48,8 @@ export default{name:'peak',straight:true,title:'Ridgeline',START:[40,18,0],ENTRY
 CARS:[],MEET:[],PAIRS:[],EVENTS:{},FLOCKS:[],GULLS:[],PLACES:[60,...Object.entries(P_).filter(([n])=>!/road|end/.test(n)).map(([,s])=>Math.round(s)+60)],TEST:[70,GATE+100,LIP+120,LAND+80],STOP:FINISH+60,BENDS:[],TIPS:[90,215],
 FLY:CAM,
 NICO:{FIRST:304,FASTEST:277,SLOWEST:320,NEAR:[284,316],TIGHT:[281,312],DEMO:304,OWN:[2600,4000],RISE:[60,300],TIRE:[4000,6900],MOST:440},PAR:352,
-side:sides(PATH,{GATE,FLIGHTS,FINISH,CUTS}),found:stand,
-slope,hold,quick,FORK,FORKS,GATES,BLOCKS,FLIGHTS,LIPS,KINDS,across,furnish(WJ,WB,path){furnishGround(WJ,WB);furnish(this,WJ,WB,path)},
+side:sides(PATH,{GATE,FLIGHTS,FINISH,CUTS}),
+slope,quick,FORK,FORKS,GATES,BLOCKS,FLIGHTS,LIPS,KINDS,across,furnish(WJ,WB,path){furnishGround(WJ,WB);furnish(this,WJ,WB,path)},
 // the whole mountain is ground (peak-ground.js), and lanes run over it (peak-ways.js). lane(s,u): the one he is on or nearest to, LANES, CHOICES, ROUTES: all of them by name, colour, from and to. u goes to 200 on both sides
 lay,slopes,what,hardNear,grounds,reach:REACH,lane,mid,middleOf,LANES,CHOICES,ROUTES,
 BROW:LIPS[0].s,GATE,LIP,LAND,drop,wider,RAMPS,ARCHES,SAILS:true,KIT:true,

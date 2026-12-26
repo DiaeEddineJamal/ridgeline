@@ -25,16 +25,8 @@ export const lead=(g,soon=.7)=>{mind(g);let u=his(g,g.s+g.v*soon);if(g.aside)u=g
   // round what stands there, on the side where he is
   for(const b of RUN.BLOCKS||[]){const d=b.s-g.s;if(d<-1||d>g.v*1.9)continue;const r=b.r+SIDE+.75,now=g.u+g.vu*min(.5,d/max(6,g.v))-b.u;if(abs(u-b.u)<r)u=b.u+(sign(now)||1)*r}
   if(RUN.lay)return u;const w=RHW+extra(g.s)-.9;return clamp(u,-w,w)};
-// ---------- a brow so sharp that he leaves it by himself: how hard the ground falls away under him, m/s2, against what pulls him down
-const bend=g=>(g.path.at(g.s+1.2).g-g.path.at(g.s-1.2).g)/2.4*g.v*g.v;
-export const brow=g=>g.s>RUN.GATE+8&&drop(g.s)<=0&&bend(g)>G*1.15;
-// in the air the ground goes on falling away or comes up: what the ride itself does not count beyond 3 m/s2
-export const falls=g=>{if(drop(g.s)>0)return 0;if(wild(g.s)){const q=(g.path.at(g.s+1).g-g.path.at(g.s-1).g)/2*g.v*g.v;return q-clamp(q,-3,3)}
-  const a=bend(g);return a>3?min(a,26)-3:0};
-// off a natural lip (RUN.LIPS) and over what lies behind it he flies as a stone does: the ground may fall away and come up again as steeply as it likes
-const wild=s=>(RUN.LIPS||[]).some(q=>s>q.s-3&&s<q.s+q.len+70);
-// seconds until he is down again, over ground that is no plane
-export const until=(g,F)=>{const P=g.path,p=P.at(g.s);let y=g.y,vy=g.vy,s=g.s,t=0,g0=p.g;while(t<4){const g1=P.at(s+=g.v*.05).g;vy+=(wild(s)?(g1-g0)*g.v:clamp((g1-g0)*g.v,-.15,1.3))-F*.05;y+=vy*.05;t+=.05;g0=g1;if(y<=-drop(s)&&vy<0)break}return t};
+// seconds until somebody in the air is down again, over the ground as it lies along his way (peak-ride.js)
+export {until} from './peak-ride.js';
 // ---------- in every step on the snow. says whether he has fallen
 export const heads=(g,dt)=>{const s0=g.ps,s1=g.s;
   // up again after a fall: not in the middle of a wood

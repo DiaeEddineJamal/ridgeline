@@ -15,10 +15,10 @@ import {flightAt,back,tillLip} from './flights.js';
 import {want,gaze,close} from './eyes.js';
 import {fallen} from './film.js';
 import {Sail,lay,curve} from './sail.js';
-import {heads,lead,brow,falls,until,forkAt} from './gates.js';
+import {heads,lead,until,forkAt} from './gates.js';
 import {Carve,carver,snowy,bank} from './carve.js';
 import {posed,tipped as over_} from './stance.js';
-import {free,skates,leaves,falls as flies_,until as downIn,climb,lands,edged,upAt,lie} from './peak-ride.js';
+import {free,skates,leaves,falls,climb,lands,edged,upAt,lie} from './peak-ride.js';
 const {sin,cos,abs,sign,min,max,sqrt,atan2,round,PI}=Math;
 const G=9.81,GONE=5,HANG=1.40;   // GONE: how long the wing is still seen after he has let go of it. HANG: how high over his feet its lines meet
 // how his body swings under the wing while it opens, seconds since the edge and radians, feet ahead: chest up in the fall, then the wing holds him back and the legs fly out, back under it and past it, and still
@@ -352,7 +352,6 @@ export class Ride{
     if(C)a=need+C.force(this,dt,steer,swung,p,fly);
     this.acc=a;const u0=this.u;if(!fly)this.vu+=(a-need+(this.done?0:W?.side||0))*dt;this.u+=this.vu*dt;
     const pull=(all&&C?C.pull:G*(p.g+dip(this.s))*2.9*(RUN.PULL||1))-M.rub,drag=(mix(DRAG[0],DRAG[1]*(this.small||1),this.tuck)+M.wind)*v*v,scrub=d*(1.2+.30*v)*(W?.brake??1)*M.scrub;this.v=this.done?ease(v,15,.9,dt):max(3,v+(pull-drag-scrub-(abs(a)>5?.5:0)-1.6*B.on+(this.push||0)+(this.alone&&!this.fair||fly?0:(this.flow??=new Flow()).step(dt,this,inp.flow,inp.auto))+(W?.head||0))*dt);
-    if(RUN.hold&&!all&&!this.done&&this.s>RUN.GATE)this.v=max(3,this.v-RUN.hold(this.s,p.g,this.u)*dt);
     const s0=this.s;if(!this.done)this.top=max(this.top,this.v);this.s+=this.v*cos(atan2(this.vu,this.v))*dt/max(.6,1-k*this.u);
     if(C){this.v=max(3,this.v-C.drag*dt);if(!fly)this.vu=this.v*sin(C.way);this.s=s0+this.v*cos(C.way)*dt/max(.6,1-k*this.u)}
     if(RUN.GATE&&s0<RUN.GATE&&this.s>=RUN.GATE&&!this.alone)this.events.push(['gate','snow']);
@@ -378,14 +377,13 @@ export class Ride{
     const tilt=x=>clamp(Math.atan(x),-.42,.42);
     // slower than this nobody gets over the car behind it: such a ramp gives a push
     if(q?.kind==='over'&&this.v<14)this.v=min(14,this.v+18*dt);
-    if(!A&&(all?leaves(this,dt):RUN.GATES&&brow(this))){if(all){this.y=h+.02;this.vz=this.rise;this.vy=0;const t=downIn(this);this.flung=t>.55;this.hop=true}else{this.y+=.09;this.vy=0;this.flung=true}}
+    if(!A&&all&&leaves(this,dt)){this.y=h+.02;this.vz=this.rise;this.vy=0;this.flung=until(this)>.55;this.hop=true}
     if(!A){const free=this.y+this.vy*dt-FALL*dt*dt/2,l=this.lip,was=R.on(s0,u0)||(l&&this.s>l.s&&this.s-l.s-l.len<1.6?l:undefined);if(q)this.lip=q;   // lip: the ramp he was on last. a friend is moved to where he says he is, which may be just past it
       if(this.hop||free>h+1e-3&&(this.vy>1.5||this.y-h>.07)){const hop=this.hop;const big=!!was&&!was.little||!!this.flung;this.flung=false;A=this.air=new Jump(1,big,(this.jumps*1.93+this.feel.k.seed*2.1)%6.28);A.list=this.strapped?SNOW:TRICKS;if(was)this.vy=min(this.vy,was.up)+(big&&this.edge?this.edge.push(this,this.vy):0);this.hop=false;if(all){this.vz=hop?this.rise:this.vy+climb(this);this.rise=undefined}this.jumps++;if(!this.alone&&big)this.thuds.push(1.5);if(!this.alone)this.events.push(['jump',big])}
       else{const w=R.slope(this.s,this.u)*this.v;this.vy=q?w:q_?-q_*this.v:0;this.y=h;this.pitch=ease(this.pitch,tilt(q?R.slope(this.s,this.u):q_?-q_:0),30,dt);this.moves.air=max(0,(this.moves.air||0)-dt/.30);return false}}
-    // the road falls away ever more steeply over a crest, and comes up in a dip
-    if(RUN.GATES&&this.s>RUN.GATE&&!all)this.vy+=falls(this)*dt;
-    const g=clamp((this.path.at(this.s+1).g-this.path.at(this.s-1).g)/2*this.v*this.v,-3,3)-FALL;if(all)flies_(this,dt,s0,u0);else{this.vy+=g*dt;this.y+=this.vy*dt}A.top=max(A.top,this.y+(all?F:0));
-    const room=A.room||0,left=RUN.GATES&&this.s>RUN.GATE?max(.05,(all?downIn(this):until(this,FALL))-room):(this.vy+sqrt(max(0,this.vy*this.vy+2*FALL*max(0,this.y))))/FALL;A.left=left;if(!A.t)A.T=left;if(inp.trick&&A.press(inp.trick,left))this.took=(this.took||0)+1;if(inp.again)A.on(left);A.step(dt,left,!!inp.hold);{const x=A.grab?.w||0;this.moves.tight=max(.30*x*x*(3-2*x),.88*A.fold)}
+    // the road falls away ever more steeply over a crest, and comes up in a dip. on the mountain he flies as a stone does (peak-ride.js)
+    const g=clamp((this.path.at(this.s+1).g-this.path.at(this.s-1).g)/2*this.v*this.v,-3,3)-FALL;if(all)falls(this,dt,s0,u0);else{this.vy+=g*dt;this.y+=this.vy*dt}A.top=max(A.top,this.y+(all?F:0));
+    const room=A.room||0,left=all?max(.05,until(this,FALL)-room):(this.vy+sqrt(max(0,this.vy*this.vy+2*FALL*max(0,this.y))))/FALL;A.left=left;if(!A.t)A.T=left;if(inp.trick&&A.press(inp.trick,left))this.took=(this.took||0)+1;if(inp.again)A.on(left);A.step(dt,left,!!inp.hold);{const x=A.grab?.w||0;this.moves.tight=max(.30*x*x*(3-2*x),.88*A.fold)}
     this.moves.air=min(1,(this.moves.air||0)+dt/(A.big?.12:.24));this.pitch=ease(this.pitch,left>.35?.02:0,left>.35?1.3:7,dt);
     // head first into the road, before the wheels are anywhere near it
     const b=A.body,low=b?this.y-h+.72+.80*(1-(1-cos(b.a))*(1-b.axis[2]**2)):1;if(low<.12&&this.vy<0&&!this.alone){this.spill();return true}

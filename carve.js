@@ -11,19 +11,14 @@ const {sin,cos,abs,sign,min,max,sqrt,asin,atan2,exp,PI}=Math,G=9.81,TAU=2*PI,nea
 const EDGE=22.4,BITE=9,BACK=2,STOP=10.5,QUICK=2.4;
 // ACROSS: how far over the board is thrown with the slide key, alone and while steering into it. FAR: farther than this from the fall line nobody can turn: past it lies the way back up the hill
 const ACROSS=[1.50,.82],FAR=1.22;
-// SOFT: so many metres of deep snow lie beside the piste before it is a fall. NET, WALL: how fast one may come against them, m/s across, and still slide along
-export const SOFT=3.6;const NET=6.5,WALL=5;
+// SOFT: so many metres beside a wall the camera still finds room (film.js)
+export const SOFT=3.6;
 // AHEAD: while he goes over to the other edge the board is set into the turn a little before its time, so that the force comes with the lean and not a tenth of a second after it
 const TAP=.24,AHEAD=.45;
 // is he on snow, with the board on it or right over it
 export const snowy=g=>!!RUN.GATE&&g.s>RUN.GATE&&!g.wing;
-// what lies beside the piste at s, on the side o: how many metres off its edge something stops him, and what it is. RUN.side belongs to the run (peak-side.js)
-const stop=(s,o)=>RUN.side?.(s,o)||null;
-// what stands on the land and is hard: trunks and boulders, [x, y, reach, top, r], as main.js finds them (RUN.found). kept in squares of 8 m
-let posts=new Map();export const stand=l=>{posts=new Map();for(const T of l||[]){const k=Math.floor(T[0]/8)*4096+Math.floor(T[1]/8);posts.has(k)?posts.get(k).push(T):posts.set(k,[T])}};
-// those within some eight metres of a place, for the camera (film.js)
-export const around=(x,y)=>{if(RUN.hardNear){const l=[];RUN.hardNear(x,y,T=>{l.push(T)});return l}const l=[],a=Math.floor(x/8),b=Math.floor(y/8);if(posts.size)for(let i=a-1;i<=a+1;i++)for(let j=b-1;j<=b+1;j++)l.push(...posts.get(i*4096+j)||[]);return l};
-const against=(x,y,z)=>{if(!posts.size)return null;const a=Math.floor(x/8),b=Math.floor(y/8);for(let i=a-1;i<=a+1;i++)for(let j=b-1;j<=b+1;j++)for(const T of posts.get(i*4096+j)||[])if(Math.hypot(T[0]-x,T[1]-y)<min(T[4]??T[2],.9)+.18&&!(T[3]<z+.25))return T;return null};
+// everything hard within some eight metres of a place, for the camera (film.js): [x, y, reach, top, radius, kind]
+export const around=(x,y)=>{const l=[];RUN.hardNear?.(x,y,T=>{l.push(T)});return l};
 export class Carve{
   constructor(g){this.yaw=g.slip||0;this.way=asin(clamp(g.vu/max(g.v,1),-.98,.98));this.rate=0;this.a=0;this.drag=0;this.skid=0;this.side=1;this.over=0;this.strain=0;this.deep=0;this.load=0;this.let=9;this.was=false;this.kind=snowAt(g.s,g.u);this.hand=0;this.steer=0;this.stop=0;this.rough=0;this.tilt=new Lean();this.will=new Will();this.wound=0;this.bank=0;this.old=g.lean||0}
   // the keys, before the ride makes anything of them. tuck: whether he is folded up. he has let go of it: how long ago, for the push off a ramp
@@ -33,7 +28,7 @@ export class Carve{
   // one step: the board, then the way he goes. held: thrown across, 1 to the right, -1 to the left, 0 not. gives back what the ride adds to its speed across the path
   force(g,dt,steer,held,p,flies){this.hand=steer;const v=max(g.v,1.5),k=p.k,o=this,S=o.kind=snowAt(g.s,g.u),off=max(0,abs(g.u)-RHW-extra(g.s)),beside=o.deep=sst(0,1.1,off);
     let w=clamp(asin(clamp(g.vu/max(g.v,.5),-.985,.985)),-1.3,1.3);// where all is ground the hill pulls whichever way it falls (peak-ride.js). f: straight down, w0: where the snow leads whoever does nothing, both from the line
-    const all=free(g),H=all?hillOf(g,p,w,flies):null,go=v*cos(w)/max(.6,1-k*g.u);let f=0,w0=0;if(H){o.pull=H[0]+(RUN.quick?.(g.s,g.u)||0);o.down=(o.down??H[2])+(H[2]-(o.down??H[2]))*(1-exp(-9*dt));f=o.down*sst(.05,.16,H[3]);w0=o.lead=guide(g,o.down,H[3])}const turn_=H?H[1]:0,hill=H?0:max(0,G*(p.g+dip(g.s))*2.9*(RUN.PULL||1)-(RUN.hold?.(g.s,p.g,g.u)||0)),loose=max(S.loose,beside),ice=S.ice*(1-beside);
+    const all=free(g),H=all?hillOf(g,p,w,flies):null,go=v*cos(w)/max(.6,1-k*g.u);let f=0,w0=0;if(H){o.pull=H[0]+(RUN.quick?.(g.s,g.u)||0);o.down=(o.down??H[2])+(H[2]-(o.down??H[2]))*(1-exp(-9*dt));f=o.down*sst(.05,.16,H[3]);w0=o.lead=guide(g,o.down,H[3])}const turn_=H?H[1]:0,hill=H?0:max(0,G*(p.g+dip(g.s))*2.9*(RUN.PULL||1)),loose=max(S.loose,beside),ice=S.ice*(1-beside);
     // ice holds half and lets go late, loose snow gives way softly and catches him again
     const hold=EDGE*(1-.50*ice)*(1-.20*loose)*(1-.22*beside)*mix(1,.62,g.tuck),bite=BITE*(1-.42*ice)*(1-.36*loose),brake=STOP*(1-.45*ice)*(1+.12*loose);
     // how far he leans over: the one spring that board, body and picture follow (lean.js). in the air there is no edge to lean on
@@ -56,12 +51,11 @@ export class Carve{
     // what slows him: the board askew, less of the slope when he goes across it, and the snow he has to push aside, the more the deeper he lies in it (snowkind.js, feel). it also gives a skidding board a wall to lean on. ice hardly brakes at all
     o.drag=min(N,brake)*z*mix(.5,1,sst(.10,.45,z))+hill*(1-cos(w))+deep.drag-.45*ice+beside*(1.4+.13*v)*sst(2.5,6,v)-gives;
     return (v*sin(w)-g.vu)/dt}
-  // metres beyond what he may ride on, more than .2 is a fall. beside the piste there is deep snow first; what stands there stops him or throws him
-  beside(g){this.into='';
-    if(free(g)){if(abs(g.u)>RUN.reach&&!g.done){this.into='over the rim';return 1}const q=hits(g);if(q&&q!=='brush'){this.into=INTO[q]||'into a rock';return 1}const n=wallOf(g);if(n>0){if(n>8.5&&!g.alone&&!(g.safe>0)&&!g.done){this.into=RUN.what(g.s,g.u)===4?'into the rock':'into the snow wall';return 1}/* along it he slides */g.v=max(3,g.v-n*.35);g.vu*=.4;this.yaw*=.5;if(!this.stop){g.hit=max(g.hit||0,.10+.05*n);if(!g.alone)g.events.push(['knock',min(1,.1*n)])}this.stop=1}else this.stop=0;return-1}const o=sign(g.u),t=abs(g.u)-RHW-extra(g.s);if(t<=0){this.stop=0;return-1}const q=stop(g.s,o),out=g.vu*o;
-    if(q&&t>q.at+.25&&out<(q.kind==='net'?NET:WALL)&&!g.air&&!g.done){g.vu=-o*min(7,6*(t-q.at));return-1}if(q&&t>q.at&&out>0){if(out>(q.kind==='net'?NET:WALL)&&!g.done){this.into=q.kind==='net'?'into the net':'into the snow wall';return 1}g.u=o*max(RHW+extra(g.s)+q.at,abs(g.u)-.05);g.vu=-.22*g.vu;/* never more than a hand in one step: up on a wall a metre to the side is three down */g.v=max(3,g.v*(1-.05*out));this.yaw*=.4;if(!this.stop){g.hit=max(g.hit||0,.10+.07*out);if(!g.alone)g.events.push(['knock',min(1,.12*out)])}this.stop=1;return-1}
-    if(!q||t<q.at-.4)this.stop=0;if(t>SOFT)return 1;
-    if(posts.size&&!g.alone){const r=g.root().P,T=against(r[0],r[1],r[2]);if(T&&!g.done&&!(g.safe>0)){this.into=/^boul/.test(T[5])?'into a rock':'into a tree';return 1}}return-1}
+  // whether something ends the ride here: more than .2 is a fall, and into says what it was
+  beside(g){this.into='';if(!free(g))return abs(g.u)-RHW-extra(g.s);if(abs(g.u)>RUN.reach&&!g.done){this.into='over the rim';return 1}const q=hits(g);if(q&&q!=='brush'){this.into=INTO[q]||'into a rock';return 1}
+    // a wall: along it he slides, straight into it he falls
+    const n=wallOf(g);if(!(n>0)){this.stop=0;return-1}if(n>8.5&&!g.alone&&!(g.safe>0)&&!g.done){this.into=RUN.what(g.s,g.u)===4?'into the rock':'into the snow wall';return 1}
+    g.v=max(3,g.v-n*.35);g.vu*=.4;this.yaw*=.5;if(!this.stop){g.hit=max(g.hit||0,.10+.05*n);if(!g.alone)g.events.push(['knock',min(1,.1*n)])}this.stop=1;return-1}
   // how the ride looks to everybody who asks: picture, tracks, spray, sound
   show(g,dt){const a=this.a;g.acc=a;this.old+=(clamp(atan2(a,G),-1.02,1.02)*(1-.75*this.skid)-this.old)*(1-exp(-11*dt));g.lean=mix(clamp(this.bank,-1.02,1.02),this.old,this.over);g.slip=this.way;g.slideW=this.skid;if(this.skid>.02&&g.moves.state==='tuck')g.moves.clip=this.side<0?1:0}
   // how far the board points away from where he goes. gone soon once he hangs under the wing
