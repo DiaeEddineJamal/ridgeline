@@ -12,7 +12,7 @@ const f=v=>Number.isInteger(v)?v+'.':String(v),v3=v=>'vec3f('+v.map(x=>x.toFixed
 export const SEA={top:226,bottom:120,mid:[1300,2700],span:6144,wind:[-.34,-.94],speed:2.2,cover:.80};
 const HIGH=46,LOW=12,DEEP=32,NOISE=96,MIPS=5;
 // steps: how many places along a line of sight. div: a dot of the small picture for so many of the large one, each way. wide: cells of the box. rich: the finest shreds close by, and shade from head to head. wisp: shreds that climb the cliff. veil: looks for the bright air, rays: looks for the beams round the sun
-export const LEVEL={low:{steps:12,div:4,wide:96,rich:false,wisp:true,veil:6,rays:0},medium:{steps:18,div:3,wide:160,rich:false,wisp:true,veil:6,rays:7},high:{steps:24,div:2,wide:256,rich:true,wisp:true,veil:7,rays:9},ultra:{steps:32,div:2,wide:256,rich:true,wisp:true,veil:8,rays:12}};
+export const LEVEL={low:{steps:9,div:4,wide:96,rich:false,wisp:true,veil:4,rays:0},medium:{steps:16,div:3,wide:160,rich:false,wisp:true,veil:6,rays:7},high:{steps:24,div:2,wide:256,rich:true,wisp:true,veil:7,rays:9},ultra:{steps:32,div:2,wide:256,rich:true,wisp:true,veil:8,rays:12}};
 // ---------- the noise
 export const SHAPE=/*wgsl*/`
 @group(0) @binding(0) var oN:texture_storage_3d<rgba8unorm,write>;
@@ -46,6 +46,8 @@ const ROAD=(o,s,at=0)=>{if(!o.road)return s;const put=(a,b)=>{if(!s.includes(a))
   if(at){s=s.replace('struct UL{t:f32,z:f32,w:f32,d:f32};',LIVE);return s}
   put('fn now_()',LIVE+'\n@group(1) @binding(7) var<uniform> U:UL;\nfn now_()');put('-smoothstep(1500.,6500.,t);','-smoothstep(800.,3000.,t);');put('let sg=min(d,1.)*','let sg=U.sun.w*min(d,1.)*');
   s=s.replace(/ \/\/ the air before the cloud, then the glow[^\n]*\n[^\n]*\n[^\n]*/,' return vec4f(c,T);}');
+  // under a closed sky less light comes from above as well: in the rain the mist between the trees was a white sheet
+  put('+sk+E*exp(','+sk*(1.-.55*F.wx[1].x)+E*exp(');
   put('*mix(.62,.25,up);let low=','*mix(.46,.22,up);let low=');
   // most dots of a road's picture have no cloud: they are done here
   put(' var s=vec4f(0.);var w=0.;for(var i=0;i<4;i++){let z=lz(',' if(min(min(a[0].a,a[1].a),min(a[2].a,a[3].a))>.999){return vec4f(0.,0.,0.,1.);}\n var s=vec4f(0.);var w=0.;for(var i=0;i<4;i++){let z=lz(');

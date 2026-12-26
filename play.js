@@ -49,7 +49,7 @@ export async function play({level,frame,stats,D,cv,say,Q,setSize,cut,move,ts,lig
   let hard=null;const survey=async()=>{if(hard!==null)return Math.min(await time(hard),await time(hard));if(warm)await time(0);const q=warm?RUN.SURVEY||[0,...RUN.PLACES.filter((_,i)=>i%2)]:[0],t=[];for(const s of q)t.push(await time(s));
     for(let k=0;warm&&k<5;k++){const m=Math.max(...t),i=t.indexOf(m);t[i]=Math.min(m,await time(q[i]));if(t[i]>m*.97)break}hard=q[t.indexOf(Math.max(...t))];return Math.max(...t)};
   // what was found the last time still holds for the same card, level, road and window, and saves some seconds of loading
-  const FIT=[RUN.name,level.name,innerWidth,innerHeight].join(),known=kept.fit?.[FIT];cost=known>0?known:await survey();if(!known&&warm&&!fixed)keepQ({fit:{...kept.fit,[FIT]:+cost.toFixed(1)}});
+  const FIT=[RUN.name,level.name,innerWidth,innerHeight,'card'].join(),/* card: times of the card alone. what older versions kept had the script in it, and began far too slow */known=kept.fit?.[FIT];cost=known>0?known:await survey();if(!known&&warm&&!fixed)keepQ({fit:{...kept.fit,[FIT]:+cost.toFixed(1)}});
   // from here on size and pace follow the ride (pace.js)
   P.begin(cost,stats.split.reduce((a,b)=>a+b,0));
   // a level the game picked itself has to bring about forty pictures a second on this screen. if it can't, the next lighter one is loaded at once, before anybody rides: whatever card it is, that is only known now
