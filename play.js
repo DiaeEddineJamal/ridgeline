@@ -43,7 +43,7 @@ export async function play({level,frame,stats,D,cv,say,Q,setSize,cut,move,ts,lig
   say('Warming up');LOAD.push(['Warming up',performance.now()/1e3]);let cost=0;
   const warm=+(Q.get('warm')??6);for(const s of RUN.PLACES){g.ride=RUN.TWICE?.includes(s)?2:1;g.reset(s,21);for(let k=0;k<warm;k++){g.step(1/60,autopilot(g));frame(g.view(),1/60,g.time)}await D.queue.onSubmittedWorkDone()}
   // then time each place with nothing in the way: the slowest one decides how many pictures a second to promise
-  const time=async s0=>{s0?g.reset(s0,21):g.reset(...START);cut();const go=async n=>{for(let k=0;k<n;k++){g.step(1/60,autopilot(g));frame(g.view(),1/60,g.time)}await D.queue.onSubmittedWorkDone()};await go(warm?4:1);const t0=performance.now(),n=warm?9:1;await go(n);return(performance.now()-t0)/n};
+  const time=async s0=>{s0?g.reset(s0,21):g.reset(...START);cut();const go=async n=>{for(let k=0;k<n;k++){g.step(1/60,autopilot(g));frame(g.view(),1/60,g.time)}await D.queue.onSubmittedWorkDone()};await go(warm?4:1);const t0=performance.now(),n=warm?9:1;await go(n);const all=(performance.now()-t0)/n;return ts&&stats.gpu>0?Math.min(all,stats.gpu*1.1):all};   // script and card work side by side later on, but not here: where the card has a clock of its own that one counts
   // other programs and a chip that has not sped up yet only ever make a place look slower than it is, so the slowest one is timed again until it stops getting faster, and its best time counts
   // once all of them have been timed, only the slowest one is timed again at another size
   let hard=null;const survey=async()=>{if(hard!==null)return Math.min(await time(hard),await time(hard));if(warm)await time(0);const q=warm?RUN.SURVEY||[0,...RUN.PLACES.filter((_,i)=>i%2)]:[0],t=[];for(const s of q)t.push(await time(s));
@@ -51,7 +51,7 @@ export async function play({level,frame,stats,D,cv,say,Q,setSize,cut,move,ts,lig
   // what was found the last time still holds for the same card, level, road and window, and saves some seconds of loading
   const FIT=[RUN.name,level.name,innerWidth,innerHeight].join(),known=kept.fit?.[FIT];cost=known>0?known:await survey();if(!known&&warm&&!fixed)keepQ({fit:{...kept.fit,[FIT]:+cost.toFixed(1)}});
   // from here on size and pace follow the ride (pace.js)
-  P.begin(cost);
+  P.begin(cost,stats.split.reduce((a,b)=>a+b,0));
   // a level the game picked itself has to bring about forty pictures a second on this screen. if it can't, the next lighter one is loaded at once, before anybody rides: whatever card it is, that is only known now
   if(level.auto&&warm&&!fixed&&P.rate<39&&NAMES.indexOf(level.name)>0){let ok=false;try{const n=+(sessionStorage.getItem('low-sun-lighter')||0);sessionStorage.setItem('low-sun-lighter',n+1);ok=n<3&&sessionStorage.getItem('low-sun-lighter')===String(n+1)}catch(e){}if(ok){keepQ({most:NAMES[NAMES.indexOf(level.name)-1],when:Date.now()});say('Choosing a lighter picture for this computer');location.reload();await new Promise(()=>{})}}
   if(!fixed)resize();

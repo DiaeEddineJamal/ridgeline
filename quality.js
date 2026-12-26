@@ -21,7 +21,7 @@ const DESK={
   low:   {area:1280*720, min:.5, max:1,   out:0,    tex:2,shade:1024,rider:1024,fine:false,lod:.36,reach:.55,body:.3,shirt:[120,0],  corners:false,haze:6, air:.55,taps:6, near1:false,snow:0,track:1024,windows:1,woods:0,  lush:0,  rain:.3,lite:true},
   medium:{area:1600*900, min:.6, max:1,   out:0,    tex:1,shade:2048,rider:1024,fine:true, lod:.62,reach:.8, body:.6,shirt:[240,120], corners:true, haze:10,air:.8, taps:8, near1:true, snow:1,track:1024,windows:2,woods:0,  lush:.4, rain:.6},
   high:  {res:2048,area:1920*1080,min:.65,max:1,   out:5.4e6,tex:1,shade:2048,rider:2048,fine:true, lod:1,  reach:1,  body:1, shirt:[240,180],corners:true, haze:14,air:1,  taps:12,near1:true,snow:2,track:1536,windows:3,sea:true,woods:240,lush:1.8,wild:1.6,  rain:1,mirror:true},
-  ultra: {res:4096,area:1920*1080,min:.85,max:1.4, out:8.3e6,tex:1,shade:4096,rider:2048,fine:true, lod:1.9,reach:1.6,body:1.8,shirt:[240,240],corners:true, haze:20,air:1.1,taps:12,near1:true,snow:3,track:2048,windows:3,sea:true,woods:380,lush:2.4,wild:2.2,  rain:1.6,mirror:true}};
+  ultra: {res:4096,area:1920*1080,min:.77,max:1.4, out:8.3e6,tex:1,shade:4096,rider:2048,fine:true, lod:1.9,reach:1.6,body:1.8,shirt:[240,240],corners:true, haze:20,air:1.1,taps:12,near1:true,snow:3,track:2048,windows:3,sea:true,woods:380,lush:2.4,wild:2.2,  rain:1.6,mirror:true}};
 DESK.medium.bounce={slices:1,steps:5,light:false,touch:0};
 DESK.high.bounce={slices:1,steps:10,light:true,touch:9};
 DESK.ultra.bounce={slices:2,steps:10,light:true,touch:14};

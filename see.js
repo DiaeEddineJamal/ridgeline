@@ -30,8 +30,10 @@ export class See{
 export const ROW=8;const COL=14;
 export class Sheet{
   // coarse: every block a second time with a tenth of its triangles, for when it lies far off (away)
-  constructor({rows,cols,flip},V,coarse){this.rows=rows-1;const nc=cols-1,nb=Math.ceil(this.rows/ROW),wide=max(1,Math.round(nc/COL)),ed=Array.from({length:wide+1},(_,i)=>Math.round(nc*i/wide)),I=this.index=new Uint32Array(this.rows*nc*6);this.wide=wide;this.w=ed.slice(1).map((x,i)=>(x-ed[i])*6);this.off=ed.slice(0,-1).map(x=>x*6);this.step=nc*6;this.B=new Float32Array(nb*wide*4);let k=0;
-    for(let b=0;b<nb;b++){const r0=b*ROW,r1=min(this.rows,r0+ROW);for(let c=0;c<wide;c++){const lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9];
+  constructor(...a){if(a.length){const g=this.fill(...a);while(!g.next().done);}}
+  static *steps(...a){const h=new Sheet();yield*h.fill(...a);return h}
+  *fill({rows,cols,flip},V,coarse){this.rows=rows-1;const nc=cols-1,nb=Math.ceil(this.rows/ROW),wide=max(1,Math.round(nc/COL)),ed=Array.from({length:wide+1},(_,i)=>Math.round(nc*i/wide)),I=this.index=new Uint32Array(this.rows*nc*6);this.wide=wide;this.w=ed.slice(1).map((x,i)=>(x-ed[i])*6);this.off=ed.slice(0,-1).map(x=>x*6);this.step=nc*6;this.B=new Float32Array(nb*wide*4);let k=0;
+    for(let b=0;b<nb;b++){if((b&7)===7)yield;const r0=b*ROW,r1=min(this.rows,r0+ROW);for(let c=0;c<wide;c++){const lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9];
       for(let j=r0;j<=r1;j++)for(let i=ed[c];i<=ed[c+1];i++)for(let a=0;a<3;a++){const v=V[(j*cols+i)*12+a];if(v<lo[a])lo[a]=v;if(v>hi[a])hi[a]=v}
       for(let j=r0;j<r1;j++)for(let i=ed[c];i<ed[c+1];i++,k+=6){const a=j*cols+i,b=a+1,e=a+cols,d=e+1;if(flip){I[k]=a;I[k+1]=d;I[k+2]=b;I[k+3]=a;I[k+4]=e;I[k+5]=d}else{I[k]=a;I[k+1]=b;I[k+2]=d;I[k+3]=a;I[k+4]=d;I[k+5]=e}}
       this.B.set([(lo[0]+hi[0])/2,(lo[1]+hi[1])/2,(lo[2]+hi[2])/2,hypot(hi[0]-lo[0],hi[1]-lo[1],hi[2]-lo[2])/2+.05],(b*wide+c)*4)}}
@@ -47,13 +49,17 @@ export class Sheet{
 // ---------- a loose heap of triangles, the far hills: sorted by place into bunches
 const BUNCH=1536;
 export class Heap{
-  constructor(I,V,st,[mx,my]){const n=I.length/3,key=new Float64Array(n);let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;const cx=new Float32Array(n),cy=new Float32Array(n);
-    for(let t=0;t<n;t++){const a=I[t*3]*st,b=I[t*3+1]*st,c=I[t*3+2]*st,x=(V[a]+V[b]+V[c])/3,y=(V[a+1]+V[b+1]+V[c+1])/3;cx[t]=x;cy[t]=y}
+  constructor(...a){if(a.length){const g=this.fill(...a);while(!g.next().done);}}
+  static *steps(...a){const h=new Heap();yield*h.fill(...a);return h}   // the same as a list of small steps (spare.js)
+  *fill(I,V,st,[mx,my]){const n=I.length/3,key=new Uint32Array(n);let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;const cx=new Float32Array(n),cy=new Float32Array(n);
+    for(let t=0;t<n;t++){if((t&32767)===32767)yield;const a=I[t*3]*st,b=I[t*3+1]*st,c=I[t*3+2]*st,x=(V[a]+V[b]+V[c])/3,y=(V[a+1]+V[b+1]+V[c+1])/3;cx[t]=x;cy[t]=y}
     // near ground has small triangles and far ground large ones, so places are counted on a scale that shrinks with distance
-    const m=x=>Math.asinh((x-mx)/150),w=y=>Math.asinh((y-my)/150);for(let t=0;t<n;t++){const x=cx[t]=m(cx[t]),y=cy[t]=w(cy[t]);x0=min(x0,x);x1=max(x1,x);y0=min(y0,y);y1=max(y1,y)}
+    const m=x=>Math.asinh((x-mx)/150),w=y=>Math.asinh((y-my)/150);yield;for(let t=0;t<n;t++){if((t&16383)===16383)yield;const x=cx[t]=m(cx[t]),y=cy[t]=w(cy[t]);x0=min(x0,x);x1=max(x1,x);y0=min(y0,y);y1=max(y1,y)}
     const part=x=>{x=(x|x<<8)&0xff00ff;x=(x|x<<4)&0xf0f0f0f;x=(x|x<<2)&0x33333333;return(x|x<<1)&0x55555555};
-    for(let t=0;t<n;t++){const x=min(1023,(cx[t]-x0)/(x1-x0)*1024|0),y=min(1023,(cy[t]-y0)/(y1-y0)*1024|0);key[t]=(part(x)|part(y)<<1)*8388608+t}key.sort();   // room for 8 million triangles
-    const o=this.index=new Uint32Array(n*3);for(let t=0;t<n;t++){const q=key[t]%8388608;o[t*3]=I[q*3];o[t*3+1]=I[q*3+1];o[t*3+2]=I[q*3+2]}
-    const nb=this.nb=Math.ceil(n*3/BUNCH);this.B=new Float32Array(nb*4);for(let b=0;b<nb;b++){const lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9];for(let i=b*BUNCH;i<min(n*3,(b+1)*BUNCH);i++)for(let a=0;a<3;a++){const v=V[o[i]*st+a];if(v<lo[a])lo[a]=v;if(v>hi[a])hi[a]=v}this.B.set([(lo[0]+hi[0])/2,(lo[1]+hi[1])/2,(lo[2]+hi[2])/2,hypot(hi[0]-lo[0],hi[1]-lo[1],hi[2]-lo[2])/2*1.0001+.05],b*4)}}
+    for(let t=0;t<n;t++){if((t&32767)===32767)yield;const x=min(1023,(cx[t]-x0)/(x1-x0)*1024|0),y=min(1023,(cy[t]-y0)/(y1-y0)*1024|0);key[t]=part(x)|part(y)<<1}
+    // put in order in two goes of ten bits each, those with the same place stay as they came. one sort of all of them took a tenth of a second
+    let from=null,to=new Uint32Array(n);for(const sh of[0,10]){const N=new Uint32Array(1025);for(let t=0;t<n;t++)N[(key[t]>>>sh&1023)+1]++;for(let q=0;q<1024;q++)N[q+1]+=N[q];yield;for(let i=0;i<n;i++){if((i&32767)===32767)yield;const t=from?from[i]:i;to[N[key[t]>>>sh&1023]++]=t}const l=from||new Uint32Array(n);from=to;to=l}
+    const o=this.index=new Uint32Array(n*3);for(let t=0;t<n;t++){if((t&32767)===32767)yield;const q=from[t];o[t*3]=I[q*3];o[t*3+1]=I[q*3+1];o[t*3+2]=I[q*3+2]}
+    const nb=this.nb=Math.ceil(n*3/BUNCH);this.B=new Float32Array(nb*4);for(let b=0;b<nb;b++){if((b&31)===31)yield;const lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9];for(let i=b*BUNCH;i<min(n*3,(b+1)*BUNCH);i++)for(let a=0;a<3;a++){const v=V[o[i]*st+a];if(v<lo[a])lo[a]=v;if(v>hi[a])hi[a]=v}this.B.set([(lo[0]+hi[0])/2,(lo[1]+hi[1])/2,(lo[2]+hi[2])/2,hypot(hi[0]-lo[0],hi[1]-lo[1],hi[2]-lo[2])/2*1.0001+.05],b*4)}}
   draw(k,see){const B=this.B,N=this.index.length;let a=0,b=0,n=0;for(let q=0;q<this.nb;q++){const o=q*4;if(!see.ball(B[o],B[o+1],B[o+2],B[o+3]))continue;const x=q*BUNCH,y=min(N,x+BUNCH);if(x===b){b=y;continue}if(b>a){k.drawIndexed(b-a,1,a);n+=b-a}a=x;b=y}if(b>a){k.drawIndexed(b-a,1,a);n+=b-a}return n/3}
 }
