@@ -26,7 +26,7 @@ const KEEP=.62,poles=(g,P,c,h,way,v,turn)=>{const S=sin(h),C=cos(h),k=h-g.path.a
   const one=(a,b,r)=>{const t=(a-a0)/v;if(t<-.10||t>.42)return;const y=b-b0-(a-a0)*drift-a0*turn*max(t,0)*.7,need=(KEEP+min(r,.5)-abs(y))*(t>0?sst(.42,.16,t):sst(-.10,0,t));if(need>most){most=need;push=y>0?-need:need}};
   for(const[s,u,r]of standing()){const d=s-g.s,x=u-g.u;if(abs(d)<20)one(d*Ck+x*Sk,x*Ck-d*Sk,r)}for(const T of around(c[0],c[1])){if(T[3]<c[2]-.2)continue;const x=T[0]-P[0],y=T[1]-P[1];one(x*S+y*C,x*C-y*S,min(T[4]??T[2],.9))}return push};
 // how steep the ground goes down x metres ahead of him on his way, wherever on the mountain he is. over a lip of a cliff it is the line that says it
-export const falling=(g,x)=>{const S=sin(g.slip),C=cos(g.slip),q=g.path,a=g.s+x*C-C,b=g.u+x*S-S,A=q.at(a),B=q.at(a+C*2),d=(A.z+profile(a,b)-B.z-profile(a+C*2,b+S*2))/2;return abs(d)>1.6?A.g*C:d};
+export const falling=(g,x)=>{const S=sin(g.slip),C=cos(g.slip),q=g.path,a=g.s+x*C-C,b=g.u+x*S-S,A=q.at(a),B=q.at(a+C*2),d=(A.z+profile(a,b)-B.z-profile(a+C*2,b+S*2))/2;return abs(d)>1.6?A.g*C:clamp(d,-.7,.7)/* the face behind an edge is steeper, but no camera should look down it */};
 // ---------- the wishes, 0 to 1 each, only next is -1 to 1. added to what eyes.js tells about the ride (gaze)
 export const tell=g=>{const path=g.path,s=g.s,v=max(g.v,6),all_=RUN.lay&&s>RUN.GATE,at=all_?x=>falling(g,x):x=>path.at(s+x).g,A=g.air?.big&&!g.wing?g.air:null,on=!g.air&&!g.wing,p=path.at(s),t=tillLip(s,g.v),S=sin(g.slip),C=cos(g.slip);
   // he leaves the ground soon: a ramp on his line, or ground that falls away faster than he does (peak-ride.js, leaves). load: right now, calm: far enough off that nothing has to keep still for it
