@@ -98,7 +98,7 @@ const skimmed=(g,F)=>{const k=F.skim;F.skim=null;if(!k||k.t<.28)return;const han
 // ---------- under the wing: one step. up and down is reckoned in the world (F.w), y and vy follow from it: over the line of the path
 export const soar=(g,dt,inp,p)=>{{const B=g.bal;if(B.on>0)for(const k of['x','v','y','w','on'])B[k]=ease(B[k],0,3,dt)}   // he hangs on lines: whatever had him off balance dies away
   const F=g.wing,s0=g.s,R=g.ramps,was=over(g);if(g.done)inp={steer:clamp((-.4-g.u)*.12-F.psi*1.4,-.6,.6),dive:.45};g.under=R?.on(g.s,g.u)?R.high(g.s,g.u):0;fly(g,dt,inp,p);
-  (F.sail??=new Sail(g.feel.k.seed)).step(dt,{t:F.quick?max(F.t,.36):F.t,brake:F.pulled||[0,0],load:mix(1,F.load,.8),v:F.V});
+  (F.sail??=new Sail(g.feel.k.seed)).step(dt,{t:F.quick?max(F.t,.36):F.t,brake:F.pulled||[0,0],load:mix(1,F.load,.8),v:F.V,fold:F.stall?.x||0});
   const push=g.alone&&!g.fair?0:(g.flow??=new Flow()).step(dt,g,inp.flow,inp.auto);if(push&&F.V<44){g.v+=push*dt;g.vu=g.v*sin(F.psi)}g.acc=0;F.deep=max((F.deep||0)*Math.exp(-dt/2.2),-F.w-g.v*q_(g));g.u=clamp(g.u+g.vu*dt,-room(g.s)-.3,room(g.s)+.3);
   const go=g.v*cos(F.psi)/max(.6,1-p.k*g.u);g.s+=go*dt;g.top=max(g.top,g.v);
   const q=g.path.at(g.s),z0=g.y+p.z;g.y=z0+F.w*dt-q.z;g.vy=F.w+q.g*go;g.tuck=ease(g.tuck,F.dive,4,dt);g.slideW=0;g.moves.step(dt,0,1,false);g.moves.air=min(1,(g.moves.air||0)+dt/.3);

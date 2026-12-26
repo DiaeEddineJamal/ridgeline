@@ -88,7 +88,7 @@ export const SAILF=76;   // floats a sail, nineteen times four
 export class Sail{
   constructor(seed=0){this.seed=seed;this.t=0;this.clock=seed*3.1;this.tip=[new Weight(),new Weight()];this.full=new Weight();this.wide=new Weight();this.load=1;this.was=null;this.gone=0;this.chute=null;this.now=[0,0,0,0];this.b=[0,0,1,.3];this.c=[0,0,0,0];this.d=[0,1,1,0]}
   // t: seconds since the edge. brake: left and right, 0 to 1. load: how hard it carries, 1 in steady flight. v: how fast he goes. shed: seconds since he let go of it, or nothing
-  step(dt,{t,brake,load=1,v=20,shed}){this.t=t;const S=this,W=WHEN,q=S.q=shed??0,off=shed!==undefined,n=ceil(dt*180)||1;
+  step(dt,{t,brake,load=1,v=20,shed,fold=0}){this.t=t;const S=this,W=WHEN,q=S.q=shed??0,off=shed!==undefined,n=ceil(dt*180)||1;
     // the shock: for a moment it carries three times his weight. and it is slack before the cloth has air
     const shock=sst(W.stretch,W.shock,t)*(1-sst(W.shock,W.full+.12,t)),to=off?.05*(1-sst(0,.12,q)):t<W.stretch?.25:mix(clamp(load,.2,2.6),2.9,shock);S.load+=(to-S.load)*(1-exp(-dt*(off?26:18)));
     const flap=clamp(v/26,.25,1.2)/clamp(S.load,.54,1.5);S.clock+=dt*(.6+.8*clamp(flap,0,1.6))*(off?1-.97*sst(1.8,3.2,q):1);
@@ -97,7 +97,8 @@ export class Sail{
       const sp=sst(W.stretch,W.stretch+.46,t),fi=sst(W.stretch+.10,W.full,t);S.wide.to(off?mix(1,.42,sst(.25,1.7,q)):sp,off?60:330,off?13:25,dt/n);S.full.to(off?mix(1,.08,sst(0,1.1,q)):fi,off?50:190,off?13:15.5,dt/n)}
     if(t>W.calm&&!off&&abs(S.full.v)<.01){S.full.x=S.wide.x=1}
     const beat=1+.018*sin(S.clock*9.7)*S.load*(off?0:1);S.now=[off?1:sst(W.off,W.stretch,t)**1.6,off?mix(1,.62,sst(.4,1.6,q)):sst(W.stretch+.02,W.full-.10,t),max(0,S.wide.x),max(0,S.full.x)*beat];
-    S.b=[brake[0],brake[1],S.load,off?1.6*(1-sst(1.6,3,q)):clamp(flap,.2,1.8)];S.c=[S.tip[0].x,S.tip[1].x,off?sst(.2,2.0,q):0,S.clock];S.d=[.34*(drift(S.seed*5.7,3)>0?1:-1)*(1-sst(W.stretch,W.full,t)),t<W.off?1:1-sst(W.off+.14,W.stretch+.02,t),off||t>W.off?0:1,0];S.off=off;return S}
+    S.b=[brake[0],brake[1],S.load,off?1.6*(1-sst(1.6,3,q)):clamp(flap,.2,1.8)];S.c=[S.tip[0].x,S.tip[1].x,off?sst(.2,2.0,q):.42*fold,S.clock];   // fold: how far it has fallen in on itself, in a stall
+    S.d=[.34*(drift(S.seed*5.7,3)>0?1:-1)*(1-sst(W.stretch,W.full,t)),t<W.off?1:1-sst(W.off+.14,W.stretch+.02,t),off||t>W.off?0:1,0];S.off=off;return S}
   get seen(){return this.off||this.t>WHEN.off}
   // P, r, f, up: where its lines meet and how it stands. ends: seven places in the same way of counting (world), scale: how big he is. floor: how high the ground is under it, for cloth that has come down, and fall: how it slopes there, a metre to the east and to the north. thin: how much of its lines is not drawn, far: 1 and a wing he has let go of dissolves already three metres before the lens. colours: three
   write(out,o,{P,r,f,up,scale=1,ends,floor=-1e4,fall=[0,0],colours,thin=0,far=0},fresh){const t=r[0]+f[1]+up[2],q0=t>0?[t+1,f[2]-up[1],up[0]-r[2],r[1]-f[0]]:r[0]>f[1]&&r[0]>up[2]?[f[2]-up[1],1+r[0]-f[1]-up[2],r[1]+f[0],up[0]+r[2]]:f[1]>up[2]?[up[0]-r[2],r[1]+f[0],1+f[1]-r[0]-up[2],f[2]+up[1]]:[r[1]-f[0],up[0]+r[2],f[2]+up[1],1+up[2]-r[0]-f[1]],l=hypot(...q0),q=q0.map(x=>x/l),b=fresh||!this.was?{P,q,a:this.now}:this.was;
