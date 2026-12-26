@@ -28,11 +28,13 @@ fn lampsAir(dir:vec3f,far:f32,j:f32)->vec3f{var o=vec3f(0.);
  for(var i=0;i<${LAMPS};i++){let l=Y.lamp[i];if(l.w>0.){o+=vec3f(1.,.62,.28)*1.5*l.w*lampAir(l.xyz,vec3f(0.,0.,-1.),.25,dir,far,j,3);}}return o;}
 @fragment fn fsRay(o:SO)->VV{let d0=F.cF.xyz+F.cR.xyz*o.q.x+F.cU.xyz*o.q.y;let l=length(d0);let dir=d0/l;let z=lz(vec2i(o.p.xy*4.));let c=dot(dir,F.sun.xyz);let j=noiseT(o.p.xy);let real=z*l;
  // over open water and before the sky the air counts less far (reach_), the beams in it go on
- let end=min(real,WAY);let n=min(6+i32(end*.09),${q.looks});var s=0.;var m=0.;var mw=1e-4;var mw_=0.;let gl=mix(.46,1.,smoothstep(.90,.996,c));let p1=(hg(c,.74)+.024)*gl*(1.35+.25*Y.how.z);let p2=hg(c,.62)*Y.how.z*mix(.30,1.,smoothstep(.50,.93,c))+.012;let open=mix(1.,.22,smoothstep(6000.,16000.,z));
+ let end=min(real,WAY);let n=min(6+i32(end*.09),${q.looks});var s=0.;var m=0.;var mw=1e-4;var mw_=0.;let gl=mix(.46,1.,smoothstep(.90,.996,c));let nt=smoothstep(.15,1.,F.wx[3].y);let p1=(hg(c,.74)+.024)*gl*(1.35+.25*Y.how.z*(1.-nt)+.40*nt);
+ // straight toward the sun the near air is bright enough: far beams on top of it bleached the sky and the end of the road
+ let p2=hg(c,.62)*Y.how.z*mix(.30,1.,smoothstep(.50,.90,c))*mix(1.,.16,smoothstep(.86,.985,c))+.012;let open=mix(1.,.05,max(smoothstep(2500.,9000.,z),smoothstep(-60.,-125.,F.cam.z+dir.z*real)));
  for(var i=0;i<n;i++){let t=(f32(i)+j)/f32(n);let d=end*t*t;let P=F.cam.xyz+dir*d;var v=free1(P);${text.includes('fn cloudS(')?'if(v>.01){v*=cloudS(P);}':''}
   let k=smoothstep(30.,170.,d);let w=mix(.62+.76*vn2(P.xy*.031+vec2f(F.t.x*.11,P.z*.05)),1.,smoothstep(90.,260.,d))*exp(-clamp((P.z-F.cam.z)/mix(THIN,95.,k),-.55,9.)-tau(dir.z,d));let e0=2.*t*w*mix(p1,p2,k)*mix(1.,open,k);mw_+=e0;let e=e0*v;s+=e;m+=e*d;mw+=e;}
  // where some of the way lies in shade the beams stand out more than they would by the thin air alone
- s*=1.35*(.25+.75*s/max(mw_,1e-6));
+ s*=mix(1.30*(.25+.75*s/max(mw_,1e-6)),1.28,nt);
  let d=reach_(dir.z,z,real);let T=seen_(dir.z,d);near_(F.brd.x,.5);let sk=env(normalize(vec3f(dir.xy,max(dir.z,.05))),4);let far=select(real,end,real>WAY);
  // beyond the walk the air is taken to be lit
  var L=warm()*(1.-.85*F.wx[1].x)*sig0()*s*end/f32(n);let T1=seen_(dir.z,min(d,WAY));L+=warm()*(1.-.85*F.wx[1].x)*(hg(c,.58)*.55+.012)*(T1-T);
