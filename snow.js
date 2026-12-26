@@ -20,6 +20,8 @@ fn still_(v:vec2f,a:f32,b:f32)->vec2f{return v*smoothstep(a,b,length(v));}
 fn eased_(x:f32,lo:f32,hi:f32)->f32{let p=x/select(hi,lo,x<0.);return x/sqrt(p*p+1.);}
 // light that comes back out of a hollow in something so white
 fn rebound_(o:f32)->f32{return clamp(max(((1.5040*o-3.6739)*o+3.1700)*o,o),0.,1.);}
+// every sheet comes round again after so many metres (t). where one round of it is hardly wider than some dots (w: metres of a dot) it is no snow any more, but a net of bright scales over the whole slope: there only its middle counts
+fn flat_(t:f32,w:f32)->f32{return smoothstep(.13*t,.03*t,w);}
 fn sn_(l:i32,uv:vec2f,a:vec2f,b:vec2f)->vec3f{return textureSampleGrad(tGN,sW,uv,SNOW_+l,a,b).rgb;}
 fn nz_(p:vec2f,t:f32,o:f32,a:vec2f,b:vec2f)->vec3f{return textureSampleGrad(tGN,sW,p/t+o,SNOW_+4,a/t,b/t).rgb;}
 // the same without anything finer than e metres: only what is round and calm is left of it
@@ -73,7 +75,7 @@ fn snowAt(P:vec3f,G:vec3f,V:vec3f,su:vec2f,ins:f32,deep:f32,d:f32,j:f32,bl:f32,u
  let mv_=F.cam.xy-F.camP.xy;let t=select(vec2f(1.,0.),mv_/max(length(mv_),1e-6),length(mv_)>1e-4);let n=vec2f(-t.y,t.x);let ga=t*max(max(abs(dot(X,t)),abs(dot(Y,t)))*F.cF.w,bl*.22);let gb=n*max(abs(dot(X,n)),abs(dot(Y,n)))*F.cF.w;let foot=max(length(ga),length(gb));let px=max(d*F.cR.w*F.cF.w,.0003);
  let ta=tn_(ga);let tb=tn_(gb);let near=smoothstep(120.,12.,d);let mid=smoothstep(700.,60.,d);let far=smoothstep(40.,260.,d)*smoothstep(5200.,1800.,d);let res=log2(f32(textureDimensions(tGN).x));
  // what lies here. patches of every size, so that nothing is seen to repeat
- let slow=nz_(p,61.,0.,ga,gb);let part=nz_(p,17.,.31,ga,gb);let fine=nz_(p,4.3,.73,ga,gb);let rag=(nz_(p,6.5,0.,ga,gb).r-.5)*1.1+(fine.g-.5)*.5;
+ let wide_=max(foot*.7,px);let slow=mix(vec3f(.5),nz_(p,61.,0.,ga,gb),flat_(61.,wide_));let part=mix(vec3f(.5),nz_(p,17.,.31,ga,gb),flat_(17.,wide_));let fine=mix(vec3f(.5),nz_(p,4.3,.73,ga,gb),flat_(4.3,wide_));let rag=(nz_(p,6.5,0.,ga,gb).r-.5)*1.1*flat_(6.5,wide_)+(fine.g-.5)*.5;
  // ice and powder (snowkind.js): the very table the board rides by. torn rims, for nothing of this ends in a line. beside the piste all stays as it is
  let K=kind_(su,foot);let icy=smoothstep(.34,.60,K.x+rag*.30)*smoothstep(0.,.9,ins)*(1.-deep);let lose=smoothstep(.10,.80,K.y+(slow.b-.5)*.3+(part.r-.5)*.3)*smoothstep(-.9,.3,ins)*(1.-deep);
  let gr=smoothstep(-.15,.9,ins+rag*.45)*(1.-deep)*(1.-lose);let wild=1.-gr;let crusted=smoothstep(.52,.58,slow.r+(part.r-.5)*.4);
@@ -83,10 +85,10 @@ fn snowAt(P:vec3f,G:vec3f,V:vec3f,su:vec2f,ins:f32,deep:f32,d:f32,j:f32,bl:f32,u
  hL=SNOW_;hT=1.9;hA=mix(.014,.006*(1.-.8*icy),gr);hU=.07+.05*lose;hD=.16+.14*lose;hC=churn*.022;hM=max(log2(px/hT)+res,0.);hN=max(log2(px/4.6)+res,0.);hW=smoothstep(9.,6.5,d)*min(F.free[0].w,1.)*(1.-net_);if(net_>.5){hU=.5*hA+.5*hC+.004;hD=hA+hC+.01;}hK=max(log2(px/max(F.free[0].z,1.)*f32(textureDimensions(tSea).x)),0.);
  var hit=p;var self_=1.;let reach=select(14.,24.,SNOWQ>2);let depth=smoothstep(reach,reach*.55,d)*smoothstep(.045,.012,px)*(1.-net_);if(SNOWQ>1&&depth>.01){let m=march(p,V,G,depth,j);hit=m.xy;self_=m.w;}
  let tr=tracks_(mix(p,hit,smoothstep(9.,6.5,d)*(1.-net_)),ga,gb);let used=smoothstep(.06,.67,tr.w);
- let gu=tn_(hit)/hT;let tex=textureSampleGrad(tGN,sW,gu,hL,ta/hT,tb/hT).rgb;var chop=vec3f(.5);var heap=vec3f(.5);if(SNOWQ>0||wild>.002){chop=sn_(2,hit/4.6,ga/4.6,gb/4.6);if(SNOWQ>0){heap=sn_(2,tn_(p)/9.7+.37,ta/9.7,tb/9.7);}}
+ let gu=tn_(hit)/hT;let tex=mix(vec3f(.5,.5,.52),textureSampleGrad(tGN,sW,gu,hL,ta/hT,tb/hT).rgb,flat_(1.9,wide_));var chop=vec3f(.5);var heap=vec3f(.5);if(SNOWQ>0||wild>.002){chop=sn_(2,hit/4.6,ga/4.6,gb/4.6);if(SNOWQ>0){heap=mix(vec3f(.5),sn_(2,tn_(p)/9.7+.37,ta/9.7,tb/9.7),flat_(9.7,wide_));}chop=mix(vec3f(.5),chop,flat_(4.6,wide_));}
  // how steeply the sun stands over this slope: what it takes to lie in shade
  let rise=max(dot(G,L),.025)/(max(G.z,.4)*max(length(L.xy),.1));let high=smoothstep(.4,.9,rise);let bite=1.+.95*high;
- let rough=max(wild,gr*(.13+.55*smoothstep(.46,.74,part.r*.55+slow.b*.45)));let stir=rough*min(((churn*.57+.41)*settled+worn*.42)*(heap.b*.46+.79),1.25)*bite*mix(.10,.42,smoothstep(.46,.66,slow.b*.55+part.r*.45))*(1.-.94*icy);/* these two repeat every 4.6 and 9.7 m. where one of them is hardly wider than some dots it is no snow any more but a net of points over the whole slope */let wide_=max(foot*.7,px);let chopT=(chop.rg-.5)*3.4*stir*smoothstep(.45,.12,wide_);let heapT=bk_(heap.rg-.5)*1.42*stir*smoothstep(.9,.25,wide_);var grainT=bk_(tex.rg-.5)*mix(1.9,1.5*(1.-.9*icy),gr)*near*bite;grainT/=1.+4.*length(grainT);
+ let rough=max(wild,gr*(.13+.55*smoothstep(.46,.74,part.r*.55+slow.b*.45)));let stir=rough*min(((churn*.57+.41)*settled+worn*.42)*(heap.b*.46+.79),1.25)*bite*mix(.10,.42,smoothstep(.46,.66,slow.b*.55+part.r*.45))*(1.-.94*icy);let chopT=(chop.rg-.5)*3.4*stir;let heapT=bk_(heap.rg-.5)*1.42*stir;var grainT=bk_(tex.rg-.5)*mix(1.9,1.5*(1.-.9*icy),gr)*near*bite;grainT/=1.+4.*length(grainT);
  // round, calm forms from a stride to a room wide, and ripples in patches between them
  let calm_=sw_(p,9.4,.23,max(.30,foot));var calm2=calm_;if(SNOWQ>0){calm2=sw_(p,31.,.61,max(.9,foot));}let form=((calm_.rg-.5)*.62*smoothstep(1.,.3,wide_)+(calm2.rg-.5)*1.05)*mid*(1.-icy);var ripT=vec2f(0.);if(SNOWQ>0){ripT=ripple_(p,calm_,foot)*smoothstep(.44,.60,part.b*.5+calm2.b*.5)*mix(.085,.030,gr)*(1.-icy)*near;}
  // larger shapes: a slab here and there, and far off the wind's own relief, which the coarse land has not got
@@ -104,13 +106,13 @@ fn snowAt(P:vec3f,G:vec3f,V:vec3f,su:vec2f,ins:f32,deep:f32,d:f32,j:f32,bl:f32,u
  let trT=still_(tr.xy,.03,.17)*(1.+1.5*high);let wide=broad*(1.-icy)+ice_*icy+heapT+chopT*.5+trT;let all_=wide+still_(chopT*.5,.05,.24)+grainT+rib+cordT;o.n=normalize(G+vec3f(all_,0.));o.soft=normalize(G+vec3f(wide+cordT*.39,0.));
  // relief too small for the shade maps: what leans to the sun is lighter, what lies behind a lump is darker, in the sun and in the shade
  let clear_=smoothstep(.16,.027,px);let raked=eased_((dot(chopT+grainT+rib+tr.xy*(.35+.65*wild),ld)*1.32+(chop.b-.47)*stir*.42+(tex.b-.43)*.16*wild)*clear_+dot(heapT,ld)*1.47*smoothstep(.26,.056,px),.72,.47)*(.67+.59*smoothstep(.276,.375,L.z))*(1.-.42*lose);
- var shade=0.;let trench=clamp(-tr.z/mix(.085,.24,lose),0.,1.)*mix(.35,1.,used);o.hole=trench;let hollow=smoothstep(.59,.10,mix(.5,chop.b*.7+heap.b*.3,smoothstep(.9,.2,wide_)))*churn;
+ var shade=0.;let trench=clamp(-tr.z/mix(.085,.24,lose),0.,1.)*mix(.35,1.,used);o.hole=trench;let hollow=smoothstep(.59,.10,chop.b*.7+heap.b*.3)*churn;
  if(SNOWQ>0){var b=0.;if(clear_>.01&&d<60.){for(var i=0;i<2;i++){let r=select(.03,.071,i==1);b=max(b,(sn_(2,(hit+ld*r)/4.6,ga/4.6,gb/4.6).b-chop.b)*stir*.14-rise*r*.66);}b=smoothstep(.001,.02,b)*clear_*(.35+.7*smoothstep(.08,.5,rise));}
   if(SNOWQ>1&&px<.23){let q=sn_(2,tn_(p+ld*.127)/9.7+.37,ta/9.7,tb/9.7).b-heap.b-rise*.109;b=max(b,smoothstep(.012,.124,q)*smoothstep(3.,16.,d)*smoothstep(.08,.45,rise)*smoothstep(.23,.043,px)*min(stir+wild*.35,1.));}shade=b*(1.-.65*lose);}
  // what a wall, a drift or a clod between here and the sun takes away: a walk toward the sun over the pictures of the tracks, longer with every step. soft far from what throws it
  if(d<select(22.,62.,SNOWQ>0)&&F.free[0].w>.5){var b=0.;let near_w=trkIn(0,p)>.6;let st=select(select(2,4,SNOWQ>0),select(6,8,SNOWQ>2),SNOWQ>1);for(var i=0;i<st;i++){let r=select(.12,.045,SNOWQ>0)*pow(select(2.6,1.72,SNOWQ>1),f32(i));let q=p+ld*r;let h=trkZ(select(1,0,near_w||F.free[1].w<.5),q,foot*.7+r*.10);b=max(b,smoothstep(0.,.006+.075*r,h-tr.z-rise*r));}shade=max(shade,b*smoothstep(select(22.,62.,SNOWQ>0),select(12.,34.,SNOWQ>0),d)*.96);}
  // the slopes beside the piste: long drifts, their overhanging crests drawn by the sun, wind-blown hollows with a shine
- var lit_=0.;var shine=0.;let hill=smoothstep(10.,21.,-ins+deep*30.)*smoothstep(2300.,1050.,d);if(hill>.01&&SNOWQ>0){let q=vec2f(dot(p,WDIR),dot(p,WSIDE))+slow.rb*3.4;let to=vec2f(dot(ld,WDIR),dot(ld,WSIDE));let r=min(foot*.92+.32,3.6);let lv=log2(max(foot*22.,6.))+res-10.;let c=vec2f(1./117.,1./37.);let h0=textureSampleLevel(tGN,sW,q*c,SNOW_+1,lv).b;let sl=(textureSampleLevel(tGN,sW,(q+to*r)*c,SNOW_+1,lv).b-h0)*.72/r*smoothstep(2.8,.16,foot)*(slow.r*.92+.39);
+ var lit_=0.;var shine=0.;let hill=smoothstep(10.,21.,-ins+deep*30.)*smoothstep(2300.,1050.,d)*flat_(37.,wide_);if(hill>.01&&SNOWQ>0){let q=vec2f(dot(p,WDIR),dot(p,WSIDE))+slow.rb*3.4;let to=vec2f(dot(ld,WDIR),dot(ld,WSIDE));let r=min(foot*.92+.32,3.6);let lv=log2(max(foot*22.,6.))+res-10.;let c=vec2f(1./117.,1./37.);let h0=textureSampleLevel(tGN,sW,q*c,SNOW_+1,lv).b;let sl=(textureSampleLevel(tGN,sW,(q+to*r)*c,SNOW_+1,lv).b-h0)*.72/r*smoothstep(2.8,.16,foot)*(slow.r*.92+.39);
   let bowl=smoothstep(.46,.24,h0+(slow.g-.5)*.29);shade=max(shade,(smoothstep(0.,foot*.34+.19,sl-rise)*.36+bowl*.14)*hill);lit_=clamp(-1.26*sl+(swell-.5)*.27,-.51,.34)*hill;shine=bowl*.76*hill;}
  o.sun=max(1.+dot(still_(vec2f(raked,0.),.0,.10),vec2f(mix(1.5,1.6,gr),0.))-hollow*.14+lit_-shade*.92,.03)*self_;
  // the sky is brighter on the sun's side, and a snow slope throws that back at itself: this is what draws ridges and tracks in the shade
@@ -126,7 +128,7 @@ fn snowAt(P:vec3f,G:vec3f,V:vec3f,su:vec2f,ins:f32,deep:f32,d:f32,j:f32,bl:f32,u
  o.glint=crystals(hit,V,o.n,px,d)*2.6*(1.-.6*scraped)*(1.-.93*icy)*(1.+1.5*lose);return o;}
 // snow that runs along the ground in the wind, in ribbons
 fn drifting(p:vec2f,V:vec3f,G:vec3f,d:f32,a:vec2f,b:vec2f)->f32{if(SNOWQ<2||F.free[3].x<.01){return 0.;}let q=vec2f(dot(p,WDIR),dot(p,WSIDE));let t=F.t.x;let bend=sin(q.x/31.-t*.21+sin(q.y/23.)*1.3)*1.5+sin(q.x/11.7+q.y/8.3-t*.5)*.42;let e=max(length(a),length(b));
- let n1=textureSampleLevel(tGN,sW,vec2f(q.x/46.-t*.34,(q.y+bend)/5.2),SNOW_+4,max(log2(e/5.2)+10.,0.)).r;let n2=textureSampleLevel(tGN,sW,vec2f(q.x/21.-t*.86,(q.y+bend)/1.7),SNOW_+4,max(log2(e/1.7)+10.,0.)).g;let gust=smoothstep(.42,.70,textureSampleLevel(tGN,sW,p/330.-WDIR*t*.021,SNOW_+4,2.).r);
+ let n1=textureSampleLevel(tGN,sW,vec2f(q.x/46.-t*.34,(q.y+bend)/5.2),SNOW_+4,max(log2(e/5.2)+10.,0.)).r;let n2_=textureSampleLevel(tGN,sW,vec2f(q.x/21.-t*.86,(q.y+bend)/1.7),SNOW_+4,max(log2(e/1.7)+10.,0.)).g;let n2=mix(.46,n2_,flat_(1.7,e));let gust=smoothstep(.42,.70,textureSampleLevel(tGN,sW,p/330.-WDIR*t*.021,SNOW_+4,2.).r);
  return smoothstep(.62,.95,n1*.66+n2*.5)*(gust*.8+.2)*pow(1.-sat(dot(V,G)),2.2)*smoothstep(3.,22.,d)*smoothstep(900.,200.,d)*F.free[3].x;}
 // ---------- where it has melted down to last year's grass. m: 0 snow, 1 bare. x of the answer: how much of this dot is ground, y: how much is the wet rim of the snow, z: how dark it lies under the rim, w: the broken edge of the snow itself, a hand high, where one looks into it
 struct Bare{k:vec4f,alb:vec3f,lean:vec2f};
