@@ -43,7 +43,7 @@ export const fly=(r,dt,inp,p)=>{const F=r.wing,h=max(0,over(r)-(r.under||0));F.a
   let V=max(hypot(r.v,F.w),6),g=asin(clamp(F.w/V,-.999,.999));
   // pulled down for too long while he is slow, the wing falls in behind him and he drops back. let go, it fills again and shoots ahead
   let S=F.stall;if(!S&&pull>.6&&V<STALLS[0]&&(F.held||0)>STALLS[1]&&h>STALLS[2]&&F.open>.9&&!F.trick&&!(F.tired>0))S=F.stall={t:0,x:0,h};F.tired=max(0,(F.tired||0)-dt);if(S){S.t+=dt;const on=S.t<.6||pull>.5&&S.t<1.25;S.x=ease(S.x,on?1:0,on?7:4.2,dt);if(!on&&S.x<.12){F.stall=null;F.tired=2.5;F.stalled=S.h-h;F.push=.7;S=null}}
-  const lost=S?S.x:0,snatch=F.quick?sst(.1,.5,F.open)*(1-sst(1.1,1.7,F.age)):0,sw=swings(F,inp.steer||0,h,dt)*sst(13,21,V);   // snatch: a wing that opens in a fall catches him hard
+  const lost=S?S.x:0,snatch=F.quick&&!F.again?sst(.1,.5,F.open)*(1-sst(1.1,1.7,F.age))*sst(11,20,-F.w-r.v*(ground(r,r.s)-ground(r,r.s+5))/5):0,sw=swings(F,inp.steer||0,h,dt)*sst(13,21,V);   // snatch: a wing that opens in a fall catches him hard
   const O=F.open*(1-.80*lost),dive=F.dive*(1-lost),flare=(1-lost)*F.brake*(1-sst(1.5,3.6,F.held||0))*(1-.7*sst(20,42,F.age+(F.old||0))),k=p.k,old=sst(20,42,F.age+(F.old||0)),sink=.17*sst(3.2,7.5,F.near||0)+.10*old;
   // no wing holds for ever: after some seconds close to the snow it sinks more, unless he is fast, and a pull held on gives less and less. high up, or let go of, both come back
   F.near=clamp((F.near||0)+(h<6?dt*(1-.85*sst(27,32,V)):-3*dt),0,8);F.held=clamp((F.held||0)+(pull?dt:-2*dt),0,5);
@@ -64,7 +64,7 @@ export const fly=(r,dt,inp,p)=>{const F=r.wing,h=max(0,over(r)-(r.under||0));F.a
   // how hard it has to pull for that, and how hard it can
   const can=min(3.6+1.6*snatch,1.75*(V/TRIM)**2),load=clamp(V*(want-g)*4.4/G+cos(g)+brace,.12-1.9*dive,can);F.load=ease(F.load,load*O,16,dt);g+=(F.load-cos(g))*G*dt/V;
   const skim=1-sst(.8,6,h),hold=mix(.0012,(DRAG-dive*.0006)*(1-.35*skim),O)*(1+STORM[2]*sst(STORM[0],STORM[1],V))*(F.skim?.5:1)+flare*O*(V<17?.009:.0016)+.030*lost+.013*snatch*sst(20,30,V),turned=.32*max(0,F.load-1)**2+.5*abs(sin(F.bank))**3;
-  F.push=max(0,F.push-dt);V=max(6,V+(-G*sin(g)-hold*V*V-turned+O*thin(h,V)*THIN[1]*(F.skim?0:1-.65*sst(1.5,5,F.near||0))+(F.push>0?4.5:0))*dt);
+  F.push=max(0,F.push-dt);V=max(6,V+(-G*sin(g)-hold*V*V-turned+O*thin(h,V)*THIN[1]*(F.skim?0:1-.65*dive*sst(1.5,5,F.near||0))+(F.push>0?4.5:0))*dt);
   g=clamp(g,-1.45,1.2);r.v=max(3,V*cos(g));F.w=V*sin(g);F.V=V;r.vu=r.v*sin(F.psi)};
 // ---------- whoever flies by himself: the rival, the rider behind the menu
 export const pilot=r=>{const F=r.wing,a=(RUN.ARCHES||[]).find(a=>a.at>r.s-2&&a.at-r.s<140),h=over(r),u=a?a.u:RUN.GATES?lead(r,1.3):0,to=atan2(u-r.u,max(12,r.v*(h<8?.55:.95))),land=!F.big&&F.age>2.6||F.big&&h<9&&!drop(r.s+30);
