@@ -28,7 +28,7 @@ export function wall(ed,{n=256,cell=.5}={}){const LIP=ed.f.lip,EDGE=ed.L,A=40,nx
       else{const t=(j-CAP)/(ROWS-CAP),qz=mix(first,zb,t**1.12),Q=layer(x,y,qz),Q0=layer(x,y,zt);const wake=sst(0,.02,t);d=mix(lipO*.5,.15+relief(l,Q,Q0)*mix(.35,1,sst(0,.12,t))*sst(-.02,.10,t)+3.2*sst(0,.12,t)+(zt-qz)*.05,wake);if(d<.6)d=.6+(d-.6)*.12;z=qz;m=1;
         // where it stands behind the lip nothing may reach into the way of who takes off
         if(atLip>0)d=mix(d,min(d,.35+(zt-qz)*.30),atLip)}
-      d*=mix(.25,1,c);P[k]=x+N[0]*d;P[k+1]=y+N[1]*d;P[k+2]=z-(1-c)*.8;info[(j*w+i)*2]=l;info[(j*w+i)*2+1]=m}}
+      d*=mix(.25,1,c);P[k]=x+N[0]*d;P[k+1]=y+N[1]*d;P[k+2]=z-(1-c)*.8;info[(j*w+i)*2]=l;info[(j*w+i)*2+1]=m?min(9,max(0,zt-P[k+2])):0/* how far below the edge, metres: the first of them is snow (peak-rock.js) */}}
   return{P,w,h,n,nx,ny:ROWS/n,info}}
 // ---------- rock that stands by itself: a stack of beds, each a block with some seven faces, a little shifted on the one below. C: points along its middle {p, r}. gives rings of m points; the faces go through from bed to bed, so that it reads as one body
 export const stack=(C,m,seed,put,faces=8)=>{const r=dice(seed*131+7),A=Array.from({length:faces},(_,i)=>({a:(i+.36*(r()-.5)*2)/faces*2*Math.PI,d:.80+.30*r()})),R=[];let L=0;C.forEach((c,i)=>{const a=C[max(0,i-1)].p,b=C[min(C.length-1,i+1)].p;if(i)L+=hypot(c.p[0]-a[0],c.p[1]-a[1],c.p[2]-a[2]);const t=nrm_([b[0]-a[0],b[1]-a[1],b[2]-a[2]]),s=nrm_(abs(t[2])>.5?[1-t[0]*t[0],-t[0]*t[1],-t[0]*t[2]]:[-t[0]*t[2],-t[1]*t[2],1-t[2]*t[2]]),w=[t[1]*s[2]-t[2]*s[1],t[2]*s[0]-t[0]*s[2],t[0]*s[1]-t[1]*s[0]];

@@ -119,7 +119,8 @@ const into=[0],low=s=>{let k=0;for(const[a,,w]of NOTCHES)k=max(k,1-sst(w*.6,w*1.
 export let ROCK=0;   // how much of the last place that was asked is bare rock, for the map of what lies there (field.mjs)
 function band(x,y,q,e,up,k,far,g,c){const s=q[0],u=q[1],cm=mid(s),x_=u-cm,o=x_<0?-1:1,t=abs(x_)-half(s),d=max(0,-insideOf(s,u)),S=shape(s,u,into),A=AM[min(AM.length-1,round_(s/4))],p=path.at(s);
   // toward the rim it goes over into the smooth mountain, and so it does right under a cliff, away from the middle
-  let w=1-sst(148,197,abs(u));if(k>0)w*=mix(1,sst(CUTS4[k]+2,CUTS4[k]+60,s),sst(30,64,abs(x_)));const own=q[2]-drop(s)+S;let z=mix(far,own,w);
+  let w=1-sst(148,197,abs(u));if(k>0)w*=mix(1,sst(CUTS4[k]+2,CUTS4[k]+60,s),sst(30,64,abs(x_)));// the lower land right at the metre of a lip: the table of depths begins behind it
+  const own=q[2]-(k>0&&s<=CUTS4[k]+.02?drop(CUTS4[k]+.6):drop(s))+S;let z=mix(far,own,w);
   const free=sst(0,13,d),off=sst(6,28,d),open=1-low(s)*sst(75,50,abs(x_)),lk=y>4800?lakeAt(x,y):-9,lake=lk>-9?sst(-.32,-.02,lk):0,road=sst(GATE_-30,GATE_+20,s);ROCK=0;
   if(d>0||t>0){let kk=SHAPE(x,y)*.85*free;kk+=(A.ridge*.9+A.cornices*.75+A.glacier*1.0+.35*A.icefall+.9*(A.flight1+A.flight2+A.flight3)+.5*A.forest+.25*A.village+.5*A.shelf+.45*A.meadow)*(pillow(x,y)-1.2)*sst(3,17,d);
     // the open slopes roll: hollows and backs of some fifty metres, on which one takes off by himself
