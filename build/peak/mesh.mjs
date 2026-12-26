@@ -11,4 +11,6 @@ export function sheet({n,nx=1,ny=1,P,tol,keep=()=>true,flip=false}){const wx=n*n
   for(let q=0;q<ny;q++)for(let p=0;p<nx;p++){const x=p*n,y=q*n;go(x,y,x+n,y+n,x+n,y);go(x+n,y+n,x,y,x,y+n)}
   return{at:new Uint32Array(at),I:new Uint32Array(I)}}
 // normals from the full sheet, not from the few triangles that are left: what was taken away then still shows in the light
-export function facing(P,w,k,e=1){const x=k%w,y=floor(k/w),h=P.length/3/w,a=y*w+max(0,x-e),b=y*w+Math.min(w-1,x+e),c=max(0,y-e)*w+x,d=Math.min(h-1,y+e)*w+x,u=[P[b*3]-P[a*3],P[b*3+1]-P[a*3+1],P[b*3+2]-P[a*3+2]],v=[P[d*3]-P[c*3],P[d*3+1]-P[c*3+1],P[d*3+2]-P[c*3+2]],n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],l=hypot(...n)||1;return[n[0]/l,n[1]/l,n[2]/l]}
+// what lies more than JUMP higher or lower right beside it is another ground, over or under an edge, and says nothing of which way this one faces
+const JUMP=4;
+export function facing(P,w,k,e=1){const x=k%w,y=floor(k/w),h=P.length/3/w,z=P[k*3+2],or=i=>abs(P[i*3+2]-z)>JUMP?k:i;let a=or(y*w+max(0,x-e)),b=or(y*w+Math.min(w-1,x+e)),c=or(max(0,y-e)*w+x),d=or(Math.min(h-1,y+e)*w+x);if(a===b)a=b=k;if(c===d)c=d=k;if(a===b||c===d)return[0,0,1];const u=[P[b*3]-P[a*3],P[b*3+1]-P[a*3+1],P[b*3+2]-P[a*3+2]],v=[P[d*3]-P[c*3],P[d*3+1]-P[c*3+1],P[d*3+2]-P[c*3+2]],n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],l=hypot(...n)||1;return[n[0]/l,n[1]/l,n[2]/l]}

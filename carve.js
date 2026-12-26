@@ -33,7 +33,7 @@ export class Carve{
   // one step: the board, then the way he goes. held: thrown across, 1 to the right, -1 to the left, 0 not. gives back what the ride adds to its speed across the path
   force(g,dt,steer,held,p,flies){this.hand=steer;const v=max(g.v,1.5),k=p.k,o=this,S=o.kind=snowAt(g.s,g.u),off=max(0,abs(g.u)-RHW-extra(g.s)),beside=o.deep=sst(0,1.1,off);
     let w=clamp(asin(clamp(g.vu/max(g.v,.5),-.985,.985)),-1.3,1.3);// where all is ground the hill pulls whichever way it falls (peak-ride.js). f: straight down, w0: where the snow leads whoever does nothing, both from the line
-    const all=free(g),H=all?hillOf(g,p,w):null,go=v*cos(w)/max(.6,1-k*g.u);let f=0,w0=0;if(H){o.pull=H[0]+(RUN.quick?.(g.s,g.u)||0);o.down=(o.down??H[2])+(H[2]-(o.down??H[2]))*(1-exp(-9*dt));f=o.down*sst(.05,.16,H[3]);w0=o.lead=guide(g,o.down,H[3])}const turn_=H?H[1]:0,hill=H?0:max(0,G*(p.g+dip(g.s))*2.9*(RUN.PULL||1)-(RUN.hold?.(g.s,p.g,g.u)||0)),loose=max(S.loose,beside),ice=S.ice*(1-beside);
+    const all=free(g),H=all?hillOf(g,p,w,flies):null,go=v*cos(w)/max(.6,1-k*g.u);let f=0,w0=0;if(H){o.pull=H[0]+(RUN.quick?.(g.s,g.u)||0);o.down=(o.down??H[2])+(H[2]-(o.down??H[2]))*(1-exp(-9*dt));f=o.down*sst(.05,.16,H[3]);w0=o.lead=guide(g,o.down,H[3])}const turn_=H?H[1]:0,hill=H?0:max(0,G*(p.g+dip(g.s))*2.9*(RUN.PULL||1)-(RUN.hold?.(g.s,p.g,g.u)||0)),loose=max(S.loose,beside),ice=S.ice*(1-beside);
     // ice holds half and lets go late, loose snow gives way softly and catches him again
     const hold=EDGE*(1-.50*ice)*(1-.20*loose)*(1-.22*beside)*mix(1,.62,g.tuck),bite=BITE*(1-.42*ice)*(1-.36*loose),brake=STOP*(1-.45*ice)*(1+.12*loose);
     // how far he leans over: the one spring that board, body and picture follow (lean.js). in the air there is no edge to lean on

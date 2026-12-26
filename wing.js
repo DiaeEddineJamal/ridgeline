@@ -33,7 +33,7 @@ const times=([n,k])=>k===1?n:['','','Double ','Triple '][min(3,k)]+n.toLowerCase
 export const can=g=>!!RUN.SAILS&&g.s>RUN.GATE&&!!g.air&&!g.wing&&!g.crash&&!g.done&&(over(g)>HIGH||(g.air.left||0)>LEFT&&over(g)>.7);
 const swings=g=>{const b=g.air?.body;return!!b&&cos(b.a)<.85||!!g.air?.board&&g.air.board.w>.1};
 // out of the air, or from the edge of a cliff (big). what he has done in the jump goes along into the same chain
-export const open=(g,big=false)=>{const p=g.path.at(g.s),was=g.turned(),r=g.root(),A=g.air,F=start(g.v,g.vy-p.g*g.v,0,!big);if(A){const K=A.kept,l=A.land();if(K){F.names=K.names;F.pts=K.pts;F.count=K.count;F.chain=K.chain;F.last=K.last;F.same=K.same;F.lifts=K.lifts;F.old=K.age+(K.old||0)}if(l.names.length){F.names.push(...l.names.map(n=>[n,1]));F.pts+=l.pts;F.count+=l.names.length;F.chain=(F.chain||0)+1;F.last=''}}
+export const open=(g,big=false)=>{const p=g.path.at(g.s),was=g.turned(),r=g.root(),A=g.air,F=start(g.v,RUN.lay?g.air?g.vz??g.vy-p.g*g.v:max(g.rise??-9,-p.g*g.v-3):g.vy-p.g*g.v,0,!big);if(A){const K=A.kept,l=A.land();if(K){F.names=K.names;F.pts=K.pts;F.count=K.count;F.chain=K.chain;F.last=K.last;F.same=K.same;F.lifts=K.lifts;F.old=K.age+(K.old||0)}if(l.names.length){F.names.push(...l.names.map(n=>[n,1]));F.pts+=l.pts;F.count+=l.names.length;F.chain=(F.chain||0)+1;F.last=''}}
   F.was={f:was.f,up:was.up,d:sub(was.P,r.P)};F.big=big||!!flightAt(g.s);F.s0=g.s;g.wing=F;g.air=null;g.kite=null;g.held=g.flick=g.down=0;g.moves.tight=0;g.want_=0;if(big)g.jumps++;if(!g.alone)g.events.push(...(big?[['jump',true],['gate','wing']]:[['stunt','open']]))};
 // lets go of it in the air: from there on it is a jump again, with all that belongs to one
 const let_go=g=>{const F=g.wing;g.drop_();const A=g.air=new Jump(1,true,(g.jumps++*1.93)%6.28);A.list=SNOW;A.free=true;A.room=ROOM;A.left=A.T=max(.05,until(g,FALLS)-ROOM);A.kept=F;g.edge=null};
@@ -71,7 +71,7 @@ export const soar=(g,dt,inp,p)=>{{const B=g.bal;if(B.on>0)for(const k of['x','v'
   // needles, trees and houses stand in his way up there as well, and the world ends where it ends
   if(RUN.lay&&!g.alone){const h=hits(g),out=abs(g.u)>RUN.reach;if(h&&h!=='brush'||out&&!g.done){g.tumble();if(g.crash){g.fall.rock={what:out?'over the rim':INTO[h]||'into the rock'};g.camera(dt);return}}}
   const high=R?.on(g.s,g.u)?R.high(g.s,g.u):0,floor=high-drop(g.s);
-  if(g.y<=floor&&F.age>.12&&(!F.big||g.s>F.s0+4)){touch(g,F,q,go,floor);if(g.crash){g.camera(dt);return}}
+  if(g.y<=floor&&F.age>.12&&(!F.big||!(g.s<=F.s0+4))){touch(g,F,q,go,floor);if(g.crash){g.camera(dt);return}}
   if(g.chain&&g.time-g.chainT>4.5)g.chain=0;g.traffic.step(dt,g);if(!g.alone){g.rocks.step(dt,g);g.cones.step(dt,g)}g.mate?.step(dt);g.camera(dt)};
 // down on the snow
 const touch=(g,F,q,go,floor)=>{const T=RUN.lay&&tiltAt(q,g.s,g.u),hard=max(0,-(F.w-(T?T[0]*g.v*cos(F.psi)+T[1]*g.vu:-(q.g+dip(g.s))*go))),tip=abs(F.bank),head=inverted(F),how=hard>HARD[1]||tip>TIP[1]||head?2:hard>HARD[0]||tip>TIP[0]||F.trick?1:0;g.y=floor;g.vy=0;

@@ -32,7 +32,7 @@ const R=P_.ridge,U=P_.gully,I=P_.icefall,G=P_.glacier,F=P_.forest,V=P_.village,E
 export const LIPS=[[R+118,3.2],[R+262,4.2],[R+404,5],[U+64,4],[U+300,5.5],[I+150,4],[I+410,6],[G+128,3.4],[G+330,4.2],[G+500,3.4],[F+372,3.6],[V+236,4.6],[V+470,4],[E+52,6.5],[E+172,9],[E+300,12],[E+424,15],[O+262,6],[S3+122,3.6],[M+170,3.6],[M+436,3.4]].map(([s,h])=>{const g=h<6?.85:1.12,len=h/g+3;return{s,h,g,len}});
 const near=(s,a,b)=>LIPS.find(q=>s>q.s-a&&s<q.s+q.len+b);
 // ---------- how steep it is. between the lips every part has its own mean, with rolls of some fifty metres in it
-const MEAN=read([[GATE,.17],[R+60,.21],[U-60,.21],[U+40,.33],[LIP1-90,.33],[LIP1-50,.20],[LIP1,.20],[LAND1,.32],[LAND1+90,.33],[I+110,.26],[G,.26],[G+100,.27],[F,.26],[F+60,.27],[V-40,.26],[V+40,.23],[E-20,.23],[E+30,.25],[O,.27],[O+80,.29],[LIP2-90,.28],[LIP2-50,.20],[LIP2,.20],[LAND2,.32],[LAND2+95,.34],[LIP3-50,.20],[LIP3,.20],[LAND3,.32],[LAND3+100,.34],[LAND3+150,.24],[M+300,.23],[FINISH-190,.17],[FINISH-90,.15],[FINISH-30,.012],[FINISH-8,0],[FINISH+400,0]]);
+const MEAN=read([[GATE,.17],[R+60,.21],[U-60,.21],[U+40,.315],[LIP1-90,.32],[LIP1-50,.20],[LIP1,.20],[LAND1,.32],[LAND1+90,.33],[I+110,.26],[G,.26],[G+100,.27],[F,.26],[F+60,.27],[V-40,.26],[V+40,.23],[E-20,.23],[E+30,.25],[O,.27],[O+80,.315],[LIP2-90,.30],[LIP2-50,.20],[LIP2,.20],[LAND2,.32],[LAND2+95,.34],[LIP3-50,.20],[LIP3,.20],[LAND3,.32],[LAND3+100,.34],[LAND3+150,.24],[M+300,.23],[FINISH-190,.17],[FINISH-90,.15],[FINISH-30,.012],[FINISH-8,0],[FINISH+400,0]]);
 const ROLL=read([[GATE,0],[R+50,.05],[U,.05],[U+60,.07],[LIP1-90,.05],[LIP1-50,0],[LAND1+80,0],[LAND1+130,.07],[G,.06],[G+80,.085],[F,.07],[V,.05],[E,.03],[O,.07],[LIP2-90,.05],[LIP2-50,0],[LAND2+70,0],[LAND2+100,.04],[LIP3-60,0],[LAND3+80,0],[LAND3+130,.07],[FINISH-190,.05],[FINISH-110,0]]);
 const flying=s=>FLIGHTS.some(f=>s>f.lip&&s<f.land);
 const grade=s=>{let g=MEAN(s)*.81+ROLL(s)*(sin(s/8.7+1.3*sin(s/61))*.75+.45*sin(s/19.3+2));for(const q of LIPS){if(s<q.s-30||s>q.s+q.len+64)continue;
@@ -79,7 +79,7 @@ export const GATES=(()=>{const l=[],g=(s,u,col,way=0,r=0)=>l.push({s,u,w:r?HALF+
   for(const f of FORKS){m(f.from-58,0);for(const[c,k]of[['B',-1],['O',1]]){const u=k<0?f.left:f.right;m(f.from+14,u,k);for(let s=f.from+36,i=0;s<f.to-14;s+=44,i++){const x=u+(i%2?1:-1)*(k<0?.7:1.6);open(s)&&!JUMPS.some(q=>!q.r&&abs(q.o-u)<3&&s>q.s-12&&s<q.s+q.len+44)&&plain(s,1.9)?g(s,x,c,k):m(s,k<0?u:x,k)}m(f.to+4,u*.74,k)}m(f.to+40,0)}
   for(const f of FLIGHTS){m(f.lip-30,0);m(f.lip,0);m(f.land+44,0)}m(FINISH-20,0);m(FINISH+60,0);
   // the ways at the sides: few, wide apart, now left and now right on their lane, none where it still lies beside the middle one
-  for(const L of LANES)if(L.r){const a=L.from+40,b=min(L.to,FINISH)-(L.to<9999?70:40),col=L.r<0?'B':'O',free=s=>abs(onLane(L,s,0)-mid(s))>onLane(L,s,1)+half(s)+5;m(L.from+20,0,0,L.r);let o=L.r,i=0;for(let s=a;s<b;s+=104+34*hash(i,L.from),i++){o=-o;const u=o*(onLane(L,s,1)*.26)*(.6+.5*hash(i,a));free(s)&&!nearJump(s,16,60,L.r)?g(s,u,col,0,L.r):m(s,u*.3,0,L.r)}m(b+30,0,0,L.r)}
+  for(const L of LANES)if(L.r){const a=L.from+40,b=min(L.to,FINISH)-(L.to<9999?70:40),col=L.r<0?'B':'O',free=s=>abs(onLane(L,s,0)-mid(s))>onLane(L,s,1)+half(s)+5;m(L.from+20,0,0,L.r);let o=L.r,i=0;for(let s=a;s<b;s+=84+26*hash(i,L.from),i++){o=-o;const u=o*(onLane(L,s,1)*.15)*(.6+.5*hash(i,a));free(s)&&!nearJump(s,16,52,L.r)?g(s,u,col,0,L.r):m(s,u*.3,0,L.r)}m(b+30,0,0,L.r)}
   return l.sort((a,b)=>a.s-b.s)})();
 // ---------- what stands in the way: t a tree, r a rock, i a block of ice, s the sign of a fork. size: 1 is a spruce of 5.6 m, a boulder of 1.4 m, a block of 2 m. where it could not be seen in time it is left out
 const line=(s,o)=>{const l=GATES.filter(q=>!q.r&&(!q.way||q.way===o));let i=0;while(i<l.length&&l[i].s<=s)i++;const b=l[i],a=l[i-1];if(!b)return a.u;if(!a)return b.u;const n=min(b.s-a.s,64);return mix(a.u,b.u,sst(0,1,(s-b.s+n)/n))};
@@ -90,6 +90,8 @@ export const BLOCKS=(()=>{const B=(k,s,u,size=1)=>({k,s,u,size,r:k==='t'?.30:k==
   return l.sort((a,b)=>a.s-b.s)})();
 // from here on everybody hears of them as metres to the right of the line
 for(const q of GATES){q.o=q.u;q.u+=middleOf(q.s,q.r)}for(const q of BLOCKS){q.o=q.u;q.u+=mid(q.s)}
+// where a way at the side leaves the middle one nothing stands in it
+for(let i=BLOCKS.length-1;i>=0;i--){const b=BLOCKS[i];if(b.k!=='s'&&LANES.some(L=>L.r&&laneOn(L,b.s)&&abs(b.u-onLane(L,b.s,0))<onLane(L,b.s,1)+b.r+.8&&abs(b.o)>3.2))BLOCKS.splice(i,1)}
 // ---------- what one flies between, as the wing's pilot aims at it: at, u, w half the way through, y over the line, hi how high it is over that. the first of a long flight is an arch of rock, so wide and high that a wing which glides far still goes through it; then pairs of rock with nothing between their heads (open), and last a gate of timber (build/peak/plant.mjs)
 export const ARCHES=[[LIP1,LAND1,[.24,.44,.62,.80]],[LIP2,LAND2,[.26,.46,.64,.80]],[LIP3,LAND3,[.42,.72]]].flatMap(([a,b,l],q)=>l.map((x,i)=>({at:a+(b-a)*x,u:q>1?0:[0,-6,6,-3][i]*(q%2?-1:1),w:9.5,y:0,...(i===0&&q<2?{w:16,hi:27}:i===l.length-1?{hi:17}:{hi:14+6*i,open:true}),of:q,i})));
 // ---------- ice and powder (snowkind.js): [middle, metres right, half its length, half its width].   lanes of powder: [from, to, side, metres of it]

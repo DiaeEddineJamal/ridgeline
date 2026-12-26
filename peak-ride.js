@@ -8,7 +8,8 @@ export const free=g=>!!RUN.lay&&g.s>=RUN.GATE;
 const EVEN=.165,AT=.29,KEEP=.42,MOST=.30,HARD=2.9,UP=1.2;
 export const pulls=m=>min(m,EVEN+KEEP*(m-AT),MOST);
 // at the way he goes, w radians to the right of the line: [m/s2 along it, m/s2 to its right, which way is straight down, radians, how steep it is]
-const o_=[0,0,0,0];export const hill=(g,p,w)=>{const[a,b]=tiltAt(p,g.s,g.u),m=hypot(a,b);if(m<1e-5){o_[0]=o_[1]=o_[2]=o_[3]=0;return o_}
+// in the air it is the line that pulls, as steep as the course runs there: he keeps what he took off with
+const o_=[0,0,0,0],LINE=[0,0];export const hill=(g,p,w,flies)=>{LINE[0]=-p.g;const[a,b]=flies?LINE:tiltAt(p,g.s,g.u),m=hypot(a,b);if(m<1e-5){o_[0]=o_[1]=o_[2]=o_[3]=0;return o_}
   const S=sin(w),C=cos(w),P=G*HARD*(RUN.PULL||1)*mix(m,pulls(m),sst(RUN.GATE,RUN.GATE+30,g.s))/m,down=-(a*C+b*S);o_[0]=down>=0?P*down:G*UP*down/sqrt(1+m*m);o_[1]=P*(a*S-b*C);o_[2]=clamp(atan2(-b,-a),-1.25,1.25);o_[3]=m;return o_};
 // where the snow leads whoever only stands on his board: along the lane while he is on one, else straight down the hill
 export const guide=(g,f,m)=>{const L=RUN.lane(g.s,g.u),k=sst(-1.5,1.5,L.ins);return mix(f*sst(.05,.16,m),atan(L.tan),k)};
@@ -18,8 +19,9 @@ export const groundAt=(g,s,u)=>g.path.at(s).z-drop(s)+bed(s,u)+(g.ramps?.high(s,
 export const climb=(g,p=g.path.at(g.s))=>{const[a,b]=tiltAt(p,g.s,g.u),vs=sqrt(max(0,g.v*g.v-g.vu*g.vu));return a*vs+b*g.vu};
 const ahead=(g,t)=>{const p=g.path.at(g.s),vs=sqrt(max(0,g.v*g.v-g.vu*g.vu))/max(.6,1-p.k*g.u);return[g.s+vs*t,g.u+g.vu*t]};
 // the ground falls away faster than he does: in a sixth of a second he would be a hand's breadth over it. the knees take what is less
-const SOON=.16,GAP=.075;
-export const leaves=g=>{const r=g.ramps;if(r?.on(g.s,g.u))return false;const vz=climb(g),z=groundAt(g,g.s,g.u),[s,u]=ahead(g,SOON);if(r?.on(s,u))return false;return z+vz*SOON-FALL*SOON*SOON/2-groundAt(g,s,u)>GAP};
+// g.rise: how fast he himself goes up or down, m/s. it follows the ground, but down no quicker than knees and weight can press him onto it: at an edge the ground is gone and he goes on as he was
+const SOON=.16,GAP=.075,PRESS=45;
+export const leaves=(g,dt)=>{const r=g.ramps,c=climb(g);g.rise=g.rise===undefined||c>g.rise?c:max(c,g.rise-PRESS*dt);if(r?.on(g.s,g.u))return false;const vz=g.rise,z=groundAt(g,g.s,g.u),[s,u]=ahead(g,SOON);if(r?.on(s,u))return false;return z+vz*SOON-FALL*SOON*SOON/2-groundAt(g,s,u)>GAP};
 // one step in the air, reckoned in the world: he falls as a stone does whatever lies under him. s0, u0: where he was
 export const falls=(g,dt,s0,u0)=>{const P=g.path,p=P.at(g.s);g.vz??=g.vy+climb(g,p);const z=P.at(s0).z+bed(s0,u0)+g.y+g.vz*dt-FALL*dt*dt/2;g.vz-=FALL*dt;g.y=z-p.z-bed(g.s,g.u);g.vy=g.vz-climb(g,p)};
 // seconds until he is down, over the ground as it lies along his way
