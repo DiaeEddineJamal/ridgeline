@@ -211,7 +211,9 @@ export class Figure{
     {const C=xf(Q[a.cl],a.C),S=xf(Q[a.up],a.S),s=sub(S,C),u=sub(T,S),x=cross(s,u),l=len(x),short=min(SHRUG+.02,max(0,len(u)-a.A-a.B+.03));if(short>0&&l>1e-6){const R=spin(mul(x,1/l),short*w/len(s));for(const b of[a.cl,a.up,a.ut,a.lo,...a.lt.map(q=>q[0]),...a.fingers,a.hand])about(Q[b],R,C,C)}}
     const W=xf(h,a.W);this.miss=max(0,len(sub(T,xf(Q[a.up],a.S)))-a.A-a.B)*(w>.98);this.reach(Q,a,[0,1,2].map(i=>mix(W[i],T[i],w)),r,0,w)}
   // his own hands before his own eyes (watch in stance.js): each wrist to its place, said from the top of his neck in the way he goes, the elbow low, the hand loosely closed
-  before(Q,{w,at,yaw}){const N=xf(Q[this.neck],this.J.neck_01),c=cos(yaw),s=sin(yaw);this.grips(Q,{w,m:HELD,to:at.map(([x,y,z])=>[N[0]+x*c-y*s,N[1]+x*s+y*c,N[2]+z])})}
+  before(Q,{w,at,yaw,free=[]}){const N=xf(Q[this.neck],this.J.neck_01),c=cos(yaw),s=sin(yaw);const E=[N[0]-.12*s,N[1]+.12*c,N[2]+.12],W=[...w],to=at.map(([x,y,z],i)=>{const a=this.arms[i],T=[N[0]+x*c-y*s,N[1]+x*s+y*c,N[2]+z],h=xf(Q[a.hand],a.W),q=[0,1,2].map(j=>mix(h[j],T[j],w[i])),d=sub(q,E),l=len(d)||1,near=(free[i]??1)*(1-sst(.30,.44,l));if(!(near>.003))return T;
+      // whatever the arm is about, it never swings right through before his face
+      W[i]=max(w[i],near);return q.map((v,j)=>mix(T[j],E[j]+d[j]/l*max(l,.42),near))});this.grips(Q,{w:W,m:HELD,to})}
   // both arms where the flight wants them (hang.js, MORE): first the shoulder blade, then the wrist to its place, the elbow to its side, the palm the way it looks, and the fist round what it holds. all of it goes by the way his chest stands
   grips(Q,{w:w0,m,at:at0=w0,to}){const T=Q[this.back[3][0]],X=rotv(T,[-1,0,0]),Y=rotv(T,[0,-1,0]),Z=rotv(T,UPW);this.arms.forEach((a,i)=>{const w=to?w0[i]:w0,at=to?w:at0;if(to&&w<.003)return;const o=-a.side,[x,y,z,e,f,pm,g]=m.slice(i?10:3,i?17:10),h=Q[a.hand],C=xf(Q[a.cl],a.C);
     // an arm over the shoulder takes the blade along, a third of the way
