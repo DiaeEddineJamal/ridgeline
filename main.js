@@ -23,7 +23,7 @@ import {Figure,rotv,xf,qm,arc,about} from './motion.js';
 import {NOISE} from './noise.js';
 import {See,Sheet,Heap,ROW} from './see.js';
 import {Woods,cells} from './woods.js';
-import {Sift} from './sift.js';import {Yonder,COUNTRY} from './yonder.js';
+import {Sift} from './sift.js';import {Yonder,COUNTRY,CHART,paints} from './yonder.js';
 import {Bounce,packing} from './bounce.js';
 import {Spray} from './peak-spray.js';
 import {Eyes,neckOf} from './eyes.js';
@@ -278,9 +278,9 @@ async function boot(){
   // what is ridden into the snow. a run with snow has no sea, so its pictures lie where those of the waves would
   const tracks=RUN.SNOW&&L.windows?new Tracks(D,sW,tGN.createView({dimension:'2d-array'}),GL.length+2+RUN.SNOW.length-2,{size:L.track,many:L.windows}):null;
   if(tracks){const wide_=s=>RHW+RUN.wider(s),l=onSnow(RUN.GATE+2,FINISH+120).map(([a,b],i)=>i?before(path,wide_,a,b,4210+i):before(path,wide_,a,b));tracks.lay({worn:l.flatMap(q=>q.worn),strokes:l.flatMap(q=>q.strokes),marks:l.flatMap(q=>q.marks)},along(path,wide_,RUN.GATE-2,FINISH+160))}
-  const bgl=D.createBindGroupLayout({entries:[{binding:0,visibility:VF,buffer:{}},{binding:1,visibility:VF,sampler:{}},{binding:2,visibility:VF,sampler:{}},{binding:3,visibility:VF,sampler:{type:'comparison'}},tx(4),tx(5,{viewDimension:'2d-array'}),tx(6,{sampleType:'depth'}),tx(7,{sampleType:'depth'}),tx(10),tx(11,{sampleType:'depth'}),...[8,9,12,13,14,15,16,17,18,19].map(i=>tx(i,{viewDimension:'2d-array'}))]});
+  const bgl=D.createBindGroupLayout({entries:[{binding:0,visibility:VF,buffer:{}},{binding:1,visibility:VF,sampler:{}},{binding:2,visibility:VF,sampler:{}},{binding:3,visibility:VF,sampler:{type:'comparison'}},tx(4),tx(5,{viewDimension:'2d-array'}),tx(6,{sampleType:'depth'}),tx(7,{sampleType:'depth'}),tx(10),tx(11,{sampleType:'depth'}),...[8,9,12,13,14,15,16,17,18,19].map(i=>tx(i,{viewDimension:'2d-array'})),{binding:20,visibility:GPUShaderStage.FRAGMENT,buffer:{type:'read-only-storage'}}]}),woodB=D.createBuffer({size:woods&&paints(RUN.name,L.name)?CHART:32,usage:BU.STORAGE|BU.COPY_DST});   // how thick the far woods are (yonder.js). all noughts: no paint
   D.queue.writeBuffer(fB,FL*4,NOISE);
-  const arr=t=>t.createView({dimension:'2d-array'}),flat=t=>t.createView({dimension:'2d'}),four=f=>[0,1].map(w=>[0,1].map(n=>f(flat(shW[w]),flat(shN[n])))),bgOf=F_=>four((w,n)=>D.createBindGroup({layout:bgl,entries:[{buffer:F_},sL,sW,sC,skyT,envT,flat(shR),w,arr(tG),arr(tGN),flat(tSky),n,arr(tCl),arr(tClN),tracks?tracks.view:ocean?ocean.view:arr(tArt),arr(tProp),arr(tPropN),arr(tArt),arr(tTree),arr(tTreeN)].map((r,i)=>({binding:i,resource:r}))}));
+  const arr=t=>t.createView({dimension:'2d-array'}),flat=t=>t.createView({dimension:'2d'}),four=f=>[0,1].map(w=>[0,1].map(n=>f(flat(shW[w]),flat(shN[n])))),bgOf=F_=>four((w,n)=>D.createBindGroup({layout:bgl,entries:[{buffer:F_},sL,sW,sC,skyT,envT,flat(shR),w,arr(tG),arr(tGN),flat(tSky),n,arr(tCl),arr(tClN),tracks?tracks.view:ocean?ocean.view:arr(tArt),arr(tProp),arr(tPropN),arr(tArt),arr(tTree),arr(tTreeN),{buffer:woodB}].map((r,i)=>({binding:i,resource:r}))}));
   // the passes that only read depth and haze need less of it
   const fgl=D.createBindGroupLayout({entries:[{binding:0,visibility:VF,buffer:{}},{binding:1,visibility:VF,sampler:{}},{binding:2,visibility:VF,sampler:{}},{binding:3,visibility:VF,sampler:{type:'comparison'}},tx(4),tx(5,{viewDimension:'2d-array'}),tx(6,{sampleType:'depth'}),tx(7,{sampleType:'depth'}),tx(10),tx(11,{sampleType:'depth'})]}),fbg=four((w,n)=>D.createBindGroup({layout:fgl,entries:[[0,{buffer:fB}],[1,sL],[2,sW],[3,sC],[4,skyT],[5,envT],[6,flat(shR)],[7,w],[10,flat(tSky)],[11,n]].map(([binding,resource])=>({binding,resource}))}));
   const fS=D.createBuffer({size:FN,usage:BU.UNIFORM|BU.COPY_DST}),sbgl=D.createBindGroupLayout({entries:[{binding:0,visibility:VF,buffer:{}}]}),sbgOf=b=>D.createBindGroup({layout:sbgl,entries:[{binding:0,resource:{buffer:b}}]}),sbg=sbgOf(fS);D.queue.writeBuffer(fS,FL*4,NOISE); // the shadow passes have their own copy of the numbers: the map being drawn is not yet the one in use
@@ -341,8 +341,8 @@ async function boot(){
   if(far_land){const f=far_land(!STEP);if(STEP)await f}
 
   // the country beyond what is sown beside the road (yonder.js): High and Ultra on a computer
-  const yonder=woods&&sift&&L.wild&&COUNTRY[RUN.name]&&(COUNTRY[RUN.name].offer?Q.get('yonder')==='1':Q.get('yonder')!=='0')?new Yonder({D,BU,run:RUN,world,path,level:L.name,test:STEP,wood:L.woods,sliced,ground_:tGN,sampler:sL,plan:wild?.plan,points:k=>new Float32Array(WB,WJ.mesh[k].off,WJ.mesh[k].n*12),shape:k=>WJ.mesh[k]?pts(WB,WJ.mesh[k]):PJ[k]?pts(PB,PJ[k]):null,geo:k=>WJ.mesh[k]?geoW(WJ.mesh[k]):geoP(PJ[k])}):null;
-  if(yonder){if(STEP)globalThis.YONDER=yonder;if(STEP){await sift.made;await yonder.made}world.push(...dress(yonder.entries((...a)=>batch(...a),()=>kept)));order();woods.stale=true}
+  const yonder=woods&&sift&&L.wild&&COUNTRY[RUN.name]&&(COUNTRY[RUN.name].offer?Q.get('yonder')==='1':Q.get('yonder')!=='0')?new Yonder({D,BU,run:RUN,world,path,level:L.name,test:STEP,wood:L.woods,sliced,ground_:tGN,sampler:sL,chart:woodB,wild,plan:wild?.plan,points:k=>new Float32Array(WB,WJ.mesh[k].off,WJ.mesh[k].n*12),shape:k=>WJ.mesh[k]?pts(WB,WJ.mesh[k]):PJ[k]?pts(PB,PJ[k]):null,geo:k=>WJ.mesh[k]?geoW(WJ.mesh[k]):geoP(PJ[k])}):null;
+  if(yonder){if(STEP)globalThis.YONDER=yonder;if(STEP){await sift.made;await yonder.made}else{await Promise.race([yonder.made,new Promise(f=>setTimeout(f,1500))]);yonder.late=!yonder.on}world.push(...dress(yonder.entries((...a)=>batch(...a),()=>kept)));order();woods.stale=true}
 
   const res=b=>({buffer:b}),seats=[],seat=i=>{if(seats[i])return seats[i];const g=n=>D.createBuffer({size:n,usage:ST|BU.COPY_DST}),u=()=>D.createBuffer({size:FN,usage:BU.UNIFORM|BU.COPY_DST}),pos=[g(NV*16),g(NV*16)],nor=g(NV*16),prt=g((NV+2*ncl)*16),dy=g(dyn.byteLength),rest=i?buf(rA,ST):B.rest,f=i?u():fB,fs=i?u():fS;   // f, fs: the numbers of a picture as this rider needs them, for the picture and for the shade maps
     if(i)for(const b of[f,fs])D.queue.writeBuffer(b,FL*4,NOISE);return seats[i]={pos,dy,rest,f,fs,bg:bgOf(f),sbg:i?sbgOf(fs):sbg,rbg:[0,1].map(k=>D.createBindGroup({layout:rbgl,entries:[pos[k],pos[1-k],nor,prt,B.bind].map((b,i)=>({binding:i,resource:{buffer:b}}))})),shirts:{},as:0,skin:0,seen:false,dressed:'',
