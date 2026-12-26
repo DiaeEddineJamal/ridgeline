@@ -36,6 +36,8 @@ const PHONE={
 // a phone that ran out of memory while loading: the smallest picture, and textures of trees, cliffs and props at a quarter of their width
 const LEAN={...PHONE.low,tex:4,lean:true};
 for(const l of Object.values(PHONE))if(l.bounce){l.corners=true;delete l.bounce}   // phones keep the old shade in corners
+// how much is worked out of what things are made of (matter.js)
+for(const[k,l]of Object.entries(DESK))l.matter={low:0,medium:1}[k]??2;for(const[k,l]of Object.entries(PHONE))l.matter=k==='low'?0:1;LEAN.matter=0;
 export const LEVELS=phone?PHONE:DESK;
 export const NAMES=Object.keys(LEVELS),WORDS={auto:'Auto',low:'Low',medium:'Medium',high:'High',ultra:'Ultra'};
 const KEY='low-sun-quality',read=()=>{try{return JSON.parse(localStorage.getItem(KEY))||{}}catch(e){return{}}};
