@@ -2,7 +2,7 @@
 // con, piv: contrast round a brightness. lift, gam, gain: shade, middle and light, red green blue. sh, hi: what colour is added to shade and to light. sat: how much colour in shade, middle and light. hal: the red rim round what burns. grain, vig: grain, and darker corners
 // Everything counts in the picture as the screen shows it, 0 to 1. Skin keeps its hue, white stays white, black stays black, and the middle, where the road lies, stays as bright as it was
 import {kept} from './quality.js';
-export const FILMS={cinematic:['Cinematic','The colours of a film, made for each road and each time of day.'],natural:['Natural','The picture as the light makes it, nothing added.']};
+export const FILMS={cinematic:['Cinematic','The colours of a film, made for each road and each time of day.'],natural:['Natural','Without the colours of a film. The glow of lamps and the beams of light stay.']};
 const asked=()=>{try{const q=new URLSearchParams(location.search.slice(1)+'&'+location.hash.slice(1)).get('film');return FILMS[q]?q:null}catch(e){return null}};let ask;
 export const filming=()=>kept.film&&FILMS[kept.film]?kept.film:(ask===undefined?ask=asked():ask)||'cinematic';
 const T={
