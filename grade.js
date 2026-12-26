@@ -9,7 +9,7 @@ const T={
   day:    {con:1.20,piv:.40,lift:[0,.002,.005],gam:[1.01,1,.99],gain:[1.01,1,.985],sh:[-.022,.002,.026],hi:[.026,.008,-.026],sat:[.78,1.10,.98],hal:.10,grain:.004,vig:.12},
   morning:{con:1.16,piv:.42,lift:[.004,.007,.012],gam:[1,1.005,1.01],gain:[1.005,1,.995],sh:[-.020,.004,.026],hi:[.022,.012,-.012],sat:[.80,1.06,.92],hal:.08,grain:.004,vig:.10},
   evening:{con:1.13,piv:.40,lift:[.008,.007,.013],gam:[1.02,1,.98],gain:[1.005,.985,.965],sh:[-.012,-.004,.034],hi:[.042,.008,-.034],sat:[.76,1.12,1.02],hal:.16,grain:.005,vig:.14},
-  night:  {con:1.14,piv:.26,lift:[0,.001,.003],gam:[1.07,1.08,1.09],gain:[1.01,1,.99],sh:[-.010,.004,.016],hi:[.026,.004,-.016],sat:[.80,1.02,1.08],hal:.22,grain:.006,vig:.12}};
+  night:  {con:1.14,piv:.26,lift:[0,.001,.003],gam:[1.07,1.08,1.09],gain:[1.01,1,.99],sh:[-.010,.004,.016],hi:[.026,.004,-.016],sat:[.80,1.02,1.08],hal:.11,grain:.006,vig:.12}};
 // what a place adds to its hour. con and sat are factors, the rest is added
 const R={
   coast:{sh:[-.008,.004,.004]},canyon:{sh:[.008,-.002,-.006],hi:[.006,0,-.004],sat:[1.05,.98,1]},khenifra:{sh:[-.004,.008,-.002],hi:[.004,.002,-.004]},agadir:{hi:[.008,.003,-.006],sat:[1,1.02,1]},taghazout:{con:.98,sh:[-.004,.004,.006],lift:[.002,.002,.001]},
@@ -32,7 +32,7 @@ fn bend(x:vec3f,c:f32,p:f32)->vec3f{let a=p*pow(max(x,vec3f(0.))/p,vec3f(c));let
  let y0=y_(c0);let ch=max(c0.r,max(c0.g,c0.b))-min(c0.r,min(c0.g,c0.b));
  // contrast mostly by brightness, a little by channel, which makes paint rich
  // what is bright and full of colour, a lamp on a wet road or a leaf in its light, would lose its last blue by channel and turn neon: there it goes by brightness alone and a step toward white
- let loud=smoothstep(.32,.70,y0)*smoothstep(.30,.75,ch);let k=bend(vec3f(max(y0,1e-4)),con,piv).x/max(y0,1e-4);var c=mix(min(c0*k,vec3f(1.)),bend(c0,con,piv),.40*(1.-loud));c=mix(c,vec3f(max(c.r,max(c.g,c.b))),loud*mix(.12,.34,smoothstep(.75,1.,ch)));
+ let loud=smoothstep(.32,.70,max(y0,.68*max(c0.r,max(c0.g,c0.b))-.06))*smoothstep(.30,.75,ch);let k=bend(vec3f(max(y0,1e-4)),con,piv).x/max(y0,1e-4);var c=mix(min(c0*k,vec3f(1.)),bend(c0,con,piv),.40*(1.-loud));c=mix(c,vec3f(max(c.r,max(c.g,c.b))),loud*mix(.12,.34,smoothstep(.75,1.,ch)));
  c=pow(max(c*gain+lift*(1.-c),vec3f(0.)),1./gam);
  // colour into shade and light. black stays black, and white is left alone where it is white
  let y=y_(c);let white=smoothstep(.70,.98,y)*(1.-smoothstep(.04,.22,ch));c+=sh*smoothstep(0.,.16,y)*pow(max(1.-y,0.),2.2)*1.5+hi*(1.-loud)*y*sqrt(y)*(1.-white)*mix(.55,1.,smoothstep(.03,.20,ch));
