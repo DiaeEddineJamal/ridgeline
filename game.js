@@ -10,7 +10,7 @@ import {Jump,perform,TRICKS,SNOW} from './tricks.js';
 import {Balance,touch,over as trips,thrown} from './contact.js';
 import {medium,extra,drop,dip,bed,ROAD} from './world.js';
 import {start,pilot} from './glide.js';
-import {wings,soar,lip,open,spin,spun} from './wing.js';
+import {wings,soar,lip,open,spin,spun,plunge,landed,paid} from './wing.js';
 import {flightAt,back,tillLip} from './flights.js';
 import {want,gaze,close} from './eyes.js';
 import {fallen} from './film.js';
@@ -351,6 +351,7 @@ export class Ride{
     this.acc=a;const u0=this.u;if(!fly)this.vu+=(a-need+(this.done?0:W?.side||0))*dt;this.u+=this.vu*dt;
     const pull=G*(p.g+dip(this.s))*2.9*(RUN.PULL||1)-M.rub,drag=(mix(DRAG[0],DRAG[1]*(this.small||1),this.tuck)+M.wind)*v*v,scrub=d*(1.2+.30*v)*(W?.brake??1)*M.scrub;this.v=this.done?ease(v,15,.9,dt):max(3,v+(pull-drag-scrub-(abs(a)>5?.5:0)-1.6*B.on+(this.push||0)+(this.alone&&!this.fair||fly?0:(this.flow??=new Flow()).step(dt,this,inp.flow,inp.auto))+(W?.head||0))*dt);
     if(RUN.hold&&!this.done&&this.s>RUN.GATE)this.v=max(3,this.v-RUN.hold(this.s,p.g,this.u)*dt);
+    if(this.rush)paid(this,dt);   // what a good landing gives him (wing.js)
     const s0=this.s;if(!this.done)this.top=max(this.top,this.v);this.s+=this.v*cos(atan2(this.vu,this.v))*dt/max(.6,1-k*this.u);
     if(C){this.v=max(3,this.v-C.drag*dt);if(!fly)this.vu=this.v*sin(C.way);this.s=s0+this.v*cos(C.way)*dt/max(.6,1-k*this.u)}
     if(RUN.GATE&&s0<RUN.GATE&&this.s>=RUN.GATE&&!this.alone)this.events.push(['gate','snow']);
@@ -382,12 +383,13 @@ export class Ride{
       else{const w=R.slope(this.s,this.u)*this.v;this.vy=q?w:q_?-q_*this.v:0;this.y=h;this.pitch=ease(this.pitch,tilt(q?R.slope(this.s,this.u):q_?-q_:0),30,dt);this.moves.air=max(0,(this.moves.air||0)-dt/.30);return false}}
     // the road falls away ever more steeply over a crest, and comes up in a dip
     if(RUN.GATES&&this.s>RUN.GATE)this.vy+=falls(this)*dt;
+    if(A.free)plunge(this,A,dt);   // he has let go of the wing (wing.js)
     const g=clamp((this.path.at(this.s+1).g-this.path.at(this.s-1).g)/2*this.v*this.v,-3,3)-FALL;this.vy+=g*dt;this.y+=this.vy*dt;A.top=max(A.top,this.y);
     const room=A.room||0,left=RUN.GATES&&this.s>RUN.GATE?max(.05,until(this,FALL)-room):(this.vy+sqrt(max(0,this.vy*this.vy+2*FALL*max(0,this.y))))/FALL;A.left=left;if(!A.t)A.T=left;if(inp.trick&&A.press(inp.trick,left))this.took=(this.took||0)+1;if(inp.again)A.on(left);A.step(dt,left,!!inp.hold);{const x=A.grab?.w||0;this.moves.tight=max(.30*x*x*(3-2*x),.88*A.fold)}
     this.moves.air=min(1,(this.moves.air||0)+dt/(A.big?.12:.24));this.pitch=ease(this.pitch,left>.35?.02:0,left>.35?1.3:7,dt);
     // head first into the road, before the wheels are anywhere near it
     const b=A.body,low=b?this.y-h+.72+.80*(1-(1-cos(b.a))*(1-b.axis[2]**2)):1;if(low<.12&&this.vy<0&&!this.alone){this.spill();return true}
-    if(this.y<=h&&this.vy<0){const hard=-this.vy,l=A.land();if(l.how===2&&!this.alone){this.spill();return true}
+    if(this.y<=h&&this.vy<0){const hard=-this.vy,l=landed(this,A,A.land());if(l.how===2&&!this.alone){this.spill();return true}
       this.air=null;this.y=h;this.vy=0;this.feel.thump=hard*(l.how?1.5:1);this.hit=max(this.hit||0,min(.55,hard*.055)*(l.how?1.5:1));this.landed=this.time;if(!this.alone)this.thuds.push(hard*(A.big?1:.45));
       if(this.fair){if(l.how)this.v*=.93;else if(l.names.length)this.v=min(42,this.v+1.3)}
       if(!this.alone){if(l.pts&&!this.done){l.pts*=this.link();this.score+=l.pts;this.passes+=l.pts}if(l.how)this.v*=.93;else if(l.names.length)this.v=min(42,this.v+1.3)}
@@ -540,7 +542,7 @@ export class Ride{
     if(!fall&&!e){const q=sub(sub(r.P,mul(r.f,.5)),at),R=nrm(cross(f,[0,0,1])),U=cross(R,f),a=-Math.atan2(dot(q,U),dot(q,f)),b=Math.atan(Math.tan(zoom*PI/360)*.5625)*FRAME,o=a-b,w=.05,x=o>w?o:o<-w?0:(o+w)**2/(4*w);if(x)f=nrm(sub(mul(f,cos(x)),mul(U,sin(x))))}
     const roll=c.roll+.009*wob(t,12,1.3)*(1-e)+.003*sh*wob(t,13,8)+(e?h.a[2]*e:0),R0=nrm(cross(f,[0,0,1])),U0=cross(R0,f),cr=cos(roll),sr=sin(roll);let R=add(mul(R0,cr),mul(U0,sr)),U=sub(mul(U0,cr),mul(R0,sr));
     if(e){if(!fall)h.fit=this.fit(r,at,R,U,f,Math.tan(zoom*PI/360));const[x,y]=h.fit||[0,0],turn=(a,b,q)=>[add(mul(a,cos(q)),mul(b,sin(q))),sub(mul(b,cos(q)),mul(a,sin(q)))];[f,R]=turn(f,R,x*e);[U,f]=turn(U,f,y*e)}
-    const o={who:this.who,ring:!!P.ring,t,r:fall?r:this.turned(),ramps:this.ramps?.list,c:{c:at,R,U,F:f,fov:zoom},cur:fall?fall.cur:this.moves.cursors(),life:fall?fall.life:this.life(),lean:fall?fall.lean:this.tilt,fall,wing:this.canopy(),down:!this.wing,ski:this.ski,look:gaze(this),spot:this.spot(),air:!!this.air,acc:this.acc||0,slip:this.slip,depth:this.slideW,side:this.moves.clip?-1:1,v:this.v,rush:e*(GRASP[HAND.k]||0)*sst(12,27,this.v)*(1+.9*(this.flow?.on||0)),cars:this.traffic.view(),mates:this.mates.filter(m=>m.seen).map(m=>m.view()),loose:this.alone?null:[...this.rocks.view(this),...this.cones.view()],knocks:this.alone?null:this.rocks.hits,thuds:this.thuds,birds:this.birds,wx:this.wx?.view()};return RUN.shot?RUN.shot(this,o):o}
+    const o={who:this.who,ring:!!P.ring,t,r:fall?r:this.turned(),ramps:this.ramps?.list,c:{c:at,R,U,F:f,fov:zoom},cur:fall?fall.cur:this.moves.cursors(),life:fall?fall.life:this.life(),lean:fall?fall.lean:this.tilt,fall,wing:this.canopy(),down:!this.wing,skim:this.wing?.skim?Math.abs(this.wing.bank)<.1?.22:this.wing.bank*2.4:0,ski:this.ski,look:gaze(this),spot:this.spot(),air:!!this.air,acc:this.acc||0,slip:this.slip,depth:this.slideW,side:this.moves.clip?-1:1,v:this.v,rush:e*(GRASP[HAND.k]||0)*sst(12,27,this.v)*(1+.9*(this.flow?.on||0)),cars:this.traffic.view(),mates:this.mates.filter(m=>m.seen).map(m=>m.view()),loose:this.alone?null:[...this.rocks.view(this),...this.cones.view()],knocks:this.alone?null:this.rocks.hits,thuds:this.thuds,birds:this.birds,wx:this.wx?.view()};return RUN.shot?RUN.shot(this,o):o}
 }
 // ---------- a rider that plays by itself: used before anyone takes over, and for test pictures
 const dodge=(g,u)=>{let lo=-9,hi=9;const j=g.ramps?.next(g.s,max(34,g.v*2.2)),fit=!!g.air?.big||j&&(j.kind!=='over'||abs(g.u-j.u)<.9+max(0,j.s-g.s)*.06);for(const q of g.traffic.list){if(q.parked||q.over&&fit)continue;const d=q.s-g.s;if(d<-3||d>(q.dir<0?95:46)+(g.room?25:0))continue;if(q.dir<0)lo=.05+(g.room||0);else hi=-.36-(g.room||0)}u=lo>hi?(lo+hi)/2+.15:clamp(u,lo,hi);

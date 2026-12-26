@@ -1,7 +1,7 @@
 // How the riders' bodies move on top of the stored clips. Feel is what a body does from moment to moment: it follows the ride with springs, so that hips lead, shoulders come after and arms swing last.
 // Figure puts that on the bones: feet stay on the board, a hand that is down stays on the road, hands in the tuck stay on the back. Neither knows of the graphics card, both run in Node (test/motion.mjs).
 import {aim,PARTS,SPRING,LANDING} from './stunt.js';
-import {aimHang,early,AFTER,MORE,FAST} from './hang.js';
+import {aimHang,early,AFTER,MORE,FAST,falls} from './hang.js';
 import {aimRide,leans,rise,quiet} from './stance.js';
 import {RUN,drop,bed,clamp,mix,sst,cross,nrm,sub,add,mul,dot,place,crown} from './world.js';
 import {Skeleton} from './skeleton.js';
@@ -44,6 +44,7 @@ export class Feel{
     {const w=g.wing,e=early(g,RUN.LIP),high=g.y+drop(g.s);if(w){S.sink=w.t>.3?mix(S.sink??1,((S.over??high)-high)/dt,min(1,dt*8)):1;S.over=high}const all=w?aimHang({...w.body,t:w.t,bank:w.bank,brake:w.brake,dive:w.dive,load:mix(1,w.load??1,sst(1.6,2.6,w.t)),lag:w.roll-w.bank,high,sink:S.sink},t):e!==null?aimHang({t:e,bank:0,brake:0,dive:0,load:1,high:9,sink:1},t):S.flown&&S.since<AFTER&&!A&&!g.crash?aimHang(null,t,S.since,S.hard):!A||quiet(g,A)?snow:null;
       if(all&&snow&&all!==snow&&!w&&e===null){const k=sst(.40,1.05,S.since);for(let i=0;i<all.length;i++)all[i]+=(snow[i]-all[i])*k}   // out of the landing and into the ride, without standing up on the way
       if(w)S.flown=true;else if(A||g.crash||S.since>AFTER&&S.since<8)S.flown=false;if(all){for(let i=0;i<S.goal.length;i++)S.goal[i]=all[i];if(all===snow&&S.since<1.2){aim(null,t,S.down??=new Float64Array(PARTS.length),S.since,S.hard);for(let i=0;i<S.goal.length;i++)S.goal[i]+=S.down[i]*own}}else aim(A,t,S.goal,S.since,S.hard);
+      if(A?.free)falls(A,S.goal);   // he has let go of the wing (hang.js)
       // own: how much of him is laid as a snowboarder stands (Body in stance.js): not on the way over the cliff, and again from the moment the snow has him back
       {const to=snow&&(all===snow||!w&&e===null&&S.flown&&S.since<AFTER&&!A&&!g.crash)?1:0;{const B=snow&&S.snow?.body;if(!to&&!A&&B?.got){B.got=false;S.own=1}}S.own=clamp((S.own??to)+(to?dt/.45:-dt/.30),0,1)}
       // the first time these springs start where they are wanted

@@ -29,8 +29,8 @@ export class Carve{
   // how fast he can turn the board at this speed, radians a second. sooner than the edge can follow at full key, so that all of it can be had
   static turn(v,tuck){return min(QUICK,1.40*EDGE/max(v,4))*mix(1,.64,tuck)}
   // one step: the board, then the way he goes. held: thrown across, 1 to the right, -1 to the left, 0 not. gives back what the ride adds to its speed across the path
-  force(g,dt,steer,held,p,flies){this.hand=steer;const v=max(g.v,1.5),k=p.k,o=this,S=o.kind=snowAt(g.s,g.u),floor=drop(g.s)>2?1:0,off=max(0,abs(g.u)-RHW-extra(g.s)),beside=o.deep=sst(0,1.1,off);
-    let w=clamp(asin(clamp(g.vu/max(g.v,.5),-.985,.985)),-1.3,1.3);const go=v*cos(w)/max(.6,1-k*g.u),hill=max(0,G*(p.g+dip(g.s))*2.9*(RUN.PULL||1)-(RUN.hold?.(g.s,p.g,g.u)||0)),loose=max(S.loose,floor*.9,beside),ice=S.ice*(1-beside)*(1-floor);
+  force(g,dt,steer,held,p,flies){this.hand=steer;const v=max(g.v,1.5),k=p.k,o=this,S=o.kind=snowAt(g.s,g.u),off=max(0,abs(g.u)-RHW-extra(g.s)),beside=o.deep=sst(0,1.1,off);
+    let w=clamp(asin(clamp(g.vu/max(g.v,.5),-.985,.985)),-1.3,1.3);const go=v*cos(w)/max(.6,1-k*g.u),hill=max(0,G*(p.g+dip(g.s))*2.9*(RUN.PULL||1)-(RUN.hold?.(g.s,p.g,g.u)||0)),loose=max(S.loose,beside),ice=S.ice*(1-beside);
     // ice holds half and lets go late, loose snow gives way softly and catches him again
     const hold=EDGE*(1-.50*ice)*(1-.20*loose)*(1-.22*beside)*mix(1,.62,g.tuck),bite=BITE*(1-.42*ice)*(1-.36*loose),brake=STOP*(1-.45*ice)*(1+.12*loose);
     // how far he leans over: the one spring that board, body and picture follow (lean.js). in the air there is no edge to lean on
@@ -46,12 +46,12 @@ export class Carve{
     // both angles are counted from the way the piste goes, which turns away under him in a bend
     o.yaw+=(o.rate-k*go)*dt;skew=near(o.yaw-w);if(abs(skew)>1.54){skew=1.54*sign(skew);o.yaw=w+skew}
     // the edge holds square to the board: along the way he goes that brakes, across it it turns him
-    const c=cos(skew),z=abs(sin(skew)),deep=feel(g.s,g.u,v),N=firm(v*bite*z,hold*1.09)+deep.push*z*(1-floor),side=N*max(c,0)*sign(skew);
+    const c=cos(skew),z=abs(sin(skew)),deep=feel(g.s,g.u,v),N=firm(v*bite*z,hold*1.09)+deep.push*z,side=N*max(c,0)*sign(skew);
     o.a=side;o.strain=.55*sst(.86,1.05,v*bite*z/hold)*(.35+.65*ice)*(1-o.over)*sst(6,12,v);o.load=N;
     w=clamp(w+((side-hill*sin(w))/v-k*go)*dt,-1.3,1.3);o.way=w;
     o.skid=clamp(sst(.16,1.05,abs(skew))*sst(1.5,5,v),0,1);if(abs(skew)>.1)o.side=sign(skew);
     // what slows him: the board askew, less of the slope when he goes across it, and the snow he has to push aside, the more the deeper he lies in it (snowkind.js, feel). it also gives a skidding board a wall to lean on. ice hardly brakes at all
-    o.drag=min(N,brake)*z*mix(.5,1,sst(.10,.45,z))+hill*(1-cos(w))+deep.drag*(1-floor)-.45*ice+beside*(1.4+.13*v)*sst(2.5,6,v)-gives;
+    o.drag=min(N,brake)*z*mix(.5,1,sst(.10,.45,z))+hill*(1-cos(w))+deep.drag-.45*ice+beside*(1.4+.13*v)*sst(2.5,6,v)-gives;
     return (v*sin(w)-g.vu)/dt}
   // metres beyond what he may ride on, more than .2 is a fall. beside the piste there is deep snow first; what stands there stops him or throws him
   beside(g){this.into='';const o=sign(g.u),t=abs(g.u)-RHW-extra(g.s);if(t<=0){this.stop=0;return-1}const q=stop(g.s,o),out=g.vu*o;

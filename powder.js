@@ -83,7 +83,8 @@ export class Powder{
 }
 // who throws it, from what the game gives the picture (view() in game.js). path: the road. id: 0 the player, 1, 2... the others. cam: where the camera is. k: what snow lies there
 export const thrower=(cur,path,id,cam,k={})=>{const m=cur.r.m,s=cur.s??cur.r.s,p=path.at(s),v=max(cur.v,.1),h=p.h+(cur.slip||0),yaw=cur.r.yaw??(cur.slip||0)+(cur.depth||0)*1.25*(cur.side||1),b=p.h+yaw,P=[m[12],m[13],m[14]],unit=a=>{const l=hypot(...a)||1;return a.map(x=>x/l)};
-  const axis=unit([sin(b),cos(b),-p.g*cos(yaw)]),S=[cos(b),-sin(b),p.g*sin(yaw)],V=[sin(h)*v,cos(h)*v,-p.g*cos(cur.slip||0)*v],lean=cur.lean||0;
+  const axis=unit([sin(b),cos(b),-p.g*cos(yaw)]),S=[cos(b),-sin(b),p.g*sin(yaw)],V=[sin(h)*v,cos(h)*v,-p.g*cos(cur.slip||0)*v],lean=cur.skim||cur.lean||0;   // skim: along the snow under the wing
+
   // the board points into the turn, so what it slips goes to the outside of it, and there the snow goes. without a slip it is the side he leans away from
   const over=sin(yaw-(cur.slip||0)),o=-Math.sign(over*3+lean*.4||1),load=min(26,abs(cur.acc||0)/max(cos(min(1.35,abs(yaw-(cur.slip||0)))),.22)),in_=.11*Math.min(1,abs(lean)*3);
   const e=P.map((x,j)=>x-S[j]*o*in_+(j===2?.75*(k.depth||0):0));
