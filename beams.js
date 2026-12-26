@@ -1,0 +1,73 @@
+// Beams: sunlight that falls through trees, between houses and past ridges and is caught by the haze, several hundred metres far, and the cones of lamps in the dark. High and Ultra on a computer; every other level keeps the short walk of shaders.js (fsV)
+// It takes the place of fsV and writes the same picture, so that fsU lays it over the scene as before (what finish.js and mist.js have changed there stays as it is).
+//   beams(text)          what is put behind the text of FX (main.js, fM)
+//   new Beams({..})      .size() with the pictures, .map() among the shade maps, .draw() instead of the pass 'haze'
+// One walk along each line of sight, at a quarter of the size. Each picture starts it a little further on, and what the pictures before it have found counts seven times as much as this one: so sixteen looks are as good as a hundred.
+// The shade maps of the picture end 130 m off. Here is a third one, a metre a dot, from the sun down on all that is large within some 900 m: land, rock, woods in their plainest shapes, houses. It is drawn a few things a picture and changed for the next one every fifty metres.
+// looks: along each line. map: dots a side. parts: over how many pictures the map is spread. far: metres of the walk
+const LEVEL={high:{looks:16,map:1024,parts:16,far:620},ultra:{looks:22,map:1536,parts:20,far:760}};
+export const beaming=(L,phone,q)=>!phone&&q!=='old'?LEVEL[L.name]||null:null;
+const LAMPS=6,WIDE=520,HIGH=330,BACK=1150,FRONT=950,STEP=50,f=v=>Number(v).toFixed(3);
+const {hypot,round,min,max,abs}=Math;
+// under the drifting clouds of the day the air is in shade as well (finish.js, cloudS)
+export const beams=(q,text)=>/*wgsl*/`
+struct Ray{sun:mat4x4f,how:vec4f,lamp:array<vec4f,${LAMPS}>}; // how: whether the far map is there, whether there is a picture before this one, how thick the beams are, whether lamps burn
+@group(2) @binding(0) var<uniform> Y:Ray;@group(2) @binding(1) var shF:texture_depth_2d;@group(2) @binding(2) var was:texture_2d<f32>;
+struct VV{@location(0) c:vec4f,@location(1) h:vec4f};
+const WAY=${f(q.far)};
+// does the sun get to this place in the air
+fn free1(P:vec3f)->f32{var v=1.;let q=F.sunW*vec4f(P,1.);if(max(abs(q.x),abs(q.y))<.985&&q.z>0.&&q.z<1.){v=textureSampleCompareLevel(shW,sC,q.xy*vec2f(.5,-.5)+.5,q.z-.001);}
+ if(v>.01&&Y.how.x>.5){let g=Y.sun*vec4f(P,1.);let e=max(abs(g.x),abs(g.y));if(e<.99&&g.z>0.&&g.z<1.){v*=mix(textureSampleCompareLevel(shF,sC,g.xy*vec2f(.5,-.5)+.5,g.z-.0009),1.,smoothstep(.90,.99,e));}}return v;}
+// light of a lamp at p on the way from the eye along dir, up to far metres: looked for where the way comes nearest to it. ax: where it points, wide: how far it opens (cosine), n: looks
+fn lampAir(p:vec3f,ax:vec3f,wide:f32,dir:vec3f,far:f32,j:f32,n:i32)->f32{let v=p-F.cam.xyz;let t0=dot(v,dir);let h=max(length(v-dir*t0),.12);if(h>26.||t0<-22.){return 0.;}let a=atan(-t0/h);let b=atan((far-t0)/h);var s=0.;
+ for(var i=0;i<n;i++){let t=t0+h*tan(mix(a,b,(f32(i)+j)/f32(n)));let w=F.cam.xyz+dir*t-p;let l=length(w)+.05;let c=dot(w,ax)/l;s+=smoothstep(wide,mix(wide,1.,.7),c)*(.35+hg(dot(w,-dir)/l,.45)*3.)*exp(-l*.035);}return s*(b-a)/h/f32(n);}
+fn lampsAir(dir:vec3f,far:f32,j:f32)->vec3f{var o=vec3f(0.);
+ for(var i=0;i<3;i++){let a=F.carA[i];if(a.z<-9e3||distance(a.xyz,F.cam.xyz)>170.){continue;}let g=F.carC[i].w;let fw=vec3f(sin(a.w),cos(a.w),g);let up=vec3f(0.,0.,.70);let r=vec3f(fw.y,-fw.x,0.);let ax=normalize(fw+vec3f(0.,0.,-.03));
+  for(var k=0;k<2;k++){let s=f32(k)*2.-1.;o+=vec3f(1.,.86,.62)*1.7*lampAir(a.xyz+fw*2.45+r*.61*s+up,ax,.90,dir,far,j,3);}
+  o+=vec3f(1.,.05,.02)*.20*lampAir(a.xyz-fw*2.45+up,-fw,-.2,dir,far,j,2)*select(1.,2.4,F.carC[i].x>1.5);}
+ for(var i=0;i<${LAMPS};i++){let l=Y.lamp[i];if(l.w>0.){o+=vec3f(1.,.62,.28)*1.5*l.w*lampAir(l.xyz,vec3f(0.,0.,-1.),.25,dir,far,j,3);}}return o;}
+@fragment fn fsRay(o:SO)->VV{let d0=F.cF.xyz+F.cR.xyz*o.q.x+F.cU.xyz*o.q.y;let l=length(d0);let dir=d0/l;let z=lz(vec2i(o.p.xy*4.));let c=dot(dir,F.sun.xyz);let j=noiseT(o.p.xy);let real=z*l;
+ // over open water and before the sky the air counts less far (reach_), the beams in it go on
+ let end=min(real,WAY);let n=min(6+i32(end*.09),${q.looks});var s=0.;var m=0.;var mw=1e-4;var mw_=0.;let gl=mix(.46,1.,smoothstep(.90,.996,c));let p1=(hg(c,.74)+.024)*gl*(1.35+.25*Y.how.z);let p2=hg(c,.62)*Y.how.z*mix(.30,1.,smoothstep(.50,.93,c))+.012;let open=mix(1.,.22,smoothstep(6000.,16000.,z));
+ for(var i=0;i<n;i++){let t=(f32(i)+j)/f32(n);let d=end*t*t;let P=F.cam.xyz+dir*d;var v=free1(P);${text.includes('fn cloudS(')?'if(v>.01){v*=cloudS(P);}':''}
+  let k=smoothstep(30.,170.,d);let w=mix(.62+.76*vn2(P.xy*.031+vec2f(F.t.x*.11,P.z*.05)),1.,smoothstep(90.,260.,d))*exp(-clamp((P.z-F.cam.z)/mix(THIN,95.,k),-.55,9.)-tau(dir.z,d));let e0=2.*t*w*mix(p1,p2,k)*mix(1.,open,k);mw_+=e0;let e=e0*v;s+=e;m+=e*d;mw+=e;}
+ // where some of the way lies in shade the beams stand out more than they would by the thin air alone
+ s*=1.35*(.25+.75*s/max(mw_,1e-6));
+ let d=reach_(dir.z,z,real);let T=seen_(dir.z,d);near_(F.brd.x,.5);let sk=env(normalize(vec3f(dir.xy,max(dir.z,.05))),4);let far=select(real,end,real>WAY);
+ // beyond the walk the air is taken to be lit
+ var L=warm()*(1.-.85*F.wx[1].x)*sig0()*s*end/f32(n);let T1=seen_(dir.z,min(d,WAY));L+=warm()*(1.-.85*F.wx[1].x)*(hg(c,.58)*.55+.012)*(T1-T);
+ var g=0.;if(Y.how.w>0.){let a=lampsAir(dir,min(real,260.),j)*dot(env(vec3f(0.,0.,1.),0),vec3f(.2126,.7152,.0722))*Y.how.w*(.55+260.*F.wx[1].z+900.*F.wx[3].z);g=dot(a,vec3f(.33));L+=a;}
+ L+=sk*(1.-T)*.92;if(!(L.r+L.g+L.b<1e4)){L=vec3f(0.);}var u:VV; // no number at all would stay in the memory and spread
+ // the same air a picture ago: where most of this light comes from, seen from where the camera was. what stood before something else then does not count
+ if(Y.how.y>.5){let at=clamp(m/mw,min(real,12.),max(min(real,WAY),1.));let h=F.vpP*vec4f(F.cam.xyz+dir*select(at,real,real<60.),1.);if(h.w>.05){let sz=vec2f(textureDimensions(was));let p=(h.xy/h.w*vec2f(.5,-.5)+.5)*sz-.5;let b=floor(p);let fr=p-b;
+  if(all(p>vec2f(-.5))&&all(p<sz-.5)){var a=vec3f(0.);var w=0.;let zt=min(z,900.);for(var i=0;i<4;i++){let k=vec2i(i&1,i>>1u);let q=textureLoad(was,clamp(vec2i(b)+k,vec2i(0),vec2i(sz)-1),0);if(!(q.r>=0.&&q.r<1e4)){continue;}let e=mix(1.-fr,fr,vec2f(k));let y=e.x*e.y*(1.-smoothstep(.06,.20,abs(min(q.a,900.)-zt)/max(zt,1.)));a+=q.rgb*y;w+=y;}
+   if(w>.02){L=mix(L,a/w,.87*smoothstep(.02,.45,w)*mix(1.,.72,sat(g*4./max(dot(L,vec3f(.33)),1e-5))));}}}}
+ if(F.dbg.x==31.){L=vec3f(s/max(1.35*mw_,1e-6))*.5/F.cam.w;}if(F.dbg.x==32.){L*=6.;}
+ u.c=vec4f(L,z);u.h=u.c;return u;}`;
+export class Beams{
+  // sbgOf, lbgOf: the two ways the shade maps are told where the light stands, for a set of numbers of our own
+  constructor({D,q,FN,fM,fgl,dgl,pl,hdrF,jobs,sbgOf,lbgOf,lamps}){const VF=GPUShaderStage.VERTEX|GPUShaderStage.FRAGMENT,BU=GPUBufferUsage,TU=GPUTextureUsage;Object.assign(this,{D,q,lamps});
+    this.tex=[0,1].map(()=>D.createTexture({size:[q.map,q.map],format:'depth32float',usage:TU.RENDER_ATTACHMENT|TU.TEXTURE_BINDING}));this.v=this.tex.map(t=>t.createView());
+    this.uS=D.createBuffer({size:FN,usage:BU.UNIFORM|BU.COPY_DST});this.sbg=sbgOf(this.uS);this.lbg=lbgOf(this.uS);this.u=D.createBuffer({size:80+LAMPS*16,usage:BU.UNIFORM|BU.COPY_DST});this.a=new Float32Array(20+LAMPS*4);
+    this.gl=D.createBindGroupLayout({entries:[{binding:0,visibility:VF,buffer:{}},{binding:1,visibility:VF,texture:{sampleType:'depth'}},{binding:2,visibility:VF,texture:{}}]});
+    jobs.push(D.createRenderPipelineAsync({layout:pl(fgl,dgl,this.gl),vertex:{module:fM,entryPoint:'vsV'},fragment:{module:fM,entryPoint:'fsRay',targets:[{format:hdrF},{format:hdrF}]},primitive:{topology:'triangle-list'}}).then(p=>this.p=p));
+    this.cur=0;this.s=-1e9;this.M=null;this.next=null;this.k=0;this.fresh=true}
+  // vol: the picture fsU reads. make: as in setSize (main.js), which also throws them away
+  size(w,h,vol,make){const t=[0,1].map(()=>make(w,h,'rgba16float')),V=x=>x.createView();this.vol=vol;this.h=t.map(V);this.g=[0,1].map(c=>this.h.map(x=>this.D.createBindGroup({layout:this.gl,entries:[{buffer:this.u},this.v[c],x].map((resource,binding)=>({binding,resource}))})));this.fresh=true}
+  // where the light looks from: the middle lies ahead of the rider and moves by whole dots of the map, or every beam would tremble when the next one takes over
+  aim(P,F,sun){const l=hypot(sun[0],sun[1])||1,X=[-sun[1]/l,sun[0]/l,0],Z=sun.map(v=>-v),Y=[Z[1]*X[2]-Z[2]*X[1],Z[2]*X[0]-Z[0]*X[2],Z[0]*X[1]-Z[1]*X[0]].map(v=>-v),dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],n=hypot(F[0],F[1])||1,c=[P[0]+F[0]/n*310,P[1]+F[1]/n*310,P[2]+20],
+      grid=(a,h)=>{const u=2*h/this.q.map;return round(dot(c,a)/u)*u},x=grid(X,WIDE),y=grid(Y,HIGH),z=dot(c,Z),M=new Float32Array(16);
+    [[X,1/WIDE,-x/WIDE],[Y,1/HIGH,-y/HIGH],[Z,1/(BACK+FRONT),(BACK-z)/(BACK+FRONT)]].forEach(([a,k,d],r)=>{for(let i=0;i<3;i++)M[i*4+r]=a[i]*k;M[12+r]=d});M[15]=1;return M}
+  // among the shade maps of a picture. s: where the rider is, P, F: the camera and which way the road goes on, list(): all there is to draw, in as many parts as the map takes, put(k,part,s): draws one of them, fA: the numbers of the picture, see: See
+  map(e,{s,P,F,sun,list,put,fA,see}){const D=this.D,q=this.q,turned=this.sun&&hypot(...sun.map((v,i)=>v-this.sun[i]))>.002,jump=!this.M||abs(s-this.s)>4*STEP;
+    if(jump||!this.next&&(turned||abs(s-this.s)>STEP)){this.next={s,M:this.aim(P,F,sun),l:list(q.parts),k:0,all:jump};this.sun=[...sun]}
+    const m=this.next;if(!m)return;const b=fA.slice();b.set(m.M,64);D.queue.writeBuffer(this.uS,0,b);see.light(m.M);
+    const k=e.beginRenderPass({colorAttachments:[],depthStencilAttachment:{view:this.v[this.cur^1],depthClearValue:1,depthLoadOp:m.k?'load':'clear',depthStoreOp:'store'}});do put(k,m.l[m.k++],m.s);while(m.all&&m.k<m.l.length);k.end();
+    if(m.k>=m.l.length){this.cur^=1;this.s=m.s;this.M=m.M;this.next=null}}
+  // moved: the ride has gone back to the beginning of its ring (main.js, move)
+  move(d,l){for(const m of[this,this.next])if(m?.M){for(let r=0;r<4;r++)m.M[12+r]+=m.M[r]*d[0]+m.M[4+r]*d[1]+m.M[8+r]*d[2];m.s-=l}}
+  // low: how low the sun stands makes the haze plain to see. at noon there is hardly any of it
+  draw(e,{fbg,dep0,c,F,sun,night,cloud,cut,strong=1}){const a=this.a;if(this.M)a.set(this.M);const low=max(0,min(1,(.42-sun[2])/.34)),lit=max(0,min(1,night*9));a.set([this.M?1:0,this.fresh||cut?0:1,strong*(.5+2.1*low)*(1-.62*night),lit*(.16+.84*max(0,min(1,(night-.15)/.85)))],16);
+    a.fill(0,20);if(lit>0&&this.lamps.length){const l=[];for(const[x,y,z,h]of this.lamps){const d=hypot(x-c[0],y-c[1]);if(d<170&&(x-c[0])*F[0]+(y-c[1])*F[1]>-14)l.push([d,x,y,z,h])}l.sort((p,q)=>p[0]-q[0]).slice(0,LAMPS).forEach(([d,x,y,z,h],i)=>a.set([x+Math.sin(h)*1.36,y+Math.cos(h)*1.36,z+5.52,max(0,1-d/170)],20+i*4))}
+    this.D.queue.writeBuffer(this.u,0,a);this.k^=1;const k=e.beginRenderPass({colorAttachments:[this.vol,this.h[this.k]].map(view=>({view,loadOp:'clear',storeOp:'store'}))});k.setPipeline(this.p);k.setBindGroup(0,fbg);k.setBindGroup(1,dep0);k.setBindGroup(2,this.g[this.cur][this.k^1]);k.draw(3);k.end();this.fresh=false}
+}
