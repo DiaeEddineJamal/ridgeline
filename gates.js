@@ -25,7 +25,7 @@ export const falls=g=>{if(drop(g.s)>0)return 0;if(wild(g.s)){const q=(g.path.at(
 // off a natural lip (RUN.LIPS) and over what lies behind it he flies as a stone does: the ground may fall away and come up again as steeply as it likes
 const wild=s=>(RUN.LIPS||[]).some(q=>s>q.s-3&&s<q.s+q.len+70);
 // seconds until he is down again, over ground that is no plane
-export const until=(g,F)=>{const P=g.path,p=P.at(g.s);let y=g.y,vy=g.vy,s=g.s,t=0,g0=p.g;while(t<4){const g1=P.at(s+=g.v*.05).g;vy+=(wild(s)?(g1-g0)*g.v:clamp((g1-g0)*g.v,-.15,1.3))-F*.05;y+=vy*.05;t+=.05;g0=g1;if(y<=-drop(s)&&vy<0)break}return t};
+export const until=(g,F)=>{const P=g.path,p=P.at(g.s);let y=g.y,vy=g.vy,s=g.s,t=0,g0=p.g;while(t<4){const g1=P.at(s+=g.v*.05).g;vy+=(wild(s)?(g1-g0)*g.v:clamp((g1-g0)*g.v,-.15,1.3))-F*.05;y+=vy*.05;t+=.05;g0=g1;if(y<=-drop(s)&&(vy<0||drop(s)>0))break}return t};
 // ---------- in every step on the snow. says whether he has fallen
 export const heads=(g,dt)=>{const s0=g.ps,s1=g.s;
   // up again after a fall: not in the middle of a wood
