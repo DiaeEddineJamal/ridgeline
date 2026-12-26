@@ -25,7 +25,7 @@ fn veneer(a:ptr<function,vec3f>,rg:ptr<function,f32>,p:vec2f,r:f32,px:f32){let q
  let c=p/vec2f(1.07,.61)+r*3.;let i=floor(c);if(h21(i+r*11.)<.30){let e=(c-i-.25-.5*vec2f(h21(i+3.),h21(i+8.)))*vec2f(1.07,.61);let b=abs(e.y)-.021*(1.-sq2(e.x/.062));let o=step(abs(e.x),.062);let in_=smoothstep(px*.6,-px*.6,b)*o;*a=mix(*a,vec3f(.60,.43,.245)*(.86+.2*vn2(vec2f(e.x*30.,e.y*600.))),in_*.8);let ln=smoothstep(.0012+px,.0,abs(b))*o;*a*=1.-.55*ln*min(1.,.0024/px);dent_-=.0004*ln;}}
 `;
 const RAIN=/*wgsl*/`
-fn rained(m:ptr<function,Mat>,id:u32,r:vec3f,N:vec3f,px:f32){let w=F.wx[0].w;if(w<.01){return;}let up=sat(.62+.5*N.z);let n=fb2(vec2f(r.x*7.+r.y*5.,r.z*5.));let k=w*smoothstep(.10,.62,up*.75+n*.45+.35*(w-.5));let l=dot((*m).alb,vec3f(.2126,.7152,.0722));
+fn rained(m:ptr<function,Mat>,id:u32,r:vec3f,N:vec3f,px:f32){let w=F.wx[0].w;if(w<.01){return;}let up=sat(.62+.5*N.z);let n=fb2(vec2f(r.x*7.+r.y*5.,r.z*5.));let k=smoothstep(.0,.30,w)*smoothstep(.10,.62,up*.75+n*.45+(w-.5));let l=dot((*m).alb,vec3f(.2126,.7152,.0722));
  switch(id){
  case 0u,1u,11u,12u,13u:{(*m).alb=max(mix(vec3f(l),(*m).alb,1.+.30*k),vec3f(0.))*mix(vec3f(1.),select(vec3f(.40),vec3f(.52,.485,.455),id==0u),k);(*m).rough=mix((*m).rough,.52,k);(*m).f0=mix((*m).f0,vec3f(.030),k);(*m).sheen*=1.-.8*k;}
  case 2u,3u,14u:{(*m).alb*=1.-.45*k;(*m).rough=mix((*m).rough,.36,k);(*m).sheen*=1.-.8*k;}
