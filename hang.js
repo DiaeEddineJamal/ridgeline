@@ -23,7 +23,7 @@ const LEFT={hr:-.06,cr:-.09,ct:.10,hz:.01,bx:.05,bp:-.17,bt:.10,br:.02,nt:.42,np
 // under the wing he looks where he flies with all of him: the board that is strapped to his feet lies across below him, one boot beside the other, legs hanging, toes a little down. FACE turns him there out of the way he rides and is gone half a second before he touches down. TURNS: the parts of it that turn, the rest goes as soon as he reaches for the ground
 const FACE={ht:.16,bt:1.17,bx:-.01,by:-.27,bz:-.37,br:.16,bp:-.10,nt:-.04},TURNS=/^[hbn]t$|^b[rpx]$/;
 // along the snow under the wing: low in the knees, and leaning over until the inner hand draws through it
-const SKIM={hz:-.26,hp:.10,cp:.06,by:.04,np:-.02},HANDS={hz:-.10,hr:.34,cr:.62,ct:-.16,np:-.05,Qx:.10,Qy:-.10,Qz:-.62,Qe:.9,Qf:-.7,Qm:.8,Qg:-.6,sb:-.30,sa:.12},HANDL={hz:-.10,hr:-.34,cr:-.62,ct:.16,np:-.05,Px:.10,Py:-.10,Pz:-.62,Pe:.9,Pf:-.7,Pm:.8,Pg:-.6,sa:-.30,sb:.12};
+const SKIM={hz:-.26,hp:.10,cp:.06,by:.04,np:-.02},HANDS={hz:-.24,hr:.62,cr:1.08,ct:-.10,np:-.05,Qx:.50,Qy:-.24,Qz:-.36,Qe:.2,Qf:-.7,Qm:.8,Qg:-.6,sb:-.30,sa:.12},HANDL={hz:-.24,hr:-.62,cr:-1.10,ct:.10,np:-.05,Px:.50,Py:-.26,Pz:-.36,Pe:.2,Pf:-.7,Pm:.8,Pg:-.6,sa:-.30,sb:.12};
 // the wing has let go of the air: legs fly forward, arms up after the lines
 const DROPS={hp:.14,cp:.16,by:.16,bz:.10,br:-.16,np:.18,Pz:.16,Qz:.16,sa:.16,sb:.16};
 const FC=pose(FACE),SK=pose(SKIM),HR=pose(HANDS),HL=pose(HANDL),DR=pose(DROPS),TN=ALL.map(k=>TURNS.test(k));

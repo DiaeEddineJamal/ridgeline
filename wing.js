@@ -92,7 +92,7 @@ const round_=(g,F,inp,dt)=>{const h=over(g),turns=inp.tuck&&!inp.pull&&abs(inp.s
   if(F.stalled!==undefined){if(F.stalled!==null&&h>2)credit(g,'stall','Stall',h);F.stalled=undefined}};
 // along the snow: he came down fast and flat, holds the wing low (up) and lets the board draw through the top of it, or leans over until his hand does. says whether he goes on
 const skims=(g,F,inp,dt,hard,go,q,floor)=>{const K=F.skim,on=inp.tuck&&!inp.pull&&!F.trick&&!F.helix&&!g.done&&F.own&&g.v>(K?SKIM[0]-2:SKIM[0])&&abs(F.bank)<.60&&(K?.t||0)<SKIM[1]&&hard<HARD[0]*.85;if(!on)return false;
-  const k=F.skim??={t:0,m:0,hand:0,puff:0,way:0};k.t+=dt;k.m+=g.v*dt;k.off=0;const lean=abs(F.bank)>.16;if(lean){k.hand+=dt;k.way=sign(F.bank)}g.v=max(3,g.v-SKIM[2]*dt);if((k.puff-=dt)<=0){k.puff=.085;g.thuds.push(2.1+.03*g.v)}if(k.t<=dt*1.5){g.feel.thump=.5;g.hit=max(g.hit||0,.10)}
+  const k=F.skim??={t:0,m:0,hand:0,puff:0,way:0};k.t+=dt;k.m+=g.v*dt;k.off=0;const lean=abs(F.bank)>.16;if(lean){k.hand+=dt;k.way=sign(F.bank)}g.v=max(3,g.v-SKIM[2]*dt);g.acc=sign(F.bank||1)*(5+36*abs(F.bank));if(!k.puff){k.puff=1;g.thuds.push(3)}if(k.t<=dt*1.5){g.feel.thump=.5;g.hit=max(g.hit||0,.10)}
   F.load=1;F.w=-(q.g+dip(g.s))*go;g.y=floor+.005;g.vy=F.w+q.g*go;return true};
 const skimmed=(g,F)=>{const k=F.skim;F.skim=null;if(!k||k.t<.28)return;const hand=k.hand>k.t*.4;credit(g,hand?'drag':'swoop',(hand?'Hand drag ':'Swoop ')+round(k.m)+' m',1,.6+.9*sst(10,70,k.m))};
 // ---------- under the wing: one step. up and down is reckoned in the world (F.w), y and vy follow from it: over the line of the path

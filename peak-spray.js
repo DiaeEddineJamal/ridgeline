@@ -22,7 +22,7 @@ export class Spray{
   body(cur){const m=cur.r.m,p=this.path.at(cur.s??cur.r.s),b=p.h+(cur.r.yaw??cur.slip??0),L=(cur.lean||0)*.85,S=[Math.cos(b),-Math.sin(b),0],h=[0,1,2].map(j=>.88*(S[j]*Math.sin(L)+(j===2?Math.cos(L):0)));this.up_=h;return[m[12]+h[0],m[13]+h[1],m[14]+h[2]]}
   // the numbers of one picture. cur: what the game shows, c: its camera, dt: seconds since the last one, slowed as the ride is. shut: how long the shutter stands open
   step(cur,c,dt,shut){this.at=cur.r.s;this.u=cur.r.u;const W=this.powder,run=this.run,path=this.path,t=this.t+=dt,cam=c.c,all=[cur,...(cur.mates||[])];W.wind=[1.4,.9,0];const lies=v=>snowAt(v.s??v.r.s,v.r.u??0);const under=s=>run.drop?.(s)||0;
-    if(dt>0)for(let i=0;i<all.length;i++){const v=all[i],s=v.s??v.r.s;if(!v.ski||v.air||v.wing&&!v.down||v.fall){W.last.delete(i);continue}const q=thrower(v,path,i,cam,{...lies(v),depth:depthOf(lies(v).loose,lies(v).ice,v.v)});if(q.far>165)continue;W.ride(t,dt,q)}
+    if(dt>0)for(let i=0;i<all.length;i++){const v=all[i],s=v.s??v.r.s;if(!v.ski||v.air||v.wing&&!v.down&&!v.skim||v.fall){W.last.delete(i);continue}const q=thrower(v,path,i,cam,{...lies(v),depth:depthOf(lies(v).loose,lies(v).ice,v.v)});if(q.far>165)continue;W.ride(t,dt,q)}
     // many riders side by side share what there is: nothing may be taken away while it still flies
     if(dt>0){W.room=min(1,1.75/max(W.want,.01));W.want=0}
     // he comes down: what the road calls thuds
