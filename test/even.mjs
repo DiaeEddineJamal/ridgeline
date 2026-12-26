@@ -1,5 +1,5 @@
 // Does the pace hold still? A made-up card and screen ride along pace.js, and what arrives beside the ride comes in small steps.   node test/even.mjs
-globalThis.window??=globalThis;globalThis.location??={search:'',hash:''};globalThis.localStorage??={getItem:()=>null,setItem(){}};globalThis.matchMedia??=()=>({matches:false,addEventListener(){}});globalThis.addEventListener??=()=>{};
+globalThis.window??=globalThis;globalThis.document??={documentElement:{classList:{add(){},toggle(){}}},addEventListener(){}};globalThis.location??={search:'',hash:''};globalThis.localStorage??={getItem:()=>null,setItem(){}};globalThis.matchMedia??=()=>({matches:false,addEventListener(){}});globalThis.addEventListener??=()=>{};
 import {Pace,ratesOf} from '../pace.js';import {spare,sliced,easy,shown,rest} from '../spare.js';import {Heap,Sheet} from '../see.js';
 let bad=0;const is=(w,ok,m='')=>{if(!ok)bad++;console.log(ok?'ok  ':'BAD ',w,m)};
 // hz: the screen. cost(t): ms of the card at size 1. script ms. busy: share of refreshes a busy script leaves out

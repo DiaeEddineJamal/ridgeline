@@ -13,7 +13,7 @@ export const ROCK=/*wgsl*/`
 const MAP_=SNOW_+6;
 struct Rock{alb:vec3f,n:vec3f,k:f32,ao:f32};
 fn mapN(p:vec2f,px:f32)->vec4f{let t=clamp(floor((p.y-${f(NEAR[1]+32)})/2048.),0.,${f(NT-1)});let u=(p-vec2f(${f(NEAR[0])},${f(NEAR[1])}+t*2048.))/${f(NEAR[2])};let x=min(u.x,1.-u.x);let y=select(1.,u.y,t<.5);let y2=select(1.,1.-u.y,t>${f(NT-1.5)});let e=min(x,min(y,y2));if(e<=0.){return vec4f(1.,1.,0.,0.);}return vec4f(textureSampleLevel(tGN,sW,u,MAP_+i32(t),clamp(log2(px*f32(textureDimensions(tGN).x)/${f(NEAR[2])}),0.,4.)).rgb,smoothstep(0.,.02,e));}
-fn mapF(p:vec2f,l:i32,px:f32)->vec4f{let u=(p-vec2f(${f(FAR[0])},${f(FAR[1])}))/${f(FAR[2])};let e=min(min(u.x,u.y),min(1.-u.x,1.-u.y));if(e<=0.){return vec4f(.5,.5,1.,0.);}return vec4f(textureSampleLevel(tGN,sW,u,MAP_+${NT-1}+l,max(log2(px*f32(textureDimensions(tGN).x)/${f(FAR[2])}),0.)).rgb,smoothstep(0.,.03,e));}
+fn mapF(p:vec2f,l:i32,px:f32)->vec4f{let u=(p-vec2f(${f(FAR[0])},${f(FAR[1])}))/${f(FAR[2])};let e=min(min(u.x,u.y),min(1.-u.x,1.-u.y));if(e<=0.){return vec4f(.5,.5,1.,0.);}return vec4f(textureSampleLevel(tGN,sW,u,MAP_+${NT-1}+l,max(log2(px*f32(textureDimensions(tGN).x)/${f(FAR[2])})+.8,1.3)).rgb,smoothstep(0.,.03,e));}   // never the finest copy: its dots are five metres wide and hold the noise of the packing, which lay over every far slope like scales
 // far off the shape comes from the map, which holds more than the few triangles there
 fn faceOf(o:VO,px:f32)->vec3f{let G=normalize(o.n);if(o.a.z<5.7){return G;}let m=mapF(o.w.xy,1,px);let h=m.xy*2.-1.;return normalize(mix(G,vec3f(h,sqrt(max(1.-dot(h,h),.02))),m.w*.92));}
 // what the maps say about the light: beyond the live shade maps this is the shade of every tree

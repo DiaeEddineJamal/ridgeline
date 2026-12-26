@@ -14,7 +14,7 @@ export const MISTS={
  taghazout:{...SEA,top:-54,mid:[600,0],wind:[.86,-.50]},
  agadir:{...SEA,top:-60,mid:[700,200],wind:[.86,-.50]}};
 // how many looks along a line of sight, and what else of LEVEL (peak-clouds.js) is another on a road: there the clouds are far off, and the picture has less time for them
-const STEPS={medium:{steps:16,rich:false},high:{steps:20,rich:false},ultra:{steps:44,rich:true}};
+const STEPS={medium:{steps:16,rich:false},high:{steps:16,rich:false},ultra:{steps:28,rich:true}};
 const asked=()=>{try{const q=new URLSearchParams(location.search.slice(1)+'&'+location.hash.slice(1)).get('finish');return q===null?null:q.split(',')}catch(e){return null}};
 const runs=(road,level)=>!!MISTS[road]&&!!STEPS[level]&&(asked()?.includes('mist')??true);
 export const misted=(road,steps,level)=>{const a=asked(),l=runs(road,level)?steps.filter(k=>k!=='low'):steps;return road==='canyon'&&(a?a.includes('dust'):true)?[...l.filter(k=>k!=='dust'),'dust']:l};

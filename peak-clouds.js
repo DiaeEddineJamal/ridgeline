@@ -12,7 +12,7 @@ const f=v=>Number.isInteger(v)?v+'.':String(v),v3=v=>'vec3f('+v.map(x=>x.toFixed
 export const SEA={top:226,bottom:120,mid:[1300,2700],span:6144,wind:[-.34,-.94],speed:2.2,cover:.80};
 const HIGH=46,LOW=12,DEEP=32,NOISE=96,MIPS=5;
 // steps: how many places along a line of sight. div: a dot of the small picture for so many of the large one, each way. wide: cells of the box. rich: the finest shreds close by, and shade from head to head. wisp: shreds that climb the cliff. veil: looks for the bright air, rays: looks for the beams round the sun
-export const LEVEL={low:{steps:12,div:4,wide:96,rich:false,wisp:true,veil:6,rays:0},medium:{steps:18,div:3,wide:160,rich:false,wisp:true,veil:7,rays:8},high:{steps:28,div:2,wide:256,rich:true,wisp:true,veil:10,rays:14},ultra:{steps:36,div:2,wide:256,rich:true,wisp:true,veil:12,rays:20}};
+export const LEVEL={low:{steps:12,div:4,wide:96,rich:false,wisp:true,veil:6,rays:0},medium:{steps:18,div:3,wide:160,rich:false,wisp:true,veil:6,rays:7},high:{steps:24,div:2,wide:256,rich:true,wisp:true,veil:7,rays:9},ultra:{steps:32,div:2,wide:256,rich:true,wisp:true,veil:8,rays:12}};
 // ---------- the noise
 export const SHAPE=/*wgsl*/`
 @group(0) @binding(0) var oN:texture_storage_3d<rgba8unorm,write>;
@@ -42,7 +42,7 @@ const ROAD=(o,s,at=0)=>{if(!o.road)return s;const put=(a,b)=>{if(!s.includes(a))
   put('return prof*1.39',`return -4.*on*smoothstep(${f(o.clear[1])},${f(o.clear[0])},L.a)+prof*1.39`);put('*mix(1.,smoothstep(-4.,16.,above),on)',`*mix(1.,smoothstep(-4.,16.,above)*smoothstep(${f(o.clear[0])},${f(o.clear[0]+40)},landAt(p.xy).a),on)`);
   put('-.62*on*smoothstep(150.',`-${f(+(o.thin*.86).toFixed(3))}*on*smoothstep(150.`);put('(1.-.72*shore)',`(1.-${f(o.thin)}*shore)`);
   // small heads far off would only be sand in the picture: there are long looks across the sea here
-  put('(1.+.8*min(fine,0.))','(1.+min(fine,0.))');put('mix(1.3,3.2,crisp)','mix(1.3,3.2,crisp*(1.+.85*min(fine,0.)))');
+  put('(1.+.45*min(fine,0.))','(1.+min(fine,0.))');put('mix(1.3,3.2,crisp)','mix(1.3,3.2,crisp*(1.+.85*min(fine,0.)))');
   if(at){s=s.replace('struct UL{t:f32,z:f32,w:f32,d:f32};',LIVE);return s}
   put('fn now_()',LIVE+'\n@group(1) @binding(7) var<uniform> U:UL;\nfn now_()');put('-smoothstep(1500.,6500.,t);','-smoothstep(800.,3000.,t);');put('let sg=min(d,1.)*','let sg=U.sun.w*min(d,1.)*');
   s=s.replace(/ \/\/ the air before the cloud, then the glow[^\n]*\n[^\n]*\n[^\n]*/,' return vec4f(c,T);}');
@@ -78,7 +78,7 @@ fn coarse_(p:vec3f)->f32{let w=flow_();let q0=lay_(vec3f(p.xy-w,p.z));// each of
  return prof*1.39+(mass-.5)*mix(.38,3.8,heap)+(bank-.5)*mix(.94,3.25,heap)+hug*.42+bed-hole-mix(2.3,.72,COVER)-.62*on*smoothstep(150.,25.,p.z-L.r)*smoothstep(.62,.38,mid);}
 // the finer shapes: round heads on what is heaped, shreds where it thins out. fine: 0 none .. 1 all of it, close by, down to -1 far off, where single heads would only flicker. it thins toward the ground, so that no line shows where the two meet
 fn dens_(p:vec3f,base:f32,fine:f32)->f32{if(base<-.45){return 0.;}let w=flow_();let q=lay_(vec3f(p.xy-w,p.z-.15*now_()));let on=inside_(p.xy);let above=p.z-landAt(p.xy).r;let shore=smoothstep(110.,14.,above)*on;
- let puff=nz_(q/PUFF,660.);let crisp=smoothstep(.25,.60,puff.a)*(1.-.85*shore);var d=base+(puff.g-.5)*mix(.08,1.67,crisp)*(1.+.8*min(fine,0.))+(puff.b-.56)*shore*1.5;
+ let puff=nz_(q/PUFF,660.);let crisp=smoothstep(.25,.60,puff.a)*(1.-.85*shore);var d=base+(puff.g-.5)*mix(.08,1.67,crisp)*(1.+.45*min(fine,0.))+(puff.b-.56)*shore*1.5;
  let rim=1.-clamp(abs(d)*2.,0.,1.);var pat=1.;
  if(fine>.02&&(rim>0.||fine>.75)){let near=smoothstep(.72,1.,fine);let sw=q-vec3f(.64*WS*now_(),0.,0.);let knob=nz_(vec3f(sw.x,sw.y,sw.z+.19*sw.y)/vec3f(196.,138.,84.),165.);d+=((knob.g-.61)*crisp+(knob.b-.5)*.95)*rim*(fine*.6+.4);pat=mix(1.,clamp((knob.b*1.4+knob.a-1.02)*3.4,0.,1.68),near);
   if(RICH){let torn=nz_(vec3f(q.x/300.,q.y/120.,(q.z+.12*q.x)/105.),170.).b;d+=(torn-.52)*1.7*rim*(.2+.8*(1.-crisp));
@@ -89,7 +89,7 @@ fn dens_(p:vec3f,base:f32,fine:f32)->f32{if(base<-.45){return 0.;}let w=flow_();
 export const light=(o,q)=>ROAD(o,/*wgsl*/`
 struct UL{t:f32,z:f32,w:f32,d:f32};@group(0) @binding(0) var<uniform> U:UL;@group(0) @binding(1) var sR:sampler;@group(0) @binding(2) var sL:sampler;@group(0) @binding(3) var tN:texture_3d<f32>;@group(0) @binding(4) var tH:texture_2d<f32>;@group(0) @binding(5) var oV:texture_storage_3d<rgba16float,write>;
 fn now_()->f32{return U.t;}${consts(o,q)}${CLOUD}
-@compute @workgroup_size(8,8,1) fn box(@builtin(global_invocation_id) g:vec3u){let z=(g.z+u32(U.z))%u32(U.d);let p=vec3f(MID+((vec2f(g.xy)+.5)/U.w-.5)*SPAN,LO+(f32(z)+.5)/U.d*(HI-LO));let cell=SPAN/U.w*.7;
+@compute @workgroup_size(8,8,1) fn box(@builtin(global_invocation_id) g:vec3u){let z=(g.z+u32(U.z))%u32(U.d);let p=vec3f(MID+((vec2f(g.xy)+.5)/U.w-.5)*SPAN,LO+(f32(z)+.5)/U.d*(HI-LO));let cell=SPAN/U.w*.35;
  var a=0.;var t0=0.;var t=12.;for(var i=0;i<9;i++){let r=p+SUN_*t;foot_=max(cell,t*.3);if(r.z<HI+8.){a+=dens_(r,coarse_(r),0.)*(t-t0);}t0=t;t*=1.75;}
  foot_=cell;var b=0.;t0=0.;let UP=array<f32,4>(10.,26.,52.,92.);for(var i=0;i<4;i++){let r=p+vec3f(0.,0.,UP[i]);if(r.z<HI+8.){b+=dens_(r,coarse_(r),0.)*(UP[i]-t0);}t0=UP[i];}
  // the sun is no point, and the air throws light into the shade: the shade of a spire kilometres away has no edge
@@ -98,7 +98,7 @@ fn now_()->f32{return U.t;}${consts(o,q)}${CLOUD}
 // ---------- the picture. to be put behind COMMON (shaders.js), so that it has the camera, the sky and the air of the run
 export const picture=(o,q)=>ROAD(o,/*wgsl*/`
 @group(1) @binding(0) var dep:texture_depth_2d;@group(1) @binding(1) var tN:texture_3d<f32>;@group(1) @binding(2) var tH:texture_2d<f32>;@group(1) @binding(3) var tV:texture_3d<f32>;@group(1) @binding(4) var tS:texture_2d<f32>;@group(1) @binding(5) var vlT:texture_2d<f32>;@group(1) @binding(6) var sR:sampler;@group(1) @binding(8) var tH_:texture_2d<f32>;@group(1) @binding(9) var tA_:texture_2d<f32>;
-fn now_()->f32{return F.t.x;}${consts(o,q)}const STEPS=${q.steps};const DIV=${f(q.div)};const VEIL=${q.veil};const RAYS=${q.rays};const GATHER=11.;${CLOUD}
+fn now_()->f32{return F.t.x;}${consts(o,q)}const STEPS=${q.steps};const DIV=${f(q.div)};const VEIL=${q.veil};const RAYS=${q.rays};const GATHER=10.;${CLOUD}
 struct SO{@builtin(position) p:vec4f};
 @vertex fn vsV(@builtin(vertex_index) i:u32)->SO{var o:SO;o.p=vec4f(f32(i&1u)*4.-1.,f32(i>>1u)*4.-1.,0.,1.);return o;}
 // the line of sight of a dot of the large picture, a length of 1 straight ahead. every picture is drawn shifted by a part of a dot (F.ex.zw): the cloud goes along, so that the steadying pass can put it together finer than it is drawn
@@ -128,9 +128,9 @@ fn gaze_(o:SO)->vec4f{let px=floor(o.p.xy);let d0=way_(o.p.xy*DIV);let l=length(
   let E=F.sunE.rgb*warm_(mu);let l0=hg_(mu,.74)*.65+hg_(mu,-.3)*.35;let l1=hg_(mu,.407)*.65+hg_(mu,-.165)*.35;let l2=hg_(mu,.224)*.65+hg_(mu,-.091)*.35;let silver=l0+hg_(mu,.9)*.2;let more=mix(5.,1.,smoothstep(-.3,.75,mu));   // with the sun behind him the light that has bounced about in the cloud counts for more
   let ES=env(vec3f(0.,0.,1.),0)*PI;let vault=sky(vec3f(0.,0.,1.))*1.1+min(sky(normalize(vec3f(dir.xy,.08))),vec3f(.9))*.45;let zen=(mix(vault,grey_(vault)*vec3f(1.05,1.,.95),mix(.72,.70,up))+ES*.06)*mix(.62,.25,up);let low=grey_(ES)*vec3f(.1,.112,.128);
   var t=t0+max(sqrt(.0784)*span/f32(STEPS),.5)*j;
-  for(var i=0;i<STEPS;i++){if(t>t0+span){break;}let p=eye+dir*t;foot_=max(t*wide_,sqrt((t-t0)/span*2.88+.0784)*span/f32(STEPS)*.45);let uv=hUV(p.xy);var B=vec4f(0.);if(all(abs(uv-.5)<vec2f(.488))){B=textureSampleLevel(tV,sL,vec3f(uv,(p.z-LO)/(HI-LO)),0.);}else{let r=p+SUN_*60.;B=vec4f(dens_(r,coarse_(r),0.)*5.,smoothstep(HI,LO,p.z)*4.,coarse_(p),1.);}
-   let dt=max(sqrt((t-t0)/span*2.88+.0784)*span/f32(STEPS),.5)*select(1.8,.8,B.b>-.45);let fine=max(smoothstep(4600.,500.,t)*.72,smoothstep(150.,45.,t))*min(26./dt,1.)-smoothstep(1500.,6500.,t);let d=dens_(p,B.b,fine);
-   if(d>.004){let sg=min(d,1.)*mix(.008,SIGMA,smoothstep(60.,133.,t))*mix(1.,.4,smoothstep(1200.,4500.,t));let r=p+SUN_*12.;var nr=0.;
+  for(var i=0;i<STEPS;i++){if(t>t0+span){break;}let p=eye+dir*t;foot_=max(t*wide_,sqrt((t-t0)/span*2.88+.0784)*span/f32(STEPS)*.28);let uv=hUV(p.xy);var B=vec4f(0.);if(all(abs(uv-.5)<vec2f(.488))){B=textureSampleLevel(tV,sL,vec3f(uv,(p.z-LO)/(HI-LO)),0.);}else{let r=p+SUN_*60.;B=vec4f(dens_(r,coarse_(r),0.)*5.,smoothstep(HI,LO,p.z)*4.,coarse_(p),1.);}
+   let dt=max(sqrt((t-t0)/span*2.88+.0784)*span/f32(STEPS),.5)*select(2.,.5,B.b>-.45);let fine=max(smoothstep(4600.,500.,t)*.72,smoothstep(150.,45.,t))*min(26./dt,1.)-smoothstep(1500.,6500.,t);let d=dens_(p,B.b,fine);
+   if(d>.004){let sg=min(d,1.)*mix(.008,SIGMA,smoothstep(60.,133.,t))*mix(1.,.85,smoothstep(1200.,4500.,t));let r=p+SUN_*12.;var nr=0.;
     // the box is too coarse for the shade that one head throws on the next: the first steps toward the sun are gone afresh
     if(RICH){let r2=p+SUN_*36.;let u2=hUV(r2.xy);let B2=textureSampleLevel(tV,sL,vec3f(u2,(r2.z-LO)/(HI-LO)),0.);nr=dens_(r,B.b,0.)+2.*dens_(r2,B2.b,0.);B.r=mix(B.r,B2.r,.8);}else{nr=clamp((B.b+nz_(lay_(vec3f(r.xy-flow_(),r.z))/PUFF,660.).g-.5)*2.,0.,1.);}
     let od=(B.r+nr*12.*SIGMA)*mix(1.,2.7,up);let s=silver*exp(-od)*(1.+.3*(1.-min(d,1.)))+(l1*exp(-od*.32)*mix(.55,.39,up)+l2*exp(-od*.09)*mix(.42,.14,up))*more;
