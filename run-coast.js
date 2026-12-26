@@ -76,7 +76,7 @@ RANGE:(x,y,T,h,fbm)=>{if(y>250)return null;const S=(a,b,t)=>{t=Math.min(1,Math.m
 // where the old land may be drawn anew. d: metres to the old road
 WINDS:true,
 // woods of pine, oak and olive with scrub and stones below them, on High and Ultra on a computer only (wild.js; WOODS 'fine': main.js). where the land falls to the sea they open now and then (gap)
-WOODS:'fine',LUSH:[[['shrub4','shrub5','shrub6'],1.8,6,40,.5,1.35,110,8,1],[['shrub1','shrub2','shrub3'],.9,6.5,44,.5,1.6,150,13,1],[['rockA','rockB'],.35,6,36,.45,1.4,90,16,1]],
+WOODS:'fine',LUSH:[[['shrub4','shrub5','shrub6'],1.8,6,40,.5,1.35,110,8,1],[['shrub1','shrub2','shrub3'],.9,6.5,44,.5,1.6,150,13,1],[['rockA','rockB'],.35,6,36,.45,1.4,90,16,1],[['gA','gB','gD'],3,14,44,.8,1.6,95,9,1]],
 GROVE:{kinds:[['tree4',2.2,.62,1.3],['tree5',1.1,.45,.95],['tree1',1.5,.55,1.1],['tree2',.9,.6,1.15],['tree3',.5,.6,1.1]],cover:[.24,.38],step:5.7,steep:.63,lo:6.8,land:120,far:800,near:[20,68],gap:.16,edge:.97},
 SCRUB:[[['gA','gB','gD'],10,.8,1.6,100,0,70],[['shrub4','shrub5','shrub6'],3.6,.55,1.5,170,0,150,13],[['shrub1','shrub2','shrub3'],2.2,.6,1.9,240,0,190,20]],
 WILD_:(x,y)=>y<0||y<160&&x<-180,WILD:(x,y,d)=>y<0?d>60:y<160&&x<-50&&d>130,

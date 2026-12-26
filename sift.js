@@ -6,7 +6,7 @@ const {min,max,ceil,hypot,abs}=Math,HEAPS=64,SHAPES=4,KIND=8+SHAPES*8,THING=28;
 export const SIFT=/*wgsl*/`
 struct View{p:array<vec4f,5>,c:vec4f}
 struct Shape{a0:f32,d0:f32,d1:f32,fade:f32,at:u32,arg:u32,room:u32,pad:u32}
-struct Kind{r:f32,lo:f32,hi:f32,tuft:f32,more:f32,born:f32,shapes:u32,pad:u32,s:array<Shape,${SHAPES}>}
+struct Kind{r:f32,lo:f32,hi:f32,tuft:f32,more:f32,born:f32,shapes:u32,soft:f32,s:array<Shape,${SHAPES}>}
 @group(0) @binding(0) var<uniform> V:View;
 @group(0) @binding(1) var<storage,read> store:array<u32>;
 @group(0) @binding(2) var<storage,read> heaps:array<vec4u>;
@@ -16,7 +16,9 @@ struct Kind{r:f32,lo:f32,hi:f32,tuft:f32,more:f32,born:f32,shapes:u32,pad:u32,s:
 @compute @workgroup_size(${HEAPS}) fn sift(@builtin(workgroup_id) g:vec3u,@builtin(local_invocation_index) i:u32){
   let h=heaps[g.x];if(i>=h.y){return;}
   let o=(h.x+i)*7u;let b=vec3f(bitcast<f32>(store[o]),bitcast<f32>(store[o+1u]),bitcast<f32>(store[o+2u]));let d=distance(b,V.c.xyz);
-  let n=kinds[h.z].shapes;if(d>=kinds[h.z].s[n-1u].d1){return;}
+  let n=kinds[h.z].shapes;
+  // soft: what is sown thins out toward the end of the way, each thing at a distance of its own, or all of them would end along one line
+  let end=kinds[h.z].s[n-1u].d1*mix(1.,.34+.66*fract(b.x*7.31+b.y*3.17),kinds[h.z].soft);if(d>=end){return;}
   // the ball round it, as See.balls has it (see.js), and the five planes of the picture
   let s=bitcast<f32>(store[o+3u]);let t=kinds[h.z].hi*s;let l=kinds[h.z].lo*s;let k=max(t,0.);
   let r=length(vec2f(kinds[h.z].r*s+k*.02+select(.02,k*(.8+.2*k)+.05,kinds[h.z].tuft>.5),(t-l)*.5))+kinds[h.z].more;let m=vec4f(b.xy,b.z+(t+l)*.5,1.);
@@ -24,6 +26,7 @@ struct Kind{r:f32,lo:f32,hi:f32,tuft:f32,more:f32,born:f32,shapes:u32,pad:u32,s:
   let w=store[o+4u]&0xffffffu;let born=kinds[h.z].born;
   for(var j=0u;j<n;j++){let q=kinds[h.z].s[j];if(d<q.a0||d>=q.d1){continue;}
     var c=128u;if(d>q.fade){c=136u+min(113u,u32(113.*(d-q.fade)/(q.d1-q.fade)));}else if(d<q.d0){c=1u+min(119u,u32(119.*(d-q.a0)/(q.d0-q.a0)));}
+    if(kinds[h.z].soft>0.&&d>end*.84){let e=136u+min(113u,u32(113.*(d/end-.84)/.16));if(c>=128u){c=max(c,e);}else{c=min(c,1u+u32(119.*(1.-d/end)/.16));}}
     if(born<1.&&(c>=128u||f32(c)>born*120.)){c=1u+u32(born*119.);}
     let e=atomicAdd(&args[q.arg*5u+1u],1u);if(e>=q.room){continue;}let a=(q.at+e)*7u;
     shown[a]=store[o];shown[a+1u]=store[o+1u];shown[a+2u]=store[o+2u];shown[a+3u]=store[o+3u];shown[a+4u]=w|(c<<24u);shown[a+5u]=store[o+5u];shown[a+6u]=store[o+6u];}
@@ -54,7 +57,7 @@ export class Sift{
       const e=Math.sqrt(q),a=T[i*3],b=T[i*3+1];for(let h=0;h<S.length;h++)if(e-r<S[h].d1&&e+r>=S[h].a0)sum[h]+=b-a;if(a!==to){this.heap(D.at,from,to);from=a}to=b}
     this.heap(D.at,from,to);if(this.m===m0)return true;
     if(D.era!==this.turns&&(this.turns-D.era>240||(this.pic+this.k)%5===0&&this.room>0)){this.room-=D.n_;D.era=this.turns;this.D.queue.writeBuffer(this.store,D.at*THING,w.raw)}
-    const o=this.k++*KIND;if(o+KIND>this.K.length){const K=new Float32Array(this.K.length*2);K.set(this.K);this.K=K;this.Ku=new Uint32Array(K.buffer)}const{K,Ku}=this,l=D.of;K[o]=l[0];K[o+1]=l[1];K[o+2]=l[2];K[o+3]=l[3];K[o+4]=D.more;K[o+5]=w.born?min(1,(woods.now-w.born)/1100):1;Ku[o+6]=S.length;
+    const o=this.k++*KIND;if(o+KIND>this.K.length){const K=new Float32Array(this.K.length*2);K.set(this.K);this.K=K;this.Ku=new Uint32Array(K.buffer)}const{K,Ku}=this,l=D.of;K[o]=l[0];K[o+1]=l[1];K[o+2]=l[2];K[o+3]=l[3];K[o+4]=D.more;K[o+5]=w.born?min(1,(woods.now-w.born)/1100):1;Ku[o+6]=S.length;K[o+7]=D.soft||0;
     // the same shape on several stretches is one draw
     const R=D.parts||(D.parts=S.map(s=>this.part(w,s.q)));for(let h=0;h<S.length;h++){const s=S[h],p=o+8+h*8,q=R[h];if(q.pic!==this.pic){q.pic=this.pic;q.lead=w;q.n=0;q.arg=this.n;this.parts[this.n++]=q}q.n+=sum[h];K[p]=s.a0;K[p+1]=s.first?0:s.d0;K[p+2]=s.d1;K[p+3]=s.out;Ku[p+5]=q.arg}
     D.pic=this.pic;this.list[this.k-1]=D;return true}

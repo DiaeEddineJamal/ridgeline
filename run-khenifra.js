@@ -8,7 +8,7 @@ const F=LINE.finish;
 import {weather} from './weather.js';
 import {over} from './finish.js';
 import {turned} from './wild.js';
-export default{...weather,PLAN:true,SAT:true,WOODS:true,WEATHER:{from:285,odds:{clear:2,rain:4,wind:2,storm:1},first:'rain',gale:.85},LUSH:[[['gA','gB','gD'],30,4.45,17,.7,1.5,58],[['gE'],2.2,5,17,.6,1.15,70],[['shrub4','shrub5','shrub6'],2.6,6,40,.55,1.5,110,7],[['shrub1','shrub2','shrub3'],.95,7,44,.55,1.8,150,12],[['rockA','rockB','boulA'],.55,6,40,.5,1.7,90,17,1]],
+export default{...weather,PLAN:true,SAT:true,WOODS:true,WEATHER:{from:285,odds:{clear:2,rain:4,wind:2,storm:1},first:'rain',gale:.85},LUSH:[[['gA','gB','gD'],30,4.45,17,.7,1.5,58],[['gE'],2.2,5,17,.6,1.15,70],[['shrub4','shrub5','shrub6'],2.6,6,40,.55,1.5,110,7],[['shrub1','shrub2','shrub3'],.95,7,44,.55,1.8,150,12],[['rockA','rockB','boulA'],.55,6,40,.5,1.7,90,17,1],[['gA','gB','gD'],4,17,44,.8,1.7,95,9,1]],
 // the cedar forest, with holm oaks and a few trees that have turned, on top of the trees that really stand there (wild.js)
 GROVE:{kinds:[['tree9',1,.5,.95],['tree8',2.6,.34,1.05],['tree1',.9,.55,1.05],['tree5',.5,.5,.95]],cover:[.37,.53],step:5.6,lo:6.6,land:130,far:900,turn:[['tree1','tree5'],.24,.52]},
 // mountain grass, broom and young holm oak on the slopes (wild.js)

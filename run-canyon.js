@@ -40,7 +40,7 @@ const tight=AT.filter(p=>p.bend&&p.R<50);
 const RIGHT=[1.95,1.08,2.6],LEFT=[-1.95,1.08,2.6],BEHIND=[-.70,1.08,2.95],HIGH=[1.2,1.45,2.9];
 export default{...weather,
 // dry pines and oaks on the ledges, on top of the walls and on the floor, with tufts and thorn scrub below them, on High and Ultra on a computer only (wild.js; WOODS 'fine': main.js). never on rock, and open now and then where the depth begins (gap)
-WOODS:'fine',LUSH:[[['gE'],1.8,5,20,.45,.95,65,6,1],[['shrub4','shrub5','shrub6'],1.6,6,40,.5,1.3,110,9,1],[['shrub1','shrub2','shrub3'],.6,6.5,44,.5,1.5,150,15,1]],
+WOODS:'fine',LUSH:[[['gE'],1.8,5,20,.45,.95,65,6,1],[['shrub4','shrub5','shrub6'],1.6,6,40,.5,1.3,110,9,1],[['shrub1','shrub2','shrub3'],.6,6.5,44,.5,1.5,150,15,1],[['gE'],1.6,18,44,.5,1.05,80,9,1]],
 GROVE:{kinds:[['tree4',3,.55,1.2],['tree5',.6,.45,.8],['tree1',1,.5,.95],['tree2',.9,.55,1.05],['tree3',.7,.6,1.1]],cover:[.24,.38],step:5.7,steep:.63,lo:6.8,land:120,far:800,near:[20,68],gap:.16,edge:.97,over:16.5},
 SCRUB:[[['gE'],1.6,.5,1.05,105,0,80],[['shrub4','shrub5','shrub6'],3,.55,1.4,170,0,150,14],[['shrub1','shrub2','shrub3'],1.6,.6,1.8,240,0,190,21]],
 WEATHER:{from:255,odds:{clear:4,wind:4,rain:1.5,storm:1},first:'clear',gale:1.05,sand:true},name:'canyon',EV:.72,N,WINDS:true,title:'Ridgeline',dir:'assets-canyon/',own:/^(far\.bin|rel_|world|probes|clouds\.jpg|air\.dat|p\d\d[._])/,ROAD:AT,
