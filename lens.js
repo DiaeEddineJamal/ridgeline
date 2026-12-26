@@ -64,7 +64,8 @@ struct V{@builtin(position) p:vec4f,@location(0) g:vec2f,@location(1) @interpola
  if(S.w<=0.){return o;}let c=uvOf(S);let p=(c-.5)*2.*vec2f(as_,1.);let e=max(abs(c.x-.5),abs(c.y-.5));let see=textureLoad(was,vec2i(li,0),0);let far=length(p);
  let inn=1.-smoothstep(.50,.60,e);var col:vec3f;var pw=0.;var what=0;let bare=Q.a.y*(1.-Q.a.z);
  // strongest when the light stands well off the middle: there the ghosts are strung out along the picture, in the middle they lie on one heap
- let off=mix(.28,1.,smoothstep(.12,.75,far));
+ // but riding against the sun it is there most of the time: so they stay strong, and the string is drawn out a little
+ let off=mix(.62,1.,smoothstep(.05,.55,far));let long_=1.+.75*exp(-far*far*7.);
  if(sun){let night=smoothstep(.15,1.,F.wx[3].y);col=F.sunE.rgb*mix(1.,.035,night);let g=Q.a.x*Q.b.y*pow(1.-min(F.wx[1].x,1.),1.5)*mix(1.,.55,night);
   if(j<N){pw=g*see.x*inn*off*(1.-Q.a.y)+g*see.x*inn*off*Q.a.y*Q.a.z*select(0.,.5,GH[min(j,N-1)].r.y>.45);}
   else{what=j-N+1;if(what==1){pw=select(0.,1.,see.y>.003)*(1.-smoothstep(.49,.55,e));}else if(what==2){pw=g*see.x*inn*off*(1.-Q.a.y);}else{pw=g*see.x*(1.-smoothstep(.8,1.15,e));}}
@@ -73,32 +74,35 @@ struct V{@builtin(position) p:vec4f,@location(0) g:vec2f,@location(1) @interpola
   let ex=max(F.cam.w*textureLoad(eye,vec2i(0),0).x,1e-6);let l=Q.at[li-1];col=Q.col[li-1].rgb/ex;pw=l.w*see.x*inn*mix(.35,1.,Q.a.x)*Q.a.x;what=select(0,1,j==OWN);if(what==0){j=array<i32,${Math.max(own.length,1)}>(${own.length?own:0})[j];pw*=off*(1.-Q.a.y);}o.h=vec4f(e,see.y,1.,1.);}
  if(!(pw>.0015)){return o;}
  var at=vec2f(0.);var r=vec2f(as_,1.);
- if(what==0){let g=GH[j];at=g.k.y*p;r=vec2f(max(g.r.x,max(g.r.y,g.r.z))*1.16+abs(g.k.x-g.k.z)*far);pw*=g.e*(1.-smoothstep(.70,1.15,g.cut*far));if(!sun){r*=.8;}}
+ if(what==0){let g=GH[j];at=g.k.y*p*long_;r=vec2f(max(g.r.x,max(g.r.y,g.r.z))*1.16+abs(g.k.x-g.k.z)*far);pw*=g.e*(1.-smoothstep(.70,1.15,g.cut*far));if(!sun){r*=.8;}}
  else if(what==1){at=p;r=vec2f(select(.13,.66,sun));}else if(what==2){at=p;r=vec2f(1.25,.030);}
- o.g=at+q*r;o.p=vec4f(o.g.x/as_,-o.g.y,0.,1.);o.s=vec4f(p,far,0.);o.c=vec4f(col,pw);o.i=vec4i(what,j,select(0,1,sun),li);return o;}
+ o.g=at+q*r;o.p=vec4f(o.g.x/as_,-o.g.y,0.,1.);o.s=vec4f(p*select(1.,long_,what==0),far,0.);o.c=vec4f(col,pw);o.i=vec4i(what,j,select(0,1,sun),li);return o;}
 fn h2(p:vec2f)->vec3f{var q=fract(vec3f(p.xyx)*vec3f(.1031,.1030,.0973));q+=dot(q,q.yxz+33.33);return fract((q.xxy+q.yzz)*q.zyx);}
 fn vn(p:vec2f)->f32{let i=floor(p);var f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i).x,h2(i+vec2f(1.,0.)).x,f.x),mix(h2(i+vec2f(0.,1.)).x,h2(i+vec2f(1.,1.)).x,f.x),f.y);}
 // the opening of the iris: seven blades, their edges a little bent. 1 on its rim
 fn iris(q:vec2f)->f32{let w=6.2831853/7.;let a=atan2(q.y,q.x)+.36;let l=length(q);return l*mix(1.,cos(a-w*floor(a/w+.5))/cos(w*.42),.72);}
 @fragment fn fs(o:V)->@location(0) vec4f{let E=o.c.rgb;let pw=o.c.w;let p=o.s.xy;let far=o.s.z;let to=p/max(far,1e-4);let g=o.g;let as_=Q.b.x;var c=vec3f(0.);var a=0.;
  // over the lower middle, where the road lies, everything is fainter
- let road=1.-.72*exp(-g.x*g.x*1.1-(g.y-.45)*(g.y-.45)*3.);let El=lum(E);
- if(o.i.x==0){let G=GH[o.i.y];let k=select(.8,1.,o.i.z==1);let soft=mix(.045,.16,smoothstep(.12,.7,G.r.y));var s:vec3f;
+ let road=1.-.78*exp(-g.x*g.x*1.1-(g.y-.45)*(g.y-.45)*3.);let El=lum(E);
+ if(o.i.x==0){let G=GH[o.i.y];let k=select(.8,1.,o.i.z==1);let big=smoothstep(.28,.55,G.r.y)*f32(o.i.z);// the large ones are thin rings and no milk over the road and him
+  let soft=mix(.045,.16,smoothstep(.12,.7,G.r.y));var s:vec3f;
   for(var i=0;i<3;i++){let q=(g-G.k[i]*p)/(G.r[i]*k);let d=iris(q);let rim=d*d*d*d;
    // brighter to its rim, and to one side; and the barrel takes a bite out of it the farther off the light stands
-   s[i]=(1.-smoothstep(1.-soft,1.+soft,d))*(.42+.58*rim)*(.80+.34*dot(q,to))*(1.-smoothstep(.92,1.16,length(q-to*sign(G.k.y)*far*G.cut*.85)));}
-  c=mix(E,vec3f(El),.35)*G.c*max(s,vec3f(0.))*pw*road*${q.div>2?'.050':'select(.13,.060,o.i.z==1)'};}
+   s[i]=(1.-smoothstep(1.-soft,1.+soft,d))*mix(.42+.58*rim,.10+.90*rim*rim,big)*(.80+.34*dot(q,to))*(1.-smoothstep(.92,1.16,length(q-to*sign(G.k.y)*far*G.cut*.85)));}
+  c=mix(E,vec3f(El),.35)*G.c*max(s,vec3f(0.))*pw*mix(1.,.34,big)*road*${q.div>2?'.050':'select(.13,.105,o.i.z==1)'};}
  else if(o.i.x==1){let q=(g-p)*.5;let l=length(q);let an=atan2(q.y,q.x);
   if(o.i.z==1){// rays run out to a point, some long, some short. they stand out most while something covers part of the disc. bare eyes see many fine short ones
-   let sh=o.h.y;let ff=mix(2.5464791,5.4112681,Q.a.y);let ak=round((an+.31)*ff);let da=an+.31-ak/ff;let hr=fract(sin((ak+7.)*12.9898)*43758.5453);let ln=mix(.10,.27,hr*hr)*(1.+.25*sin(an*2.+1.))*mix(1.,.62,Q.a.y);let st=exp(-pow(abs(l*sin(da)/(.0021+.0034*exp(-l*30.))),2.))*pow(max(1.-l/ln,0.),1.6);let half_=4.*sh*(1.-sh);let vz=pow(max(sh,0.),.92);let Ew=mix(E,vec3f(El),.62);let end=pow(max(1.-l/.33,0.),1.5);
-   c=Ew*vz*(st*(.15+.58*half_)*Q.a.x*mix(1.,.6,Q.a.y)*mix(1.,.3,min(F.wx[1].x,1.))+.0085*end/(1.+l*l*130.))+Ew*sh*(6.*exp(-l*l*1480.)+1.1*end/pow(1.+l*l*278.,2.1));} // the disc, and round it glare that thins out without a rim, which would make a ball of it
+   let sh=o.h.y;let ff=mix(2.5464791,5.4112681,Q.a.y);let ak=round((an+.31)*ff);let da=an+.31-ak/ff;let hr=fract(sin((ak+7.)*12.9898)*43758.5453);let ln=mix(.13,.38,hr*hr)*(1.+.25*sin(an*2.+1.))*mix(1.,.62,Q.a.y);let st=exp(-pow(abs(l*sin(da)/(.0021+.0034*exp(-l*30.))),2.))*pow(max(1.-l/ln,0.),1.6);let half_=4.*sh*(1.-sh);let vz=pow(max(sh,0.),.92);let Ew=mix(E,vec3f(El),.62);let end=pow(max(1.-l/.33,0.),1.5);
+   c=Ew*vz*(st*(.30+.58*half_)*Q.a.x*mix(1.,.6,Q.a.y)*mix(1.,.3,min(F.wx[1].x,1.))+.0085*end/(1.+l*l*130.))+Ew*sh*(6.*exp(-l*l*1480.)+1.1*end/pow(1.+l*l*278.,2.1));} // the disc, and round it glare that thins out without a rim, which would make a ball of it
   else{let ak=round(an*2.2281692);let da=an-ak/2.2281692;let st=exp(-pow(abs(l*sin(da)/.0017),2.))*pow(max(1.-l/.055,0.),2.);let end=max(1.-l/.065,0.);c=E*pw*(st*.9+.9*exp(-l*l*14000.)+.075*end*end);a=lum(E)*pw*.25*end*end;}}
- else if(o.i.x==2){let d=abs(g-p)*vec2f(.8,1.);let w=max(1.-d.x,0.);c=mix(vec3f(El),E,.5)*vec3f(.84,.95,1.12)*pw*(exp(-d.y*d.y/2.2e-5)+.25*exp(-d.y*d.y/1.6e-4))*w*w*w*.042*road;}
+ else if(o.i.x==2){let d=abs(g-p)*vec2f(.8,1.);let w=max(1.-d.x,0.);c=mix(vec3f(El),E,.5)*vec3f(.84,.95,1.12)*pw*(exp(-d.y*d.y/2.2e-5)+.25*exp(-d.y*d.y/1.6e-4))*w*w*(.11*smoothstep(.9,.35,far)+.042);}
  else{let d=g-p;let l=length(d);let Ew=mix(E,vec3f(El),.45);let e=o.h.x;let mine=1.-Q.a.y;
   // just outside the picture the sun lays a veil over it
   let veil=mix(.10,1.,smoothstep(.40,.54,e));c=Ew*pw*veil*.014*exp(-l*1.05)*mix(road,1.,.5)*mix(1.,.55,Q.a.y);
   // an arc of colours on the far side, only a piece of a ring
   let u=g+p*.30;let m=length(u);let side=max(dot(u/max(m,1e-4),-to),0.);let t=(m-(.60+.16*far))/.055;c+=E*vec3f(exp(-(t-.7)*(t-.7)),exp(-t*t),exp(-(t+.7)*(t+.7)))*pw*mine*.0085*side*side*side*smoothstep(.25,.7,far)*(1.-smoothstep(.5,.58,e))*road;
+  // and with the sun ahead a wide ring of colours round it, uneven, as if it were breathed onto the glass
+  {let t2=(l-.50)/.060;let an=atan2(d.y,d.x);let piece=.45+.55*vn(vec2f(an*1.6+4.,far*2.));c+=E*vec3f(exp(-(t2-.75)*(t2-.75)),.85*exp(-t2*t2),.95*exp(-(t2+.75)*(t2+.75)))*pw*mine*.0125*piece*smoothstep(1.1,.3,far)*road;}
   // dust far out of focus and wiped smears, lit only near the light
   let lit=exp(-l*2.7)*(1.-smoothstep(.55,.75,e))*mine;if(lit>.004){var dirt=0.;for(var i=0;i<3;i++){let s=array<f32,3>(2.6,5.3,9.7)[i];let v=g*s+f32(i)*13.7;let cl=floor(v);let h=h2(cl+f32(i)*7.);let h_=h2(cl+31.);if(h.z<.46){let r=mix(.09,.26,h_.x*h_.x);let x=length(v-cl-.5-(h.xy-.5)*.44)/r;dirt+=(1.-smoothstep(.80,1.05,x))*(.5+.5*smoothstep(.3,.92,x))*mix(.3,1.,h_.y);}}
    let w=vec2f(g.x*.86+g.y*.5,g.y*.86-g.x*.5);let wipe=smoothstep(.52,.86,vn(vec2f(w.x*1.3,w.y*17.)+3.*vn(w*1.7)))*smoothstep(.35,.75,vn(w*2.1+9.));c+=mix(E,vec3f(El),.3)*pw*lit*(dirt*.060+wipe*.034)*road;}
