@@ -68,7 +68,8 @@ fn litSnow(q:Snow,P:vec3f,G:vec3f,V:vec3f,li:vec3f,vis:f32,o_:f32)->vec4f{let L=
  let am=q.alb*li*mix(BLUE,vec3f(.88,.97,1.20),sat(q.sun*vis*w1.g*1.7))*(env(q.n,0)/max(env(G,0),vec3f(1e-4)))*q.open*o_;let sp=envR(reflect(-V,q.n),q.rough)*envB(vec3f(.03),q.rough,nv)*sat(q.open)*o_;
  return vec4f(c+am+sp,shr(am+sp,c+am+sp));}
 // ---------- the snow itself. su: metres along the course and across it. ins: metres inside the edge of the piste, below 0 beside it. deep: 1 where nobody grooms or rides (the floor under a flight). d: how far off
-fn snowAt(P:vec3f,G:vec3f,V:vec3f,su:vec2f,ins:f32,wild_:f32,d:f32,j:f32,bl:f32,uw:vec3f,X:vec2f,Y:vec2f)->Snow{let L=F.sun.xyz;let ld=normalize(L.xy+vec2f(1e-5));let p=P.xy;var o:Snow;let deep=wilds_(su,wild_);   // the lane down a valley floor is packed (snowkind.js)
+var<private> OFF_:f32;var<private> INS_:f32;   // metres to the right of the middle of the nearest lane, metres inside its edge (fsSnow sets them)
+fn snowAt(P:vec3f,G:vec3f,V:vec3f,su:vec2f,ins_0:f32,wild_:f32,d:f32,j:f32,bl:f32,uw:vec3f,X:vec2f,Y:vec2f)->Snow{let L=F.sun.xyz;let ld=normalize(L.xy+vec2f(1e-5));let p=P.xy;var o:Snow;let ins=INS_;let deep=wilds_(su,wild_);   // the lane down a valley floor is packed (snowkind.js)
  // what one dot covers, drawn out along the way he travels as long as the shutter stays open
  let mv_=F.cam.xy-F.camP.xy;let t=select(vec2f(1.,0.),mv_/max(length(mv_),1e-6),length(mv_)>1e-4);let n=vec2f(-t.y,t.x);let ga=t*max(max(abs(dot(X,t)),abs(dot(Y,t)))*F.cF.w,bl*.22);let gb=n*max(abs(dot(X,n)),abs(dot(Y,n)))*F.cF.w;let foot=max(length(ga),length(gb));let px=max(d*F.cR.w*F.cF.w,.0003);
  let ta=tn_(ga);let tb=tn_(gb);let near=smoothstep(120.,12.,d);let mid=smoothstep(700.,60.,d);let far=smoothstep(40.,260.,d)*smoothstep(5200.,1800.,d);let res=log2(f32(textureDimensions(tGN).x));
@@ -99,7 +100,7 @@ fn snowAt(P:vec3f,G:vec3f,V:vec3f,su:vec2f,ins:f32,wild_:f32,d:f32,j:f32,bl:f32,
  // ribs the wind has cut: longer along it than across
  var rib=vec2f(0.);var ribb=.5;if(SNOWQ>0&&wild*near>.02){let c=vec2f(1./3.1,1./1.15);let q=sn_(1,vec2f(dot(hit,WDIR),dot(hit,WSIDE))*c,vec2f(dot(ga,WDIR),dot(ga,WSIDE))*c,vec2f(dot(gb,WDIR),dot(gb,WSIDE))*c);ribb=q.b;rib=(WDIR*(q.r-.5)*.37+WSIDE*(q.g-.5))*wild*near*mix(.10+.30*smoothstep(.3,.7,part.r),.7,deep)*(1.-.78*lose);}rib+=ripT;
  // ridges of the groomer, as far as nothing has ridden them down
- let whole=smoothstep(.32,.64,slow.g*.64+part.r*.29+fine.b*.15);let gone=clamp(max(tr.w,smoothstep(.045,.28,length(tr.xy))),0.,1.);let left=gr*smoothstep(.14,1.05,ins)*(1.-gone)*(1.-.72*scraped)*(1.-icy);let cd=ridges(su.y+.35*sin(su.x*.021)+.12*sin(su.x*.057+2.),max(uw.z,1e-4),left,whole*smoothstep(38.,12.,d));let cordT=normalize(uw.xy+vec2f(1e-6,0.))*cd.x;
+ let whole=smoothstep(.32,.64,slow.g*.64+part.r*.29+fine.b*.15);let gone=clamp(max(tr.w,smoothstep(.045,.28,length(tr.xy))),0.,1.);let left=gr*smoothstep(.14,1.05,ins)*(1.-gone)*(1.-.72*scraped)*(1.-icy);let cd=ridges(OFF_+.35*sin(su.x*.021)+.12*sin(su.x*.057+2.),max(uw.z,1e-4),left,whole*smoothstep(38.,12.,d));let cordT=normalize(uw.xy+vec2f(1e-6,0.))*cd.x;
  // the snow leans: wide is what the light inside it still sees, all is what the eye sees
  let trT=still_(tr.xy,.03,.17)*(1.+1.5*high);let wide=broad*(1.-icy)+ice_*icy+heapT+chopT*.5+trT;let all_=wide+still_(chopT*.5,.05,.24)+grainT+rib+cordT;o.n=normalize(G+vec3f(all_,0.));o.soft=normalize(G+vec3f(wide+cordT*.39,0.));
  // relief too small for the shade maps: what leans to the sun is lighter, what lies behind a lump is darker, in the sun and in the shade
@@ -139,7 +140,7 @@ fn finSnow(o:VO,c:vec4f,P:vec3f)->FO{var fo:FO;fo.c=vec4f(fog(c.rgb,P),1.);fo.v=
 // how much of the sun comes to P past everything the shade maps know, and past who rides here. y: how much of the sky those leave
 fn sunTo(P:vec3f,G:vec3f,o:VO,n:i32)->vec2f{let j=noiseT(o.p.xy);let un=under(P,G);var s=smoothstep(-.02,.06,dot(G,F.sun.xyz));if(s>0.){s*=shadowW(P,G,j,n,o.l.w);}if(s>0.){s*=shadowR(P,G,o.p.xy).x*bodS(P)*pressed(un)*looS(P)*sailS(P)*cloudS(P);}return vec2f(s,mix(un,1.,.72*s)*looAO(P,G));}
 // the land of a snow run. o.a: metre of the course, metres across, 5 for land (5.2: deep snow nobody rides), metres inside the piste
-@fragment fn fsSnow(o:VO)->FO{let P=o.w;let V=normalize(F.cam.xyz-P);let G=normalize(o.n);near_(o.a.x*.05,.5);let d=distance(F.cam.xyz,P);let X=dpdx(P.xy);let Y=dpdy(P.xy);let ux=dpdx(o.a.y);let uy=dpdy(o.a.y);let det=X.x*Y.y-Y.x*X.y;
+@fragment fn fsSnow(o:VO)->FO{let P=o.w;let V=normalize(F.cam.xyz-P);let G=normalize(o.n);near_(o.a.x*.05,.5);let d=distance(F.cam.xyz,P);let X=dpdx(P.xy);let Y=dpdy(P.xy);let W_=wide_(o.a.xy,(length(X)+length(Y))*.5*F.cF.w);let on_=o.a.z<5.35&&abs(o.a.y)<194.&&o.a.x>GATEM_;let of_=select(o.a.y,W_.w,on_);/* how far across the lane he is on, and how far inside its edge, comes out of the picture of the lanes and not from the corners of the land */let ins_=select(o.a.w,W_.z,on_);OFF_=of_;INS_=ins_;let ux=dpdx(of_);let uy=dpdy(of_);let det=X.x*Y.y-Y.x*X.y;
  // which way across the piste lies in the world, and how much of it one dot covers
  let gu=select((vec2f(Y.y,-Y.x)*ux+vec2f(-X.y,X.x)*uy)/det,vec2f(1.,0.),abs(det)<1e-12);let vv=vel(o,1.,0.);let bl=length(F.cam.xyz-F.camP.xyz)*F.t.z*sat(length(vv.xy)*F.res.x*F.t.z/40.);
  // what is no snow, as long as nobody has made it: 9, and its grey

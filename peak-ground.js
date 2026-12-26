@@ -8,7 +8,7 @@ import {BAND,insideOf} from './peak-ways.js';
 const {floor,min,max,abs,round}=Math;
 export const STEP=.005,ROWS=FINISH+121,COLS=2*BAND+1,KS=2,KROWS=floor((ROWS-1)/KS)+1,KCOLS=BAND+1;   // STEP: metres of one count. a row every metre, a column every metre. the kinds lie two metres apart
 const LIPS=FLIGHTS.map(f=>f.lip);
-let F=null,W=null;export const bring=(field,what)=>{F=field;W=what},has=()=>!!F;
+let F=null,W=null;export const bring=(field,what)=>{F=field;W=what},has=()=>!!F,grounds=()=>F;
 // a cubic B-spline over four by four values: height and steepness come out soft and without corners. over the lip of a cliff nothing is mixed: what lies before it and what lies behind it are two grounds
 const v=(r,c)=>F[r*COLS+c],B=new Float64Array(4),D=new Float64Array(4),A=new Float64Array(4),C=new Float64Array(4),out=[0,0,0];
 const basis=(f,b,d)=>{const g=1-f;b[0]=g*g*g/6;b[1]=(3*f*f*f-6*f*f+4)/6;b[2]=(3*g*g*g-6*g*g+4)/6;b[3]=f*f*f/6;d[0]=-g*g/2;d[1]=(9*f*f-12*f)/6;d[2]=(12*g-9*g*g)/6;d[3]=f*f/2};

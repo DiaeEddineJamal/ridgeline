@@ -3,7 +3,7 @@ import {path,place,FINISH,drop,lap,save,read,min,max,abs,hypot,round,floor,OUT,f
 const lips=FLIGHTS.map(f=>f.lip),N=8,part=process.argv[2]==='part'?+process.argv[3]:-1,cut=q=>round(ROWS*q/N);
 if(part>=0){const a=cut(part),b=cut(part+1),L=new Float32Array((b-a)*COLS),R=new Uint8Array((b-a)*COLS);for(let r=a;r<b;r++){const p=path.at(r);for(let j=0;j<COLS;j++){const u=j-BAND,x=p.x+Math.cos(p.h)*u,y=p.y-Math.sin(p.h)*u;let e=edge(x,y);
     // the row of the lip itself is the end of the upper land
-    if(e&&lips.includes(r)&&e[0]<=0&&e[0]>-1)e=[.05,e[1],e[2]];const z=ground(x,y,[r,u,p.z],e);L[(r-a)*COLS+j]=(z??p.z-300)-p.z+drop(r);R[(r-a)*COLS+j]=255*min(1,max(0,ROCK))}}save('field_'+part+'.f32',L);save('field_'+part+'.r8',R);process.exit(0)}
+    if(e&&lips.includes(r)&&e[0]<=0&&e[0]>-1&&abs(e[1])<17)e=[.05,e[1],e[2]];const z=ground(x,y,[r,u,p.z],e);L[(r-a)*COLS+j]=(z??p.z-300)-p.z+drop(r);R[(r-a)*COLS+j]=255*min(1,max(0,ROCK))}}save('field_'+part+'.f32',L);save('field_'+part+'.r8',R);process.exit(0)}
 const me=fileURLToPath(import.meta.url),jobs=Array.from({length:N},(_,i)=>i),run=async()=>{for(let i;(i=jobs.shift())!==undefined;)await new Promise((ok,no)=>{const p=spawn(process.execPath,[me,'part',String(i)],{stdio:['ignore','ignore','inherit']});p.on('close',c=>c?no(new Error('part '+i+' stopped')):ok())})};await Promise.all([run(),run(),run(),run()]);lap('the ground in the band, '+ROWS+' rows');
 const L=new Float32Array(ROWS*COLS),R=new Uint8Array(ROWS*COLS);for(let q=0;q<N;q++){L.set(read('field_'+q+'.f32'),cut(q)*COLS);R.set(read('field_'+q+'.r8',Uint8Array),cut(q)*COLS)}
 // what is shorter than some four metres goes, but not in rock, and never across a lip or an edge
