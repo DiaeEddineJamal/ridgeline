@@ -97,6 +97,9 @@ export const aimHang=(q,t,down,hard)=>{
   const w=on*(1-.7*near),n=q.load-1;o[at.bx]+=clamp(.30*(q.lag||0),-.14,.14)*w;o[at.by]+=w*.035*wave(t,1);o[at.bt]+=w*.07*wave(t,2);o[at.bp]+=w*.05*wave(t,3);o[at.br]+=w*.06*wave(t,4);o[at.hr]+=w*.02*wave(t,5);o[at.nt]+=w*.09*wave(t,6)*(1-max(l,r));o[at.np]+=w*.04*wave(t,7);
   o[at.Pz]+=w*(.028*wave(t*1.4,8)-.05*n);o[at.Qz]+=w*(.028*wave(t*1.4,9)-.05*n);o[at.Py]+=w*.018*wave(t*1.3,10);o[at.Qy]+=w*.018*wave(t*1.3,11);o[at.sa]+=w*(.012*sin(t*1.9)+.10*clamp(n,-.5,1));o[at.sb]+=w*(.012*sin(t*1.9)+.10*clamp(n,-.5,1));o[at.bz]-=w*.05*clamp(n,-.6,1);
   return o};
+// falling free, without the wing: folded up like somebody who dives (up held), or arms and legs out against the air (space held). added to the pose of a jump (stunt.js, aim). a trick has its own
+const SPREAD=pose({hp:.20,cp:.26,np:.10,hz:.05,bz:.05,by:-.10,br:.12,Aa:.62,Ba:.70,Ae:-.25,Be:-.25,Ao:-.12,Bo:.12}),DIVES=pose({hz:-.06,hp:-.14,cp:-.30,cr:.10,np:.22,bz:.20,by:-.06,Aa:-.42,Ba:-.42,Ae:.20,Be:.20});
+export const falls=(A,l)=>{const w=A.wide_||0,s=A.turn||A.grab?0:A.small_||0;if(w+s>.01)for(let i=0;i<K;i++)l[i]+=w*SPREAD[i]+s*DIVES[i]};
 // is any of this wanted now, and how much. g: the ride. before the edge from OFF seconds on, after the snow for AFTER seconds
 export const early=g=>{if(g.wing||g.air||g.crash||!(g.v>6))return null;const t=tillLip(g.s,g.v);return t>OFF?t:null};
 export {FAST,ALL,K,at as PART,SET,pose};

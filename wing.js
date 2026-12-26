@@ -22,7 +22,7 @@ export const STUNTS={roll:{name:'Barrel roll',secs:.86,up:1.6,pts:200},loop:{nam
 // SKIM: along the snow under the wing: faster than this, m/s, at most so many seconds, and what the snow takes, m/s2.   GAIN: what a landing gives at least and at most, m/s, and over how many seconds. HOLDS: for so long he keeps most of it
 const SKIM=[19,2.8,.7],GAIN=[1.4,7,.5],HOLDS=3.6;
 // STAND: how hard he can come down out of a free fall, straight into the snow, m/s: a rough landing from the first number on, a fall from the second. loose snow takes some of it. AIR: what the air takes in a fall: spread out, as he is, folded up. a man falls 200 to 290 km/h at last
-const STAND=[10.5,14.5,1.5],AIR=[.0062,.0029,.0015];
+const STAND=[12.5,16.5,1.5],AIR=[.0078,.0036,.0010];
 // how far round he is, radians, and whether his head is below
 export const turnOf=F=>{const k=F?.trick;if(!k)return 0;const a=clamp(k.time/k.secs,0,1);return a*a*(3-2*a)*2*PI*k.way};
 export const inverted=F=>{const k=F?.trick,a=k?k.time/k.secs:0;return a>.24&&a<.72};
@@ -47,11 +47,11 @@ export const open=(g,big=false)=>{const p=g.path.at(g.s),was=g.turned(),r=g.root
 const let_go=g=>{const F=g.wing;g.drop_();const A=g.air=new Jump(1,true,(g.jumps++*1.93)%6.28);A.list=SNOW;A.free=true;A.vx=g.v;A.room=0;A.kept=F;g.edge=null;const f=g.fore=foresee(g,A);A.left=A.T=max(.05,f.t-(f.how>1?f.need:0));if(!g.alone)g.events.push(['stunt','off'])};
 // ---------- the free fall. it pulls at him as it does in the world, and the air holds him back the more the faster he falls: least folded up (up), most with arms and legs spread out (space). turning over and a hand at the board make him small as well
 const sail_=A=>mix(mix(AIR[1],AIR[2],A.small_||0),AIR[0],A.wide_||0);
-export const plunge=(g,A,dt,inp)=>{const p=g.path.at(g.s),spread=inp.slide&&!A.turn&&!A.grab?1:0,small=inp.tuck||A.turn||A.grab?1:0;A.small_=ease(A.small_||0,small*(1-spread),6,dt);A.wide_=ease(A.wide_||0,spread,6,dt);
+export const plunge=(g,A,dt)=>{const p=g.path.at(g.s),[wide,tuck]=A.hands||[],spread=wide&&!A.turn&&!A.grab?1:0,small=tuck||A.turn||A.grab?1:0;A.small_=ease(A.small_||0,small*(1-spread),6,dt);A.wide_=ease(A.wide_||0,spread,6,dt);
   const w=g.vy-p.g*A.vx,V=hypot(A.vx,w),k=sail_(A);A.vx=max(3,A.vx-k*V*A.vx*dt);g.v=A.vx;g.vy+=(FALLS-9.81-k*V*w)*dt;   // FALLS is what the ride itself pulls him down with in any jump
   if((A.look=(A.look||0)-dt)<=0){A.look=.05;const f=g.fore=foresee(g,A);A.room=f.how>1&&!g.done?f.need:0}else{g.fore.t-=dt;g.fore.need=max(.1,g.fore.need)}g.fore.high=over(g)};
 // where it ends if he does nothing: t: in how many seconds, hard: how hard, straight into the snow. how: 0 he stands it, 1 only just, 2 a fall. need: how many seconds before that the wing has to open
-const foresee=(g,A)=>{const P=g.path,h=.05;let s=g.s,p=P.at(s),v=A.vx??g.v,w=g.vy-p.g*v,z=p.z+g.y,t=0,k=sail_(A),G_=0;while(t<8){const V=hypot(v,w);v-=k*V*v*h;w-=(9.81+k*V*w)*h;s+=v*h;z+=w*h;t+=h;p=P.at(s);if(z<=p.z-drop(s))break}G_=p.g+dip(s);const hard=max(0,-w-G_*v)/hypot(1,G_);return{t,hard,how:stands(hard,s,g.u),need:.45+.022*max(0,-w-G_*v),high:over(g)}};
+const foresee=(g,A)=>{const P=g.path,h=.05;let s=g.s,p=P.at(s),v=A.vx??g.v,w=g.vy-p.g*v,z=p.z+g.y,t=0,k=sail_(A),G_=0;while(t<8){const V=hypot(v,w);v-=k*V*v*h;w-=(9.81+k*V*w)*h;s+=v*h;z+=w*h;t+=h;p=P.at(s);if(z<=p.z-drop(s))break}G_=p.g+dip(s);const hard=max(0,-w-G_*v)/hypot(1,G_);return{t,hard,how:stands(hard,s,g.u),need:.42+.0195*max(0,-w-G_*v),high:over(g)}};
 const stands=(hard,s,u)=>{const soft=STAND[2]*snowAt(s,u).loose;return hard>STAND[1]+soft?2:hard>STAND[0]+soft?1:0};
 // ---------- what is left of his speed when he comes down. v: over the ground, w: up, G: how steep the slope falls. he keeps what goes along the slope, so a steep fall onto a steep slope becomes speed, and the better his way fits the slope the more. low: how he came down before that, 0 to 1: a dive that ends just over the snow pays. never less than before
 const keeps=(v,w,G,low,own=1)=>{const L=hypot(1,G),n=max(0,-w-G*v)/L,along=max(1,(v-w*G)/L),fit=1-sst(.10,.60,atan2(n,along));return clamp(along/L-v+own*fit*(GAIN[0]+2.2*low),own*GAIN[0]*fit,GAIN[1])};
@@ -71,7 +71,7 @@ export const wings=(g,dt,inp)=>{if(!RUN.SAILS)return;paid(g,dt);g.want_=inp.wing
         if(F.trick||F.helix&&cos(F.psi)<.6)g.want_=max(g.want_,dt*2);else{let_go(g);g.want_=0;return}}
     F.own=!self;if(!self)round_(g,F,inp,dt);
     if(inp.stunt)F.ask=[inp.stunt,inp.way||1,.25];if(F.ask&&!F.helix){if(begin(g,F.ask[0],F.ask[1])||(F.ask[2]-=dt)<=0)F.ask=null}else if(self&&!F.trick&&F.t>2.9)show(g,F);return}
-  if(A){const h=over(g),left=(A.left||0)+(A.room||0),cliff=flightAt(g.s),kite=g.kite;if(swings(g)){if(g.want_)g.want_=max(g.want_,dt*2);return}
+  if(A){A.hands=[inp.slide,inp.tuck];const h=over(g),left=(A.left||0)+(A.room||0),cliff=flightAt(g.s),kite=g.kite;if(swings(g)){if(g.want_)g.want_=max(g.want_,dt*2);return}
     if(self&&A.big&&A.wings===undefined&&g.s>RUN.GATE)A.wings=left>1&&(g.jumps+(g.salt||0))%2===0;   // whoever rides by himself shows his tricks in one jump and the wing in the next (tricks.js, perform)
     if(!can(g))return;const fore=A.free?g.fore:null;
     // by himself: over a cliff when he does nothing or time runs out, and with the wing still over his head whenever the ground falls away
