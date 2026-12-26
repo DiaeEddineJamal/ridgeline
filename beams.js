@@ -44,7 +44,6 @@ fn lampsAir(dir:vec3f,far:f32,j:f32)->vec3f{var o=vec3f(0.);
  if(Y.how.y>.5){let at=clamp(m/mw,min(real,12.),max(min(real,WAY),1.));let h=F.vpP*vec4f(F.cam.xyz+dir*select(at,real,real<60.),1.);if(h.w>.05){let sz=vec2f(textureDimensions(was));let p=(h.xy/h.w*vec2f(.5,-.5)+.5)*sz-.5;let b=floor(p);let fr=p-b;
   if(all(p>vec2f(-.5))&&all(p<sz-.5)){var a=vec3f(0.);var w=0.;let zt=min(z,900.);for(var i=0;i<4;i++){let k=vec2i(i&1,i>>1u);let q=textureLoad(was,clamp(vec2i(b)+k,vec2i(0),vec2i(sz)-1),0);if(!(q.r>=0.&&q.r<1e4)){continue;}let e=mix(1.-fr,fr,vec2f(k));let y=e.x*e.y*(1.-smoothstep(.06,.20,abs(min(q.a,900.)-zt)/max(zt,1.)));a+=q.rgb*y;w+=y;}
    if(w>.02){L=mix(L,a/w,.87*smoothstep(.02,.45,w)*mix(1.,.72,sat(g*4./max(dot(L,vec3f(.33)),1e-5))));}}}}
- if(F.dbg.x==31.){L=vec3f(s/max(1.35*mw_,1e-6))*.5/F.cam.w;}if(F.dbg.x==32.){L*=6.;}
  u.c=vec4f(L,z);u.h=u.c;return u;}`;
 export class Beams{
   // sbgOf, lbgOf: the two ways the shade maps are told where the light stands, for a set of numbers of our own
