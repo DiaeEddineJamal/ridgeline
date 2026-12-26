@@ -3,7 +3,7 @@
 //   inp.wing the key has just gone down (E, X, the button Wing), inp.pull he pulls, inp.stunt 'roll' or 'loop' with inp.way -1 or 1: a trick has just been asked for
 // Barrel roll and loop, lifting off with a pull, how a wing carries on after a landing: after Thin Air by Hridya Agrawal (github.com/hridaya423/thinair), used with permission (rider/flight.ts, pose.ts). Points, opening in a jump, letting go, sizes and landing are ours
 import {RUN,clamp,mix,sst,drop,dip,cross,sub,add,mul,dot,bed,centre,tiltAt} from './world.js';
-import {hits,INTO,edged} from './peak-ride.js';
+import {hits,INTO} from './peak-ride.js';import {choiceAt} from './peak-ways.js';
 import {start,fly,over,room} from './glide.js';
 import {flightAt,crossed} from './flights.js';
 import {Sail} from './sail.js';
@@ -44,7 +44,7 @@ export const wings=(g,dt,inp)=>{if(!RUN.SAILS)return;g.want_=inp.wing?ASK:max(0,
   if(F){if(g.want_&&F.big&&F.t<.5&&!F.quick){F.fast=2.2;g.want_=0}else if(g.want_&&F.age>.5&&F.open>.9&&!F.trick&&over(g)>5&&!g.done){let_go(g);g.want_=0;return}
     if(inp.stunt)F.ask=[inp.stunt,inp.way||1,.25];if(F.ask){if(begin(g,F.ask[0],F.ask[1])||(F.ask[2]-=dt)<=0)F.ask=null}else if(self&&!F.trick&&F.t>2.9)show(g,F);return}
   if(A){const h=over(g),left=(A.left||0)+(A.room||0),cliff=flightAt(g.s),kite=g.kite;if(swings(g)){if(g.want_)g.want_=max(g.want_,dt*2);return}
-    if(self&&A.big&&A.wings===undefined&&g.s>RUN.GATE)A.wings=left>1&&(g.jumps+(g.salt||0))%2===0;   // whoever rides by himself shows his tricks in one jump and the wing in the next (tricks.js, perform)
+    if(self&&A.big&&A.wings===undefined&&g.s>RUN.GATE)A.wings=left>1&&(g.jumps+(g.salt||0))%2===0&&!(RUN.LANES&&choiceAt(g.s));   // whoever rides by himself shows his tricks in one jump and the wing in the next (tricks.js, perform)
     if(!can(g))return;
     // by himself: over a cliff when he does nothing or time runs out, and with the wing still over his head whenever the ground falls away
     if(g.want_||(cliff&&drop(g.s)>5&&(!RUN.lay||h>7)||A.free)&&!A.turn&&!A.grab&&(A.auto||left<1.7||A.t>1.3)||kite&&left>.55&&!A.turn&&!A.grab||self&&A.t>.22&&left>.75&&h>1.3&&!A.turn&&!A.grab&&!(A.plan?.length&&A.t<.5))open(g);return}
