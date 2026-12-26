@@ -80,7 +80,7 @@ fn clad(o:VO,px:f32)->Mat{let r=o.r;let ax=abs(r.x);let sx=sign(r.x);let J=main_
    m.occ*=1.-.4*smoothstep(.004,.0,abs(t-.489));{let yk=yoke_(t,r.z,px);m.alb=mix(m.alb,K*(.9+.25*fb2(r.xz*30.)),yk.x);m.alb=mix(m.alb,CREAM,yk.y);hgt+=.0008*yk.x;}return m;}
   if(o.id==5u){// round the neck: the collar of the jacket, above it a scarf of dark fleece up into the helmet
    let n=fb2(vec2f(r.x*140.,r.z*160.)+r.y*90.);if(r.z>1.534||r.z<1.44||ax>.13){var m=nought(vec3f(.020,.021,.024)*(.7+.6*n),.95);m.sheen=vec3f(.018);hgt=.0006*n;return m;}
-   var m=shell(J,vec2f(atan2(r.x,-r.y-.02)*.07,r.z),px);m.alb=mix(m.alb,K,smoothstep(1.525-px,1.525+px,r.z));hgt+=.0008*smoothstep(1.524,1.527,r.z);let zi=line(r.x,.0035,px)*step(r.y,-.03);m.alb=mix(m.alb,vec3f(.022),zi);return m;}
+   var m=shell(J,vec2f(atan2(r.x,-r.y-.02)*.07,r.z),px);m.alb=mix(m.alb,K,smoothstep(1.525-px,1.525+px,r.z+select(0.,.2,F.eye.x>.5)));hgt+=.0008*smoothstep(1.524,1.527,r.z);let zi=line(r.x,.0035,px)*step(r.y,-.03);m.alb=mix(m.alb,vec3f(.022),zi);return m;}
   // the trunk. a dark yoke over the shoulders with a pale line under it, a zip in front, pockets, seams down the sides, a drawn hem
   var m=shell(J,vec2f(atan2(r.x,-(r.y+.02))*.16,r.z),px);let bk=smoothstep(-.02,.03,r.y);let yo=r.z-mix(1.372-.16*ax,1.355+.10*ax,bk);let y1=smoothstep(-px,px,yo);m.alb=mix(m.alb,K*(.9+.25*fb2(r.xz*30.)),y1);m.alb=mix(m.alb,CREAM,line(yo+.0045,.0032,px));hgt+=.0008*y1;
   let hz=r.z-hemZ(r);let he=smoothstep(.034+px,.034-px,hz);let hr=sin(atan2(r.x,r.y+.02)*75.)*smoothstep(.0024,.0010,px);m.alb=mix(m.alb,K*(1.+.15*hr),he);hgt+=he*(.0004*hr-.0010);

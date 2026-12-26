@@ -42,6 +42,11 @@ export const NOSE=.115,BROW=.125;
 const HIGH=.40,OVER=.74;
 const blend=(a,b,w)=>{if(w<=0)return a;if(w>=1)return b;const yaw=atan2(b.F[0],b.F[1]),S=sin(yaw),C=cos(yaw),d=a.c.map((x,i)=>x-b.c[i]),back=-(d[0]*S+d[1]*C),side=d[0]*C-d[1]*S,q=min(1,w/.80),go=(1-q)*(1-q)*(1+.6*q),y=back*go,x=side*(1-sst(0,.66,w)),z=mix(d[2],HIGH,sst(0,.56,w))*(1-sst(OVER,1,w)),t=sst(.10,.92,w),
   c=[b.c[0]-S*y+C*x,b.c[1]-C*y-S*x,b.c[2]+z],F=nrm(a.F.map((x,i)=>mix(x,b.F[i],t))),U0=nrm(a.U.map((x,i)=>mix(x,b.U[i],t))),R=nrm(cross(F,U0));return{...a,c,F,R,U:cross(R,F),fov:2*atan(mix(tan(a.fov*PI/360),tan(b.fov*PI/360),t))*360/TAU}};
+// where his neck carries his head, and the bars of him his eyes must not come into: both arms, the shoulders, back and legs, each with how far off its middle the eye has to stay: what he wears and a hand's breadth. Q: his bones, xf: moves a place with its bone, bone(name), J: the joints at rest, to: from his own axes to metres right, ahead and up from his feet
+const ROUND=[['upperarm_l','lowerarm_l',.075],['upperarm_r','lowerarm_r',.075],['lowerarm_l','hand_l',.050],['lowerarm_r','hand_r',.050],['upperarm_l','upperarm_r',.080],['spine_03','pelvis',.125],['thigh_l','calf_l',.090],['thigh_r','calf_r',.090],['calf_l','foot_l',.070],['calf_r','foot_r',.070]],CLEAR=.130;
+export const neckOf=(Q,xf,bone,J,to)=>{const at=n=>to(xf(Q[bone(n)],J[n])),n=to(xf(Q[bone('head')],[0,-.02,1.50]));n.bars=ROUND.map(([a,b,r])=>[at(a),at(b),r+CLEAR]);return n};
+// a place moved out of them, softly: the nearer the more, and never by a jerk. up and to the side as he looks (F, U), never back: behind his eyes is his neck, and he would look down into his collar
+const outOf=(p,bars,F,U)=>{for(let k=0;k<3;k++)for(const[a,b,r]of bars){const u=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],v=[p[0]-a[0],p[1]-a[1],p[2]-a[2]],t=clamp(dot(u,v)/(dot(u,u)||1),0,1),d=v.map((x,i)=>x-u[i]*t),l=Math.hypot(...d)||1e-6,x=r-l;if(x<-.06)continue;const s=.012*Math.log(1+exp(x/.012)),back=min(0,dot(d,F)),e=nrm(d.map((y,i)=>(y-F[i]*back)/l+.35*U[i])),k=max(dot(e,d)/l,.35);p=p.map((y,i)=>y+e[i]*s/k)}return p};
 export class Eyes{
   // what main.js draws of him and of the others. head: his own is taken off. pass: how much the lines of his wing go while the lens flies through them. of: another rider: nearer to the lens than 2.2 metres, or between it and the player, he dissolves within a quarter of a second: by time and not by distance, or somebody who rides along there would stay half there. near: how much of the picture is the one from close behind on snow. cords: how much the lines of a small wing go, which are in the way only where the wing itself does not fit into the picture. to: where in it he is going, parts of its width from the middle
   get veil(){const e=this.now,w=e?.w||0,n=e?.near||0;return{head:w>OVER,pass:sst(.30,.45,w)*(1-sst(.80,.97,w)),near:n*(1-w),cords:n*(1-w)*sst(.75,1.15,this.wide||2),to:.11*(this.near.to||0)*n*(1-w),of:v=>n>0?(1-w)*sst(0,1,this.gone[v.at]?.k||0):0}}
@@ -81,6 +86,8 @@ export class Eyes{
     [R,U,F]=calmed(e.flip,R,U,F);   // a roll or a loop under the wing: he looks as if he were not turning, and then the whole picture turns
     // the eyes sit in a head that turns on its neck
     const P=add(add(r.P,mul(r.r,this.p[0])),add(mul(r.f,this.p[1]),mul(r.up,this.p[2]))),S=sin(this.yaw),C=cos(this.yaw),a=lag+.003*j*q(24,3),b=.006*j*q(26,1);for(let i=0;i<3;i++)P[i]+=F[i]*NOSE+U[i]*BROW;P[0]+=S*a+C*b;P[1]+=C*a-S*b;P[2]+=clamp(fall,-.06,.06)+.007*j*q(31,2)+.012*wind*q(5,4);
+    // out over his own shoulder, looking down past it, he would have the lens in his sleeve
+    if(neck.bars){const A=[r.r,r.f,r.up],d=P.map((x,i)=>x-r.P[i]),own=v=>A.map(a=>dot(a,v)),x=outOf(own(d),neck.bars,own(F),own(U));for(let i=0;i<3;i++)P[i]=r.P[i]+A[0][i]*x[0]+A[1][i]*x[1]+A[2][i]*x[2]}
     // as wide as a look through goggles, wider the faster he goes. a narrow window shows less to the sides and not more above
     this.fov+=(mix(mix(STILL,SLOW,sst(0,15,e.v)),FAST,sst(8,50,e.v))-this.fov)*k(3.6);const wide=clamp(this.fov+gape-this.less,60,108);
     return{c:P,F,R,U,fov:2*atan(tan(wide*PI/360)*min(1,tall))*360/TAU}}
