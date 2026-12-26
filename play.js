@@ -213,7 +213,7 @@ export async function play({level,frame,stats,D,cv,say,Q,setSize,cut,move,ts,lig
   let snowKeys=false;const trickOf=(w,k)=>trickBy(w,k,g.strapped),thumbs_=()=>{if(thumbs){thumbs.names=Object.fromEntries(WAYS.map(([w])=>[w,[0,1].map(k=>short(TRICKS[trickOf(w,k)]))]));thumbs.name(true)}};
   // the lip he comes to next: a ramp, or a place where the ground falls away under him
   const ahead=()=>{if(g.crash||g.air||g.wing||g.v<=9)return null;const q=g.ramps?.next(g.s,g.v*2.2);if(q&&!q.little)return q;return g.strapped&&RUN.LIPS?.find(q=>q.h>=4&&q.s>g.s&&q.s-g.s<g.v*1.5)||null};
-  const cues=now=>{if(snowKeys!==!!g.strapped){snowKeys=!snowKeys;thumbs_()}const how=inHand(),shut=!mine||M.on||!!ended||!!g.crash||fadeTo>0,F=g.wing;let rows=null,much='';if(phone){if(how===2){const A=g.air;text($('tsec'),A?.over?`Top again: ${short(TRICKS[A.over])}`:'ring to a side: the other one, two buttons: both in one')}if(!shut&&wing_.rose<4){rows=kiteRows(g,{how});much='full'}}
+  const cues=now=>{if(snowKeys!==!!g.strapped){snowKeys=!snowKeys;thumbs_()}const how=inHand(),shut=!mine||M.on||!!ended||!!g.crash||fadeTo>0,F=g.wing;let rows=null,much='';if(phone){if(how===2){const A=g.air;text($('tsec'),A?.over?`Top again: ${short(TRICKS[A.over])}`:tried<6&&!g.strapped?'ring to a side: the other one, two buttons: both in one':'')}   /* on snow the button of the wing stands there */if(!shut&&wing_.rose<4){rows=kiteRows(g,{how});much='full'}}
     else if(!shut){if(F){if(F.quick||F.t>1.5){rows=wingRows(g,{how});much=howMuch(help,wing_.did,6,20)}}else if(g.air?.big||ahead()){const alt=down.has('s')||[...navigator.getGamepads?.()||[]].some(p=>p&&p.buttons[5]?.pressed)?1:0;rows=trickRows(g,{how,alt});much=howMuch(help,tried)}else if(g.kite&&(help==='full'||wing_.rose<4&&help!=='off')){rows=kiteRows(g,{how});much='full'}}
     cue.show(rows,much,{now,shut:shut&&!g.crash})};
   // one hint in the same place. what: which key, by its name in cue.js, or nothing
@@ -372,7 +372,7 @@ export async function play({level,frame,stats,D,cv,say,Q,setSize,cut,move,ts,lig
     if(thumbs)thumbs.air(!!g.air?.big&&!g.crash||(q=>!g.crash&&!!q&&!q.little)(g.ramps?.on(g.s,g.u)));
     {const q=mine&&!g.crash&&!g.air&&g.v>9?g.ramps?.next(g.s,g.v*2.4):null;if(q&&q!==shown_&&(q.kind==='mega'||q.kind==='over')){shown_=q;pop(AHEAD[q.kind],'',900,1)}}
     // the flow is half full and nobody has told him yet what it is good for
-    if(mine&&!phone&&flowed<3&&g.flow?.x>.5&&!g.flow.on&&!g.crash&&!g.air&&!g.wing&&!ended&&g.v>9&&now-flowSaid>14e3){flowSaid=now;hint('flow','Spend the Flow, go faster',3600)}
+    if(mine&&!phone&&flowed<3&&g.flow?.x>.5&&!(g.flow.on>.05)&&!g.crash&&!g.air&&!g.wing&&!g.kite&&!ended&&g.v>9&&now-flowSaid>14e3){flowSaid=now;hint('flow','Spend the Flow, go faster',3600)}
     if(mine&&!downs&&!slid&&!g.crash){if(own.slide&&g.slideW>.5&&!g.guided)slid=true;else if(past(tip(RUN.TIPS[1])))hint('slide','Hold to slide through the bend',3200)}
     if(mine&&!downs&&!tucked&&!g.crash){if(own.tuck&&g.tuck>.6&&!g.guided)tucked=true;else if(past(tip(RUN.TIPS[0])))hint('tuck','Hold to tuck, and go faster',3200)}
     // both hairpins, for whoever has not come down yet, until they are round them, and is too fast for them
