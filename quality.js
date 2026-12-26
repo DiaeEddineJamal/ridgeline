@@ -43,6 +43,7 @@ export const kept=read(),keep=o=>{Object.assign(kept,o);try{localStorage.setItem
 // motion blur: how long the shutter stays open, as a share of the usual 1/96 of a second. it works at once, whatever the level
 export const BLURS={off:['Off',0],light:['Light',.5],normal:['Normal',1],strong:['Strong',1.8]};
 export const blurring=()=>BLURS[kept.blur]?kept.blur:'normal';
+// kept.film: the film look (grade.js). kept.flare: the reflections in the lens (lens.js)
 // the player's choice: a level or 'auto'
 export const choice=()=>NAMES.includes(kept.pick)?kept.pick:'auto';
 // ---------- phones only: loading that breaks off for want of memory is begun again with LEAN. kept.begun: loading has started and not come to its end, which is all that is left to see when the browser itself was closed over it. kept.lean stays until the player picks a level
