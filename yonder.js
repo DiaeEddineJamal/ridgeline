@@ -6,7 +6,6 @@
 //   lists           trees that really stand there (far_ in the files) were drawn in hundreds of short runs that the processor looked for: the card goes through them as well, with the same look over the hills
 //   woods, paint    the same rule in the colour of the far land (wooded): every place that has a tree lies in its shade, and where the tree is too far off to be drawn it is painted, crown by crown, as far as the land goes. chart: how thick the wood is, square by square, worked out once by the card, so that paint and trees are of one mind
 // a thing is crossed cards near by, one picture that turns to whoever looks farther off (one gives way to the other dot by dot, faded in air.js), and stands ever thinner toward the end of the way: there it grows smaller until it is gone, and the paint takes over
-import {phone} from './phone.js';
 const {min,max,floor,ceil,hypot,round}=Math,N=1536,G=384,ROOM=64,THING=28,SEA=-150,M=1024;
 export const CHART=16+M*M*5;   // bytes: where the chart lies, then trees, bushes and more for every square, then the shade of the trees that really stand there
 const TREE=(flat,pic,w,s0,s1,o={})=>({flat,pic,w,s0,s1,...o});
@@ -49,7 +48,9 @@ fn rule_(c:Sort,ci:i32,p:vec2f,z:f32,a:f32,dark:f32,fold:f32,gr:vec2f,nz:f32,lev
  return vec4f(clamp(much,c.least*.5,1.)*smoothstep(c.s0,c.s1,level)*smoothstep(c.t1,c.t0,z+90.*(wood-.5))*select(1.,smoothstep(${f((C.sea??SEA)+4)},${f((C.sea??SEA)+12)},z),c.wood>0.)*edge,wood,old,open);}`;
 // what goes into the shaders of a road, last of all (finish.js). n: the chart, binding 20 of main.js
 const off=()=>typeof location!=='undefined'&&/[?&#]yonder=0/.test(location.search+location.hash);
-export const paints=(road,level)=>!phone&&!off()&&(level==='high'||level==='ultra')&&!!COUNTRY[road]&&!COUNTRY[road].offer;
+// withLand: main.js says before any shader is made whether this device has the country at all, for the levels of a phone have the same names
+let has=true;export const withLand=v=>{has=v};
+export const paints=(road,level)=>has&&!off()&&(level==='high'||level==='ultra')&&!!COUNTRY[road]&&!COUNTRY[road].offer;
 export const wooded=(label,s,road,level)=>{if(label!=='world'||!paints(road,level))return s;const C=COUNTRY[road],sat=C.sat,at=/\{let fr_=(\.20\*)?smoothstep\(900\.,2600\.,d\);/;if(!at.test(s))throw new Error('the woods find no far land in the shaders of '+road);
   return s.replace(at,m=>`if(!stk){let w_=woods_(P,N,V,L,o.a.y,d,px,${/fn ribs_\(/.test(s)?'ribs_(P.xy,px).z':'.5'},o.l.w);alb*=w_.s;let k_=w_.c;alb=mix(alb,vec3f(${C.crown.map(x=>f(x)).join()})*w_.t,k_);rock*=1.-k_;N=normalize(mix(N,w_.n,k_*.75));}`+m)+RULE(C,SETS(road,level).slice(0,1),ROW(road))+/*wgsl*/`
 @group(0) @binding(20) var<storage,read> woodB:array<u32>;

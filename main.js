@@ -23,7 +23,7 @@ import {Figure,rotv,xf,qm,arc,about} from './motion.js';
 import {NOISE} from './noise.js';
 import {See,Sheet,Heap,ROW} from './see.js';
 import {Woods,cells} from './woods.js';
-import {Sift} from './sift.js';import {Yonder,COUNTRY,CHART,paints} from './yonder.js';
+import {Sift} from './sift.js';import {Yonder,COUNTRY,CHART,paints,withLand} from './yonder.js';
 import {Bounce,packing} from './bounce.js';
 import {Spray} from './peak-spray.js';
 import {Eyes,neckOf} from './eyes.js';
@@ -162,7 +162,7 @@ async function boot(){
   if(RUN.WOODS==='fine'){RUN.WOODS=L.woods>0&&!phone&&Q.get('woods')!=='0';if(RUN.WOODS)for(const[k,m]of Object.entries(WJ.mesh))if(/^tree\d2$/.test(k)){const V=new Float32Array(WB,m.off,m.n*10);for(let i=8;i<V.length;i+=10)V[i]=Math.floor(V[i]+.01)+.2}}
   if(L.woods&&L.wild&&!phone&&!WJ.mesh.tree4&&RUN.GROVE?.kinds.some(k=>k[0]==='tree4')){const bin=await load('pine.bin','arrayBuffer');for(const k in PINE)WJ.mesh[k]={...PINE[k],bin}}
   if(RUN.WOODS&&WJ.mesh.tree41){const q=WJ.mesh.tree41,b=q.bin||WB;plates(new Float32Array(b,q.off,q.n*10),new Uint32Array(b,q.ioff,q.ni))}
-  stage='';say('Setting the road');mark('Setting the road');const sun=WJ.sun,path=new Path(),world=[],see=new See(D,BU,RUN.WOODS?150000:undefined),woods=RUN.WOODS?new Woods(path):null;
+  stage='';say('Setting the road');mark('Setting the road');const sun=WJ.sun,path=new Path(),world=[],see=new See(D,BU,RUN.WOODS?150000:undefined),woods=RUN.WOODS?new Woods(path):null;withLand(!!woods&&!!L.wild);
   // where much grows the graphics card itself chooses what of it is in the picture (sift.js)
   const sift=woods&&Q.get('sift')!=='0'&&(Q.get('sift')==='1'||L.lush>=1||L.wild)?woods.sift=new Sift(D,BU,STEP,!+Q.get('all')):null;
   // where the road winds back and forth, the leg above is passed long ago and still in sight. behind: for every 10 m how far back the road comes near once more
