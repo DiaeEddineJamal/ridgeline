@@ -75,7 +75,7 @@ export const WIDE=1,HALF=2.7;
 // r: the lane it stands on. o: metres to the right of the middle of that lane, u: of the line
 export const GATES=(()=>{const l=[],g=(s,u,col,way=0,r=0)=>l.push({s,u,w:r?HALF+.5:HALF,col,way,r}),m=(s,u,way=0,r=0)=>l.push({s,u,way,r,mark:true});m(GATE+4,0);let o=-1;
   // [from, to, how far apart, how far out to the sides]
-  for(const[a,b,d,w]of[[R+62,U-20,62,1.6],[U+40,LIP1-80,66,2.2],[I+66,I+150,58,2.6],[G+40,F-24,64,4.6],[F+36,F+100,52,2.4],[V+20,E-20,60,2.2],[E+20,O-20,56,2.0],[O+24,LIP2-70,62,1.8],[S3+60,LIP3-50,56,2.0],[M+60,FINISH-60,60,3.0]])for(let s=a,i=0;s<b;s+=d,i++){if(FORKS.some(f=>s>f.from-30&&s<f.to+32))continue;o=-o;const u=o*w*(.72+.5*hash(i,a));open(s)&&!nearJump(s,18,56)&&plain(s,1.9)?g(s,u,o>0?'R':'B'):m(s,u*.35)}
+  for(const[a,b,d,w]of[[R+62,U-20,50,1.6],[U+40,LIP1-80,54,2.2],[I+66,I+150,46,2.6],[G+40,F-24,49,4.6],[F+36,F+100,42,2.4],[V+20,E-20,50,2.2],[E+20,O-20,44,2.0],[O+24,LIP2-70,52,1.8],[S3+60,LIP3-50,46,2.0],[M+60,FINISH-60,49,3.0]])for(let s=a,i=0;s<b;s+=d,i++){if(FORKS.some(f=>s>f.from-30&&s<f.to+32))continue;o=-o;const u=o*w*(.72+.5*hash(i,a));open(s)&&!nearJump(s,18,56)&&plain(s,1.9)?g(s,u,o>0?'R':'B'):m(s,u*.35)}
   for(const f of FORKS){m(f.from-58,0);for(const[c,k]of[['B',-1],['O',1]]){const u=k<0?f.left:f.right;m(f.from+14,u,k);for(let s=f.from+36,i=0;s<f.to-14;s+=44,i++){const x=u+(i%2?1:-1)*(k<0?.7:1.6);open(s)&&!JUMPS.some(q=>!q.r&&abs(q.o-u)<3&&s>q.s-12&&s<q.s+q.len+44)&&plain(s,1.9)?g(s,x,c,k):m(s,k<0?u:x,k)}m(f.to+4,u*.74,k)}m(f.to+40,0)}
   for(const f of FLIGHTS){m(f.lip-30,0);m(f.lip,0);m(f.land+44,0)}m(FINISH-20,0);m(FINISH+60,0);
   // the ways at the sides: few, wide apart, now left and now right on their lane, none where it still lies beside the middle one

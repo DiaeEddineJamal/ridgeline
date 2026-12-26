@@ -7,7 +7,7 @@ let bad=0;const is=(w,ok,m='')=>{if(!ok)bad++;console.log(ok?'ok  ':'BAD ',w,m)}
 // with the help on the board follows the bends on snow as well
 {const g=fresh(510,20);let far=0;for(let i=0;i<60*60&&!g.crash&&g.s<RUN.LIP-5;i++){g.step(1/60,{manual:false,steer:0,tuck:false,slide:false});far=Math.max(far,Math.abs(g.u))}is('hands off with steering help: to the cliff',!g.crash&&g.s>=RUN.LIP-6,`metre ${g.s.toFixed(0)}, ${far.toFixed(1)} m from the middle at most`)}
 // a fall in the fork: up again on the side one was on
-if(RUN.FORK)for(const o of[-1,1]){const u0=o<0?RUN.FORK.left:RUN.FORK.right,g=fresh((RUN.FORK.from+RUN.FORK.to)/2,20,u0);g.tumble();for(let i=0;i<90;i++)g.step(1/60,{steer:0,manual:true});g.again();is('gets up on his side of the fork, '+(o<0?'left':'right'),g.u*o>0,g.u.toFixed(1))}
+if(RUN.FORK)for(const o of[-1,1]){const u0=o<0?RUN.FORK.left:RUN.FORK.right,g=fresh((RUN.FORK.from+RUN.FORK.to)/2,20,u0);g.tumble();for(let i=0;i<90;i++)g.step(1/60,{steer:0,manual:true});g.again();const x=g.u-W.RUN.mid(g.s);is('gets up on his side of the fork, '+(o<0?'left':'right'),x*o>0,x.toFixed(1))}
 // deep snow beside the piste: no leap where a wall begins
 {let most=0;for(const s of(await import('../peak-mount.js')).CUTS.filter(q=>q[0]>RUN.GATE).map(q=>(q[0]+q[1])/2))for(const o of[-1,1]){const H=W.RHW+W.extra(s),g=fresh(s,20,o*(H+1.5));for(let i=0;i<120*3&&!g.crash;i++){const u=g.u;g.step(1/120,{manual:true,steer:o*.25,tuck:false,slide:false});most=Math.max(most,Math.abs(g.u-u))}}is('no leap sideways at a wall',most<.35,most.toFixed(2)+' m in a step at most')}
 // the slide key held: he stops, and stays on the piste
