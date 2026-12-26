@@ -4,8 +4,8 @@ const once=(s,a,b)=>{const n=s.split(a).length-1;if(n!==1)throw new Error('iced:
 export const ICE=/*wgsl*/`
 fn oldIce(o:VO,P:vec3f,G:vec3f,V:vec3f,d:f32,px:f32,X:vec2f,Y:vec2f)->Snow{var q:Snow;let L=F.sun.xyz;let lake=o.a.w>-70.;
  if(lake){// a hand of snow lies over half of it, blown into long tongues; between them black clear ice with white cracks through it
-  let a=nz_(P.xy,61.,.21,X,Y).rgb;let b=nz_(vec2f(P.x*.8+P.y*.45,(P.y*.8-P.x*.45)*.33),23.,.47,X,Y).rg;let c=nz_(P.xy,4.7,.13,X,Y).rgb;let lie=smoothstep(.57,.68,a.r*.52+b.r*.38+c.g*.12);
-  let w1=abs(a.g-.5+(c.r-.5)*.10);let w2=abs(b.g-.5+(c.b-.5)*.16);let cr=max(smoothstep(.016+px*.02,.0,w1),.7*smoothstep(.014+px*.03,.0,w2))*smoothstep(2.5,.4,px);let bub=smoothstep(.66,.80,c.b)*.35;
+  let a=nz_(P.xy,61.,.21,X,Y).rgb;let b=nz_(vec2f(P.x*.8+P.y*.45,(P.y*.8-P.x*.45)*.33),23.,.47,X,Y).rg;let c=nz_(P.xy,4.7,.13,X,Y).rgb;let pg=max(length(X),length(Y));let fine_=smoothstep(.45,.09,pg);let wl=.055+.10*smoothstep(.25,2.5,pg);let big=nz_(P.xy,410.,.33,X,Y).r-.5;let lie=smoothstep(.625-wl,.625+wl,a.r*.52+b.r*.38+mix(.5,c.g,fine_)*.12+big*.42);
+  let w1=abs(a.g-.5+(c.r-.5)*.10);let w2=abs(b.g-.5+(c.b-.5)*.16);let cr=max(smoothstep(.016+px*.02,.0,w1),.7*smoothstep(.014+px*.03,.0,w2))*smoothstep(2.5,.4,px);let bub=smoothstep(.66,.80,c.b)*.35*fine_;
   let deep=mix(vec3f(.030,.075,.095),vec3f(.10,.21,.26),a.b*.7+bub);q.alb=mix(mix(deep,vec3f(.62,.74,.80),cr*.75+bub*.4),vec3f(.80,.83,.87),lie);
   let r=vec3f((c.rg-.5)*.020*(1.-lie)+(b.rg-.5)*.10*lie,0.);q.n=normalize(G+r);q.soft=normalize(G+r*.5);q.rough=mix(mix(.10,.34,cr),.80,lie);q.open=1.;q.sun=1.;q.glint=vec3f(0.);return q;}
  let h=o.a.x;let k=nz_(P.xy+P.z*vec2f(.7,.4),5.3,.11,X,Y).rgb;let k2=nz_(vec2f(P.x+P.y,P.z*1.7),2.1,.37,X,Y).rgb;

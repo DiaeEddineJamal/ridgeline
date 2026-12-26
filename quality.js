@@ -57,10 +57,12 @@ export async function probe(D){
   const go=async(N,ms)=>{let best=1e9;for(const t=performance.now();performance.now()-t<ms;){const t0=performance.now(),e=D.createCommandEncoder(),k=e.beginComputePass();k.setPipeline(p);k.setBindGroup(0,g);for(let i=0;i<N;i++)k.dispatchWorkgroups(64,64);k.end();D.queue.submit([e.finish()]);await D.queue.onSubmittedWorkDone();best=Math.min(best,performance.now()-t0)}return best};let ms;if(phone)ms=await go(8,170)/8;else{await go(8,60);let n=32,t=await go(n,1);while(t<9&&n<512)t=await go(n*=2,1);ms=Math.max(.001,(await go(n,130)-await go(4,30))/(n-4))}
   b.destroy();return ms}
 export const levelFor=ms=>ms<FAST[0]?'high':ms<FAST[1]?'medium':'low',FAST=phone?[.36,.95]:[.2,.3];   // a computer: an RTX 4060 for laptops takes .11 and draws High in 7 ms, the graphics inside a Ryzen (RDNA 2) .37: that is 40 ms for High, 24 for Medium and 13 for Low
+// the player's own choice stands, but when this card is far too slow for it he is told once (play.js): most laptops have two, and a browser often takes the small one. gives the level that fits, or null
+export const over=(pick,ms)=>{const n=NAMES.indexOf(levelFor(ms));return!phone&&ms>0&&n<2&&NAMES.indexOf(pick)>n?NAMES[n]:null};
 // the level for this visit. a laptop on battery is several times slower than on the mains, so that a level was too much is believed for one day only. auto never picks ultra, and never goes back above a level that proved too much for this card (kept.most, see pace.js)
 export async function level(D,info,ask){
   const who=`${info.vendor||''} ${info.architecture||''}`.trim();if(kept.card!==who)keep({card:who,speed:undefined,most:undefined,fit:undefined});begin();
   if(phone&&kept.lean&&!ask)return{name:'low',...LEAN,auto:true,who};
-  const pick=NAMES.includes(ask)?ask:choice();if(pick!=='auto')return{name:pick,...LEVELS[pick],auto:false,who};
+  const pick=NAMES.includes(ask)?ask:choice();if(pick!=='auto'){if(!phone&&!ask&&!(kept.speed>0))keep({speed:info.isFallbackAdapter?99:await probe(D)});return{name:pick,...LEVELS[pick],auto:false,who,over:ask?null:over(pick,kept.speed)}}
   if(!(kept.speed>0))keep({speed:info.isFallbackAdapter?99:await probe(D)});
   const n=Math.min(NAMES.indexOf(levelFor(kept.speed)),ios?1:9),m=Date.now()-kept.when<864e5?NAMES.indexOf(kept.most):-1,name=NAMES[m>=0?Math.min(n,m):n];return{name,...LEVELS[name],...(ios?{tex:4,lean:true}:{}),auto:true,who}}   // an iPhone starts with the small textures, which hardly shows on its screen. a level the player picks has the full ones

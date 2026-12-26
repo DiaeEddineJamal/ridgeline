@@ -18,7 +18,7 @@ export class Path{
     for(const[len,k1,g1]of segs){const n=Math.round(len/step);for(let i=0;i<n;i++){const w=sst(0,1,(i+.5)/n),k=mix(k0,k1,w),g=mix(g0,g1,w);X.push(x);Y.push(y);Z.push(z);H.push(h);K.push(k);G.push(g);h+=k*step;x+=Math.sin(h)*step;y+=Math.cos(h)*step;z-=g*step}k0=k1;g0=g1}
     if(RUN.slope&&segs===COURSE){let z=TOP;for(let i=0;i<Z.length;i++){Z[i]=z;G[i]=RUN.slope(i*step,G[i]);z-=G[i]*step}}   // the snow course has its rolls and brows from a table of its own (peak-course.js)
     if(tie){const i=Math.round(tie.at/step),a=tie.h-H[i],c=Math.cos(a),q=Math.sin(a),x0=X[i],y0=Y[i],z0=Z[i];for(let j=0;j<X.length;j++){const dx=X[j]-x0,dy=Y[j]-y0;X[j]=tie.x+dx*c+dy*q;Y[j]=tie.y-dx*q+dy*c;Z[j]+=tie.z-z0;H[j]+=a}}
-    Object.assign(this,{X,Y,Z,H,K,G,n:X.length,len:X.length*step});this.ends=null;if(segs===COURSE&&RUN.LOOP)this.close(RUN.LOOP)}
+    const F=a=>Float64Array.from(a);Object.assign(this,{X:F(X),Y:F(Y),Z:F(Z),H:F(H),K:F(K),G:F(G),n:X.length,len:X.length*step});this.ends=null;if(segs===COURSE&&RUN.LOOP)this.close(RUN.LOOP)}
   // ---------- a ride without an end. the road goes into a tunnel (in: at which metre), and in the middle of a long bend down there, where neither mouth can be seen, its end and its beginning are the same place: the tunnel that leads to metre 0 is
   // built once more behind the end, metre by metre the same, only moved. so whoever comes to the place 'out' is set back by L metres and by D in the world, and nothing in the picture changes (Ride.wrap in game.js, move in main.js)
   // tail: the pieces from metre 'from' to 'out'. lead: the pieces from there to metre 0, x marks the bend whose curvature is found here, so that both ends head the same way. mouth: where the road comes out into the open
@@ -33,7 +33,7 @@ export class Path{
   // how many metres it is from the place s, under the ground, to the nearest mouth. 0: in the open
   under(s){const q=this.ring;return !q?0:s>q.into?Math.min(s-q.into,q.out+q.mouth-q.first-s):s<q.mouth?q.mouth-s:0}
   at(s){const q=this.ring;if(q){let k=0;if(s>q.out){s-=q.L;k=1}else if(s<q.first){s+=q.L;k=-1}const f=clamp((s-q.first)/this.step,0,q.row.length-1.001),i=Math.floor(f),t=f-i,a=q.row[i],b=q.row[i+1],L=j=>a[j]+(b[j]-a[j])*t;return{x:L(0)+k*q.D[0],y:L(1)+k*q.D[1],z:L(2)+k*q.D[2],h:L(3)-k*q.spin,k:L(4),g:L(5)}}
-    const f=clamp(s/this.step,0,this.n-1.001),i=Math.floor(f),t=f-i,L=a=>mix(a[i],a[i+1],t);return{x:L(this.X),y:L(this.Y),z:L(this.Z),h:L(this.H),k:L(this.K),g:L(this.G)}}
+    const f=clamp(s/this.step,0,this.n-1.001),i=Math.floor(f),t=f-i,{X,Y,Z,H,K,G}=this;return{x:X[i]+(X[i+1]-X[i])*t,y:Y[i]+(Y[i+1]-Y[i])*t,z:Z[i]+(Z[i+1]-Z[i])*t,h:H[i]+(H[i+1]-H[i])*t,k:K[i]+(K[i+1]-K[i])*t,g:G[i]+(G[i+1]-G[i])*t}}   // asked for a thousand times a picture, so nothing is made here but the answer
 }
 export const crown=u=>.035*(1-(u/RHW)**2)-(Math.abs(u)>RHW?.03:0);
 // what one rides on, by place (RUN.GATE: from there on snow), how much wider than the road it is on each side, how far below the line of the path the ground lies (RUN.drop, under a flight), and how much steeper it falls there

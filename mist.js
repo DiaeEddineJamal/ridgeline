@@ -44,7 +44,7 @@ class Mist{
     this.fog=mix(1,.35,thin)*(now.fog||0);this.sea.now=[...WJ.sun,thin,...this.flow,this.run,this.amount,sink,mix(1,.35,now.night||0),.8*(1-.7*(now.night||0)),0]}
   // the box a layer every second picture: from a road nobody sees the difference
   light(e,clock){if(this.awake&&((this.odd=!this.odd)||Math.abs(clock-this.sea.t)>3))this.sea.light(e,clock)}
-  draw(e,frame){if(this.awake)this.sea.draw(e,frame)}
+  draw(e,frame){if(this.awake)this.sea.draw(e,frame);else this.sea.cut=true}
   over(k){if(this.awake)this.sea.over(k)}}
 class Dust{constructor(){this.dust=0;this.st=null}
   size(){}light(){}draw(){}over(){}

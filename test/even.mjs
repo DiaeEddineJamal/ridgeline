@@ -1,4 +1,5 @@
 // Does the pace hold still? A made-up card and screen ride along pace.js, and what arrives beside the ride comes in small steps.   node test/even.mjs
+globalThis.window??=globalThis;globalThis.location??={search:'',hash:''};globalThis.localStorage??={getItem:()=>null,setItem(){}};globalThis.matchMedia??=()=>({matches:false,addEventListener(){}});globalThis.addEventListener??=()=>{};
 import {Pace,ratesOf} from '../pace.js';import {spare,sliced,easy,shown,rest} from '../spare.js';import {Heap,Sheet} from '../see.js';
 let bad=0;const is=(w,ok,m='')=>{if(!ok)bad++;console.log(ok?'ok  ':'BAD ',w,m)};
 // hz: the screen. cost(t): ms of the card at size 1. script ms. busy: share of refreshes a busy script leaves out
@@ -14,6 +15,7 @@ const hill=t=>8.6+1.4*Math.sin(t/9)+1.2*Math.sin(t/23+1)+(t%70>62?1.6:0);
 {const r=ride({cost:()=>6,begin:22,sec:40});is('begun too low, it is quick within some seconds',r.P.rate>70&&r.P.scale>.95,`${r.P.rate.toFixed(0)}, size ${r.P.scale.toFixed(2)}`)}
 {const r=ride({cost:()=>45,begin:45,lo:.85,hi:1.4,sec:30,hz:60});is('a card that cannot is told so',r.P.floor>=4,r.P.floor)}
 {const p=new Pace({min:.8,max:1});p.period=1/144;p.begin(9,5);for(let i=0;i<400;i++)p.refresh(1/60);is('another screen is noticed',Math.abs(p.period*60-1)<.01,(1/p.period).toFixed(0)+' Hz')}
+{const{over}=await import('../quality.js');is('Ultra on a small built-in chip: Low or Medium is offered',over('ultra',.37)==='low'&&over('high',.25)==='medium');is('nobody is told on a strong card, nor on a level that fits',over('ultra',.11)===null&&over('low',.37)===null&&over('medium',.25)===null)}
 // ---------- small steps
 {const n=300,V=new Float32Array(n*n*12),I=new Uint32Array((n-1)*(n-1)*6);let k=0;for(let y=0;y<n;y++)for(let x=0;x<n;x++)V.set([x*7+Math.sin(y),y*9,Math.sin(x)*5],(y*n+x)*12);for(let y=0;y<n-1;y++)for(let x=0;x<n-1;x++){const i=y*n+x;I.set([i,i+1,i+n,i+1,i+n+1,i+n],k);k+=6}
   const a=new Heap(I,V,12,[400,500]);let most=0,steps=0;const g=Heap.steps(I,V,12,[400,500]);for(;;){const t=performance.now(),{done,value}=g.next();most=Math.max(most,performance.now()-t);steps++;if(done){is('the bunches of the land are the same made in small steps',Buffer.compare(Buffer.from(a.index.buffer),Buffer.from(value.index.buffer))===0&&a.B.every((x,i)=>x===value.B[i]),steps+' steps');break}}
