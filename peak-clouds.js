@@ -46,8 +46,6 @@ const ROAD=(o,s,at=0)=>{if(!o.road)return s;const put=(a,b)=>{if(!s.includes(a))
   if(at){s=s.replace('struct UL{t:f32,z:f32,w:f32,d:f32};',LIVE);return s}
   put('fn now_()',LIVE+'\n@group(1) @binding(7) var<uniform> U:UL;\nfn now_()');put('-smoothstep(1500.,6500.,t);','-smoothstep(800.,3000.,t);');put('let sg=min(d,1.)*','let sg=U.sun.w*min(d,1.)*');
   s=s.replace(/ \/\/ the air before the cloud, then the glow[^\n]*\n[^\n]*\n[^\n]*/,' return vec4f(c,T);}');
-  // under a closed sky less light comes from above as well: in the rain the mist between the trees was a white sheet
-  put('+sk+E*exp(','+sk*(1.-.55*F.wx[1].x)+E*exp(');
   put('*mix(.62,.25,up);let low=','*mix(.46,.22,up);let low=');
   // most dots of a road's picture have no cloud: they are done here
   put(' var s=vec4f(0.);var w=0.;for(var i=0;i<4;i++){let z=lz(',' if(min(min(a[0].a,a[1].a),min(a[2].a,a[3].a))>.999){return vec4f(0.,0.,0.,1.);}\n var s=vec4f(0.);var w=0.;for(var i=0;i<4;i++){let z=lz(');
