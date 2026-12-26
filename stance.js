@@ -1,14 +1,14 @@
 // How a snowboarder stands on his board: low, knees bent and apart, shoulders along the board, all of him tipped into the bend with the hips farther in than the head, the arms working against it. Toe side and heel side are two different things: on his toes he pushes hips and knees over the edge and keeps his chest up, on his heels he sits down behind it and holds his arms out over his toes.
 // Poses are numbers added to the one he stands up in, as in hang.js, and the same springs of motion.js run after them. All of it follows from the ride (carve.js), so a friend's rider does it as well.
 // The stance of Downhill by ethanplusai (github.com/ethanplusai/downhill, MIT) was the example for how deep he leans and how his arms differ from edge to edge. The figure and every number here are our own
-import {pose,ALL,PART as at} from './hang.js';
+import {pose,ALL,PART as at,early} from './hang.js';
 import {RUN,clamp,mix,sst} from './world.js';
 const {sin,cos,abs,sign,min,max,sqrt,exp,atan2,PI}=Math,N=ALL.length,G=9.81;
 // what the board is like, for whoever builds another one. half: half its width where he stands, wide: the same for the board with bindings (a run with KIT), sole: how high its underside lies over the snow in the rider's file, dig: how deep the edge goes in, in metres. knees: how far they are turned apart
 export const BOARD={half:.085,wide:.122,sole:.0,dig:.030,knees:.30};
 // TIP: how far over he goes at most, radians. the rest of a hard bend he bends in the hips
 const TIP=.78;
-// ---------- seen through his own eyes he stands as these numbers say, added to the clip he rides in. seen from outside all of him is laid anew (Body, below)
+// ---------- what is added to the clip he rides in. hips, back, head and hands are laid anew on top of it (Body, below)
 //            riding along, ready for anything: the wrists out over nose and tail, the front one a little ahead
 const EASY=pose({hz:-.15,hr:.10,cr:.16,ct:.10,ht:.04,cp:.02,np:.02,P:[.33,.20,-.27,.65,-.15,1.05,.18],Q:[.31,.06,-.27,.60,-.30,1.05,.18]});
 // each of these is added, more or less of it. TOE, HEEL: the two edges. DOWN: folded up for speed. STOPT, STOPH: across the hill on the toes, looking over his shoulder, and on the heels, facing down it. SOFT: in deep snow he sits back
@@ -18,8 +18,6 @@ const TOE=pose({hz:-.10,hr:-.20,cr:-.30,cp:.02,ht:-.06,ct:-.10,np:.06,sa:-.08,sb
   STOPT=pose({hz:-.05,hr:-.10,cr:-.08,ct:.34,ht:.16,np:.02,P:[.10,-.10,.28,-.35,-.1,-.2,0],Q:[.10,.06,.24,-.35,.0,-.2,0]}),
   STOPH=pose({hz:-.12,hr:.12,cr:.20,ct:-.16,ht:-.08,np:-.04,P:[.10,.10,.26,-.35,.1,-.2,0],Q:[.08,.18,.22,-.35,.1,-.2,0]}),
   SOFT=pose({hz:.03,cp:.10,hp:.05,np:-.03,P:[.03,.02,.10,0,0,0,0],Q:[.04,-.05,.12,0,0,0,0]});
-// what he sees of himself: through his own eyes the chest is open toward the way he goes and both hands are up in front of him, whatever the rest of him does, so that sleeves and gloves stand at the lower edge of the picture. BACK: and he sits a hand farther back, so that the nose of the board comes into view when he folds up, metres
-const SEEN=pose({ct:.52,ht:-.12,cp:.15,sf:.10,P:[.29,.49,-.16,.60,-.05,2,1.3],Q:[.08,.54,-.11,.65,.05,2,1.3]}),ARMS=ALL.map((k,i)=>/^[PQ]|^c[tpr]$|^ht$|^sf$/.test(k)?i:-1).filter(i=>i>=0),BACK=.31;
 const wave=(t,k)=>sin(t*(1.7+.37*k)+k*2.4)*.6+sin(t*(3.1-.21*k)+k*4.1)*.4;
 const spring=(o,goal,f,z,dt)=>{const w=2*PI*f;o.v+=(w*w*(goal-o.x)-2*z*w*o.v)*dt;o.x+=o.v*dt;return o.x},new_=()=>({x:0,v:0});
 // what of it all is wanted now. S: his Feel, where the springs of the lean are kept (S.snow). g: the ride. gives the poses, or nothing where he isn't on snow
@@ -34,18 +32,17 @@ export const aimRide=(S,g,t,dt)=>{const C=g.edge,B=S.snow??={tip:new_(),hip:new_
   // hips: into the bend before the shoulders, over the nose as it begins, over the tail as it ends and in deep snow
   spring(B.hip,(e>0?.085:.115)*e*(1-.55*across),2.0,.72,dt);spring(B.fore,.35*clamp(B.tip.v*sign(l)*.10,-.10,.12)-.07*soft*q-.03*across+.03*fold,1.7,.8,dt);spring(B.look,skew,3.4,1,dt);
   const E=toe?TOE:HEEL,X=toe?STOPT:STOPH;for(let i=0;i<N;i++)o[i]=EASY[i]+edge*E[i]+across*X[i]+fold*DOWN[i]+soft*SOFT[i];
-  {const w=g.alone?0:(g.cam?.eye||0)*(1-.8*across);if(w>0){for(const i of ARMS)o[i]+=(SEEN[i]-o[i])*.85*w;const tip=.26*l*w;o[at.Pz]-=tip;o[at.Qz]+=tip;if(g.air){const up=w*sst(.18,.60,g.air.left??0);o[at.Pz]+=.14*w;o[at.Qz]+=.14*w;o[at.bz]+=.24*up;o[at.by]+=.18*up;o[at.bp]+=.32*up}}}
   // never still: the snow comes up through the knees, the hands feel for the balance. on ice the edge chatters
   const w=(.35+.65*q)*(1-.4*turn),r=C.strain;o[at.hz]+=w*(.016*wave(t*2.1,1)+.010*soft*wave(t*1.2,2))+r*.012*sin(t*61);o[at.cr]+=w*.035*wave(t,3);o[at.ct]+=w*.05*wave(t*.8,4);o[at.Pz]+=w*.035*wave(t*1.3,5);o[at.Qz]+=w*.035*wave(t*1.3,6);o[at.Py]+=w*.025*wave(t,7);o[at.Qy]+=w*.025*wave(t,8);
-  // seen from outside: the body for itself, and his hands where that body wants them
-  {const H=(B.body??=new Body()).step(dt,g,t,l,{skew,across,fold,soft,q,since:S.thump?0:S.since,hard:S.flown?max(S.hard,.55):S.thump?clamp(S.thump/6.4,0,1.2):S.hard,sky:B.sky,pre:S.pre.x}),w=g.alone?1:1-(g.cam?.eye||0);if(w>0)for(let i=0;i<HANDS.length;i++)o[HANDS[i]]+=(H[i]-o[HANDS[i]])*w}
+  // the body for itself, and his hands where that body wants them
+  {const H=(B.body??=new Body()).step(dt,g,t,l,{skew,across,fold,soft,q,since:S.thump?0:S.since,hard:S.flown?max(S.hard,.55):S.thump?clamp(S.thump/6.4,0,1.2):S.hard,sky:B.sky,pre:S.pre.x});for(let i=0;i<HANDS.length;i++)o[HANDS[i]]=H[i]}
   // between two bends he comes up, and the arms swing through
   o[at.hz]+=.05*(1-turn)*min(1,abs(B.tip.v)*.35)*(1-fold);
   return o};
 // the lean of all of him, board and body
 export const tipped=S=>S.snow?.on?S.snow.tip.x:S.bank.x;
 // what the poses have no number for: the hips to the side and ahead, the knees apart, the eyes down the hill however the board stands. l: life() of motion.js
-export const posed=(l,g)=>{const B=g.feel.snow;if(B?.body&&!g.crash){l.stand=B.body.now(g);l.stand.tell=at=>{B.sky={at,t:g.feel.t}};if(g.air)l.stand.reach=at=>{g.feel.hands={at,t:g.feel.t}}}const k=g.feel.mine*(1-(g.moves.air||0));if(!B||!(k>0))return l;l.d[0]+=B.hip.x*k;l.d[1]+=(B.fore.x-(g.alone?0:BACK*(g.cam?.eye||0)*(1-B.stop.x)))*k;const a=BOARD.knees*k;l.knee[0]+=a;l.knee[1]-=a;l.head[2]=clamp(l.head[2]+.62*B.look.x*k,-1.15,1.15);return l};
+export const posed=(l,g)=>{const B=g.feel.snow;if(B?.body&&!g.crash){l.stand=B.body.now(g);l.stand.tell=at=>{B.sky={at,t:g.feel.t}};if(g.air)l.stand.reach=at=>{g.feel.hands={at,t:g.feel.t}}}const k=g.feel.mine*(1-(g.moves.air||0));if(!B||!(k>0))return l;l.d[0]+=B.hip.x*k;l.d[1]+=(B.fore.x)*k;const a=BOARD.knees*k;l.knee[0]+=a;l.knee[1]-=a;l.head[2]=clamp(l.head[2]+.62*B.look.x*k,-1.15,1.15);return l};
 // ---------- the body as others see it. Where hips, back, head, hands and knees are is said outright here, in the way the board goes (x to the side of his toes, y ahead, z up), and Figure (motion.js) lays the bones there.
 // What drives what: the lean of the ride tips the board first, the hips follow it, the back follows the hips, the arms come last. So he comes over his board from the feet up, and never as one stiff pole
 // how each edge is ridden, for a whole turn. all angles in radians.   shin: how far the shins stand forward over the toes, against the board: a boot gives way about thirty degrees and no more, and on the heels its back holds the calf. knee: how far the knees are bent. hip, back: how much of the lean pelvis and chest join in, so the back stays the more upright of the two. bow, fold: pelvis and chest bent forward over the thighs. open: chest turned toward the way he goes
@@ -105,10 +102,10 @@ export class Body{
     o.knee.x=kn;o.knee.v=v;o.shin.x=clamp(sh-o.legs.x,.05,.60);o.shin.v=0;const s=o.roll+bend(o.legs.x+o.shin.x-o.roll,.05,.60),h=s-kn;o.off=[x-A*sin(s)-B*sin(h),y-o.y.x,z-A*cos(s)-B*cos(h)]}
   // what that could not say is made up for softly
   rest(p){const k=1-sst(0,.5,this.by);return p.map(x=>x*k)}
-  // how much he is laid this way now: not in the air, not under the wing, and not in the picture through his own eyes
-  now(g){const S=g.feel,f=clamp(1-(g.moves.air||0),0,1),seen=g.alone?1:1-(g.cam?.eye||0),own=this.fresh?0:this.got&&!g.air?mix(this.had,1,sst(0,.38,this.land)):sst(0,1,S.own||0)*max(f*f*(3-2*f),g.air?0:sst(0,.32,this.land??9)),w=own*seen,
+  // how much he is laid this way now: not in the air, not under the wing
+  now(g){const S=g.feel,f=clamp(1-(g.moves.air||0),0,1),own=this.fresh?0:this.got&&!g.air?mix(this.had,1,sst(0,.38,this.land)):sst(0,1,S.own||0)*max(f*f*(3-2*f),g.air?0:sst(0,.32,this.land??9)),w=own,
       // the hips are his from the first moment on the snow, for they were taken over there (touch). the knees stand over the feet a moment before
-      hw=this.got&&!g.air?seen:w,kw=max(w,g.air||this.got?sst(0,1,this.ready)*seen:0);if(g.air)this.had=own;if(!(max(w,hw,kw)>1e-3))return{w:0,hw:0,kw:0};
+      hw=this.got&&!g.air?1:w,kw=max(w,g.air||this.got?sst(0,1,this.ready):0);if(g.air)this.had=own;if(!(max(w,hw,kw)>1e-3))return{w:0,hw:0,kw:0};
     const o=this,{e,b,w:W,wb,k,fold,soft,q,slow,across,t}=o,E=e>0?TOES:HEELS,Eb=b>0?TOES:HEELS,bal=g.bal?.on?g.bal.x:0,live=o.live,u=wave(t*1.5,1)*live,v=wave(t*1.25,3)*live,z_=wave(t*1.35,2)*live;
     const legs=o.legs.x+.5*bal,sh=o.roll+bend(legs+o.shin.x-o.roll,.05,.60)+.036*u,kn=sh-o.knee.x-.085*v,open=o.open.x,face=[cos(open),sin(open)],pel=.50*open+.06*z_;
     const bow=RIDE.bow-.06*slow+.05*q+W*k*E.bow+.42*fold+.14*across*(e<0?1:.3)+.22*min(1,o.give.x),fl=RIDE.fold-.16*slow+.06*q+wb*k*Eb.fold+.66*fold+.10*across*(b<0?1:0)+.42*min(1.1,o.give.x)-.10*o.cross+(.045-.025*clamp(b*3,-1,1))*o.held+.045*v;
@@ -131,5 +128,12 @@ const body=(a,x,y)=>{const l=Math.hypot(x,y),s=l>1e-6?sin(l/2)/l:.5,c=cos(l/2),h
 // ---------- for Figure: on snow board, feet and legs tip as one piece about the travel axis, and the board stands on its edge instead of on trucks. of: how much each bone joins in. rise: how far all of it comes up so that the lower edge lies in the snow and not half the board
 export const leans=names=>names.map(n=>n==='deck'||/foot|ball|wheel/.test(n)?1:/calf/.test(n)?.97:/thigh/.test(n)?.95:.93);
 export const rise=(lean,pv)=>{const s=abs(sin(lean));return max(0,(RUN.KIT?BOARD.wide:BOARD.half)*s-(pv-BOARD.sole)*(1-cos(lean))-BOARD.dig*s)};
-// a jump without a trick, seen through his own eyes: he keeps standing as he rides, hands up in front of him, so that one sees them against the sky
-export const quiet=(g,A)=>!g.alone&&(g.cam?.eye||0)>.5&&!A.turn&&!A.grab;
+// ---------- through his own eyes (eyes.js) he sees the very body the others see. only his free hands come up in front of him, into the lower corners of the picture, as those of somebody who feels for his balance: where they are is said from the top of his neck, in the way he goes: to the right, ahead, up, metres. all but a hand that has the board, a handle or the road: that stays there
+// SEE: left and right hand, riding. LOW: added when he is slow, AIR: in a jump, FOLD: folded up. on a road the back hand lies on his back then and only the front one leads
+const SEE=[[-.36,.50,-.17],[.39,.42,-.14]],LOW=[[.03,-.10,-.16],[-.03,-.12,-.18]],AIR=[[-.05,.02,.13],[.04,.06,.14]],FOLD=[[.09,.05,-.07],[-.06,.02,-.08]];
+export const watch=(S,g,dt)=>{const on=g.alone||g.crash||g.wing||g.done?0:g.cam?.eye||0,q=S.see;if(!(on>0)&&!q)return;const m=g.moves,A=g.air,e=g.edge,t=S.t,l=e?g.lean:S.bank.x,slow=(1-sst(2,9,g.v))*(A?0:1),fly=A?.big?1:0,busy=early(g,RUN.LIP)!==null||g.kite?.t<.6||g.shed?.t<.6?1:0,live=.5+.5*sst(4,22,g.v),k=1-exp(-(q?6.5:1e3)*dt),c=S.see??={w:[0,0],at:[[0,0,0],[0,0,0]]};let any=0;
+  for(let i=0;i<2;i++){const o=i?1:-1,has=A?.hold&&(A.hold.arm===i?A.hold.w:0)||A?.also&&A.also.arm===i&&A.also.w||0,down=g.slideW>.02&&!e?(m.clip?0:1)===i?g.slideW:.15*g.slideW:0,fold=e?g.tuck:1-sst(.25,.85,m.up),w=on*(1-busy)*(1-has)*(1-down)*(i&&!e?1-fold:1-.15*fold)*(A?.body?.35:1)*(e?1-.6*abs(clamp(e.aside(g),-1,1)):1);any=max(any,w);(c.free??=[1,1])[i]=on*(1-has)*(1-down)*(g.kite?.t<.3?0:1);
+    // the one on the outside of a bend goes up and out, the one inside goes down. and neither is ever quite still
+    const x=[SEE[i][0]+slow*LOW[i][0]+fly*AIR[i][0]+fold*FOLD[i][0]+o*.03*abs(l)+.018*live*wave(t*1.3,i+11),SEE[i][1]+slow*LOW[i][1]+fly*AIR[i][1]+fold*FOLD[i][1]+.022*live*wave(t*1.1,i+13),SEE[i][2]+(e?.04:0)+slow*LOW[i][2]+fly*AIR[i][2]+fold*FOLD[i][2]-o*.07*clamp(l,-1,1)+.022*live*wave(t*1.5,i+15)];
+    c.w[i]+=(w-c.w[i])*k;for(let j=0;j<3;j++)c.at[i][j]+=(x[j]-c.at[i][j])*k}
+  c.on=on;c.yaw=e?e.aside(g):0;if(!on&&max(...c.w)<.004)S.see=null};

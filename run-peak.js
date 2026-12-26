@@ -12,7 +12,6 @@ import {air} from './air.js';
 import {SHEETS,snowed,kickers,snowy_} from './snow.js';
 import {SUN,SUNE,SKYE,SNOWUP} from './peak-const.js';
 import {alpine} from './peak-air.js';
-import {hollow} from './eyes.js';
 import {LAND_,painted,profile_,sheets_} from './peak-land.js';
 import {flags,furnish} from './peak-course.js';
 import {COURSE,FINISH,GATE,FLIGHTS,FORKS,GATES,JUMPS,BLOCKS,ARCHES,LIPS,KINDS,CUTS,CLOUDS,LAKE,slope,hold,wider,drop,across,P_} from './peak-mount.js';
@@ -53,5 +52,5 @@ slope,hold,FORK,FORKS,GATES,BLOCKS,FLIGHTS,LIPS,KINDS,across,furnish(WJ,WB,path)
 PARTS,   // where its parts begin, for split times and medals (race.js)
 BROW:LIPS[0].s,GATE,LIP,LAND,drop,wider,RAMPS,ARCHES,SAILS:true,KIT:true,
 say(what,q,{pop,mine,snd,live}){if(what==='gate'){if(q==='wing'&&live)snd.gust?.();if(mine)q==='snow'?pop('Snow',matchMedia('(pointer:coarse)').matches?'steer to carve, Slide stops':'steer to carve, space sets the board across',2100,1):pop('Wing',matchMedia('(pointer:coarse)').matches?'Slide brakes, Tuck dives':'space brakes, up dives',2300,1);return true}if(what==='heads'){if(live)snd.pebble?.(.35);if(mine&&(q===3||q%6===0))pop(q+' gates in a row','',900);return true}if(what==='arch'){if(mine)pop('Through the arch','',900);return true}return false},
-shaders:(l,s_)=>dressed(l,((l,s)=>(GREY?(l,s)=>s:kickers)(l,snowy_(l,alpine(l,land(l,snowed(l,plain(l,air(l,l==='rider'?hollow(s):s,{})))))))+(l==='world'?SHAPE+LOOK+CORDS+CUT+SHADE:''))(l,s_)),EV:.80,EYE:1,BLUR:.6,AIR:.15,GLOW:.02,LENS:.075,SNOW:GREY?[...SHEETS,'snow_piste.jpg','snow_trodden.jpg']:sheets_(SHEETS),own:/^(snow_|sky\.jpg|alpsky)/,dir:'assets-peak/',...(GREY?{made}:LAND_),CLOUDSEA:{top:CLOUDS,bottom:CLOUDS-106,mid:[800,3700],span:9216,...(GREY?{}:{land:'assets-peak/clouds_land.dat'})},
+shaders:(l,s_)=>dressed(l,((l,s)=>(GREY?(l,s)=>s:kickers)(l,snowy_(l,alpine(l,land(l,snowed(l,plain(l,air(l,s,{})))))))+(l==='world'?SHAPE+LOOK+CORDS+CUT+SHADE:''))(l,s_)),EV:.80,EYE:1,BLUR:.6,AIR:.15,GLOW:.02,LENS:.075,SNOW:GREY?[...SHEETS,'snow_piste.jpg','snow_trodden.jpg']:sheets_(SHEETS),own:/^(snow_|sky\.jpg|alpsky)/,dir:'assets-peak/',...(GREY?{made}:LAND_),CLOUDSEA:{top:CLOUDS,bottom:CLOUDS-106,mid:[800,3700],span:9216,...(GREY?{}:{land:'assets-peak/clouds_land.dat'})},
 make:()=>({COURSE,TOP,FINISH,PARK:null,JOINT:null,hillAt:()=>0,ledgeAt:()=>0,profile:GREY?ground:profile_(ground,{half:s=>RHW+wider(s),lips:FLIGHTS.map(f=>f.lip)})})};

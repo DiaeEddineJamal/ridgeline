@@ -17,7 +17,9 @@ struct Frame{vp:mat4x4f,vpN:mat4x4f,vpP:mat4x4f,sunR:mat4x4f,sunW:mat4x4f,rm:mat
  // bar: eighteen bars with round ends per rider, the last four his wheels. dck: his board as a plate. rnd: a ball round it all
  prb:array<vec4f,60>,key:array<vec4f,6>,bar:array<vec4f,216>,dck:array<vec4f,24>,rnd:array<vec4f,6>,
  sty:array<vec4f,5>,
- sunX:array<mat4x4f,4>}; // what the rider wears (style.js): shirt (w: 0 as it was dyed), trousers, helmet, wheels, sleeves. trousers.w: whether the finish is there, 0 on an endless ride
+ sunX:array<mat4x4f,4>,
+ eye:vec4f,nek:vec4f}; // through his own eyes (eyes.js). eye: whether his head is taken off (x), how far this rider is gone because he stands in the way of the lens (y), how much of the picture is the one from close behind on snow (z) and where in it he is going (w). nek: the middle of his neck, in his own axes
+ // // what the rider wears (style.js): shirt (w: 0 as it was dyed), trousers, helmet, wheels, sleeves. trousers.w: whether the finish is there, 0 on an endless ride
 @group(0) @binding(0) var<uniform> F:Frame;
 @group(0) @binding(1) var sL:sampler; @group(0) @binding(2) var sW:sampler; @group(0) @binding(3) var sC:sampler_comparison;
 @group(0) @binding(4) var skyT:texture_2d<f32>; @group(0) @binding(5) var envT:texture_2d_array<f32>;
@@ -203,6 +205,8 @@ export const RIDER=/*wgsl*/`
 @vertex fn vsS(@builtin(vertex_index) i:u32)->@builtin(position) vec4f{return F.sunR*(F.rm*vec4f(pos[i].xyz-nor[i].xyz*.0015,1.));}
 struct VO{@builtin(position) p:vec4f,@location(0) w:vec3f,@location(1) n:vec3f,@location(2) l:vec4f,@location(3) r:vec3f,@location(4) c:vec4f,@location(5) q:vec4f,@location(6) @interpolate(flat) id:u32,@location(7) rn:vec3f,@location(8) wa:vec3f,@location(9) wb:vec3f,@location(10) oc:vec2f};
 @vertex fn vs(@builtin(vertex_index) i:u32)->VO{var o:VO;let nv_=arrayLength(&pos);let nc_=(arrayLength(&prt)-nv_)/2u;o.wa=vec3f(0.);o.wb=vec3f(0.);if(i<nc_){o.wa=prt[nv_+i].xyz;o.wb=prt[nv_+nc_+i].xyz;}let P=F.rm*vec4f(pos[i].xyz,1.);o.p=F.vp*P;o.w=P.xyz;o.n=(F.rm*vec4f(nor[i].xyz,0.)).xyz;o.l=vec4f((F.rm*vec4f(prt[i].xyz,0.)).xyz,prt[i].w);o.r=rst[i].xyz;o.c=F.vpN*P;o.q=F.vpP*(F.rmP*vec4f(select(posP[i].xyz,pos[i].xyz,F.cU.w<0.||abs(rst[i].w-8.)<.5),1.));o.id=u32(rst[i].w+.5);o.rn=vec3f(nor[i].w,pos[i].w,0.);
+ // seen through his own eyes the whole head is drawn together into one point in the neck: the neck closes like a lid, and nothing of him can be looked into from above
+ if(F.eye.x>.5&&(o.id==4u||o.id==11u||(o.id==5u&&abs(o.r.x)<.17&&o.r.z>1.490))){let C=F.rm*vec4f(F.nek.xyz,1.);o.p=F.vp*C;o.w=C.xyz;o.c=F.vpN*C;o.q=F.vpP*(F.rmP*vec4f(F.nek.xyz,1.));o.n=F.cU.xyz;o.l=vec4f(0.,0.,1.,.4);o.r=vec3f(0.,-.03,1.9);o.wa=vec3f(0.);o.wb=vec3f(0.);}
  // the other parts of him stand in the way of the soft light: an arm before the trunk, the knee over the board, the shoe on it. each place knows which bars (light.js) it is part of itself
  {let lf=o.r.x>0.;var own=0u;switch(o.id){case 0u:{own=select(3u,select(8u,4u,lf),abs(o.r.x)>.215&&o.r.z>1.1);}case 1u,12u,13u:{own=select(select(0xa00u,0x500u,lf),0x301u,o.r.z>.80);}case 2u:{own=select(0x2800u,0x1400u,lf);}case 3u,10u:{own=select(0xa0u,0x50u,lf);}case 4u:{own=3u;}case 5u,11u:{own=select(select(0xa8u,0x54u,lf),3u,abs(o.r.x)<.17);}default:{}}
   let bk=normalize(o.n);if(dot(bk,normalize(F.cam.xyz-o.w))<-.35){o.oc=vec2f(.45,.30);}else{o.oc=among(u32(F.who.y),o.w,bk,own);}}
@@ -340,7 +344,8 @@ fn material(o:VO,N0:ptr<function,vec3f>,px:f32)->Mat{var m:Mat;m.f0=vec3f(.04);m
   let st=rbox(vec2f(y-.028,z-1.668),vec2f(.020,.009),.002);if(st<0.&&ax>.05){let sp_=vec2f(y-.028,z-1.6635);let hs=length(sp_);m.alb=mix(vec3f(.40,.38,.33),vec3f(.42,.085,.022),smoothstep(.0088+px*.4,.0088-px*.4,hs)*step(0.,sp_.y)*(1.-line(sp_.y-.0030,.0007,px)));m.coat=.6;}
   let dirt=fb2(vec2f(y*38.+x3(r)*21.,z*34.));m.rough+=.10*dirt;let du_=smoothstep(.42,.72,fb2(vec2f(y*17.+x3(r)*13.,z*19.)+4.)+.16*smoothstep(1.66,1.75,z)+.10*smoothstep(1.60,1.56,z))*step(.5,m.coat);m.alb=mix(m.alb,vec3f(.20,.165,.125),.13*du_*(.5+dirt));m.coat*=1.-.42*du_*(.4+dirt);
   let q1=vec2f(y*.8+z*.6,z*.8-y*.6+ax*.5);let ss=smoothstep(.972,.992,vn2(q1*vec2f(26.,1500.)))+smoothstep(.975,.994,vn2(q1.yx*vec2f(34.,1700.)+31.));m.alb+=vec3f(.10,.095,.09)*sat(ss)*step(.5,m.coat)*smoothstep(.0030,.0010,px);let scr=smoothstep(.985,1.,vn2(vec2f(y*900.+z*260.,z*40.-y*30.)));m.alb+=vec3f(.05)*scr;}
- case 5u:{ // skin: tanned below the sleeve and paler under it. hair, veins, cords, creases, freckles and red patches of the arm are drawn ahead of time (bl/skinmaps.py)
+ case 5u:{if(F.eye.x>.5&&ax<.17&&r.z>1.50){m.alb=vec3f(.016);m.rough=.95;m.occ=.3;return m;} // the lid of the neck, see vs
+  // skin: tanned below the sleeve and paler under it. hair, veins, cords, creases, freckles and red patches of the arm are drawn ahead of time (bl/skinmaps.py)
   let q=vec3f(ax,r.y,r.z);let sx=vec3f(sign(r.x),1.,1.);let qx=dX*sx;let qy=dY*sx;let t=dot(q-vec3f(.198,-.018,1.387),vec3f(.6556,.008,-.7550));let el=q-ARM_E;let mo=fb2(vec2f(r.x*31.+r.y*17.,r.z*27.));
   // along the forearm from elbow to wrist, and round its middle: 0 the inner side, a quarter turn the thumb's, half the back of the arm
   let s_=dot(el,ARM_V);let u=s_/ARM_L;let pf=vec2f(dot(el,ARM_P),dot(el,ARM_T));let ph=atan2(pf.y,pf.x);
@@ -387,7 +392,7 @@ fn material(o:VO,N0:ptr<function,vec3f>,px:f32)->Mat{var m:Mat;m.f0=vec3f(.04);m
 fn hemZ(r:vec3f)->f32{return F.brd.w+.118*smoothstep(.055,-.115,r.y);}
 // what gloss shows: the traced light of this place knows hills and trees but is blurred, so where it lets the sky through the sky itself is drawn, clouds and all
 fn mirror(d:vec3f,px:f32)->vec3f{let e=env(d,1);if(d.z<.004){return e;}let s=sky(d);let k=vec3f(.2126,.7152,.0722);let q=vec2f(textureDimensions(tSkyD));let y=clamp(1.-sqrt(asin(min(d.z,1.))/(PI*.5)),.5/q.y,1.-.5/q.y);let t=textureSampleLevel(tSkyD,sW,vec2f(sph(d).x,y),clamp(log2(px*2.7*q.x),0.,6.)).rgb;return mix(e,s*exp2((t-.5)*3.),smoothstep(.40,.80,dot(e,k)/max(dot(s,k),1e-4)));}
-@fragment fn fs(o:VO,@builtin(front_facing) ff_:bool)->FO{let V=normalize(F.cam.xyz-o.w);var N=normalize(o.n);var ff=ff_;if(o.id<2u&&!ff){ff=o.id==0u&&dot(o.l.xyz,V)>.1*length(o.l.xyz); // a fold of the shirt lying upside down, but on the outside of him, is as light as the cloth around it
+@fragment fn fs(o:VO,@builtin(front_facing) ff_:bool)->FO{if(F.eye.y>0.&&F.eye.y>noiseT(o.p.xy)){discard;}let V=normalize(F.cam.xyz-o.w);var N=normalize(o.n);var ff=ff_;if(o.id<2u&&!ff){ff=o.id==0u&&dot(o.l.xyz,V)>.1*length(o.l.xyz); // a fold of the shirt lying upside down, but on the outside of him, is as light as the cloth around it
  N=-N;if(o.id==1u&&o.r.z>.21){discard;}}if(o.id==1u&&o.r.z>1.018){discard;}if(o.id==0u&&o.r.z<hemZ(o.r)){discard;} // where a fold of the jeans pokes through the cloth in front of it, its inside is not drawn. the jeans end behind the belt
  let ds=length(F.cam.xyz-o.w);let px=ds*F.cR.w;var N1=N;dX=dpdx(o.r)*F.cF.w*.8;dY=dpdy(o.r)*F.cF.w*.8;inside_=select(0.,1.,o.id==0u&&!ff);var m=material(o,&N1,px*F.cF.w*.7);let gn=N;
  // the other rider: rust red shirt, tan canvas trousers, natural leather gloves, pale helmet, green wheels. dark clothes made one black shape of him wherever the sun stood in front
@@ -1144,8 +1149,8 @@ struct SO{@builtin(position) p:vec4f,@location(0) q:vec2f};
 const WIDE=/*wgsl*/`
 // how much longer than the shutter things streak: more so toward the edges, and the more the faster the ride. at the height of the road most, there the speed is felt. above it hardly, or trees and rocks beside the road smear until neither trunk nor mass is left
 // on snow (F.rush.y below nothing: how much of it) it goes by the distance from the middle alone: hardly any where he looks, a lot at the rim. that way speed is felt and everything he steers by stays clear. after Thin Air by Hridya Agrawal (github.com/hridaya423/thinair), used with permission
-// seen from behind (F.carC[2].z) only half as much of it, only outside three quarters of the picture, and round where he is going (w) instead of round the middle
-fn rim_(u:vec2f)->f32{let b=F.carC[2];let d=u-vec2f(.5+b.w,.5);let q=dot(d,d);return mix(mix(.22,1.45,smoothstep(.04,.40,q)),mix(.20,.72,smoothstep(.14,.46,q)),b.z);}
+// seen from behind (F.eye.z) only half as much of it, only outside three quarters of the picture, and round where he is going (w) instead of round the middle
+fn rim_(u:vec2f)->f32{let b=F.eye;let d=u-vec2f(.5+b.w,.5);let q=dot(d,d);return mix(mix(.22,1.45,smoothstep(.04,.40,q)),mix(.20,.72,smoothstep(.14,.46,q)),b.z);}
 fn wide_(u:vec2f)->f32{let k=smoothstep(.48,.74,u.y);let on=clamp(-F.rush.y,0.,1.);let road=1.+F.rush.w*mix(.12,1.,k)+F.rush.x*mix(.12,.62,k)*smoothstep(select(F.rush.y,.24,on>0.),F.rush.z,length((u-vec2f(.5,.46))*vec2f(1.,.72)));return mix(road,rim_(u),on);}
 `;
 export const POST=/*wgsl*/`${WIDE}
