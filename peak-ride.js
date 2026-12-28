@@ -2,6 +2,7 @@
 // The ground has one height at every place (peak-ground.js) and he goes by it wherever he is, so no piste holds him: he falls by hitting something, by a landing nobody could stand, or by riding off the rim
 import {RUN,RHW,clamp,mix,sst,drop,bed,extra,tiltAt} from './world.js';
 import {flightAt,toLip} from './flights.js';
+import {snowAt} from './snowkind.js';
 const {abs,min,max,sin,cos,atan,atan2,hypot,sqrt,sign,floor}=Math,G=9.81,FALL=8.6;
 export const free=g=>!!RUN.lay&&g.s>=RUN.GATE;
 // ---------- the pull of the hill. a real slope pulls less than the ride does (2.9 times), and a steep one is not the quicker by as much as it is steeper: a face as steep as a wall counts as a steep slope and no more. going up only the real weight holds him back, so a bump does not stop him, and a wall does
@@ -28,10 +29,12 @@ export const leaves=(g,dt)=>{const r=g.ramps,c=climb(g);g.rise=g.rise===undefine
 export const falls=(g,dt,s0,u0)=>{const P=g.path,p=P.at(g.s);g.vz??=g.vy+climb(g,p);const z=P.at(s0).z+bed(s0,u0)+g.y+g.vz*dt-FALL*dt*dt/2;g.vz-=FALL*dt;g.y=z-p.z-bed(g.s,g.u);g.vy=g.vz-climb(g,p)};
 // seconds until he is down, over the ground as it lies along his way
 export const until=(g,F=FALL)=>{const p=g.path.at(g.s),vs=sqrt(max(0,g.v*g.v-g.vu*g.vu))/max(.6,1-p.k*g.u);let z=p.z+bed(g.s,g.u)+g.y,vz=g.vz??g.vy+climb(g,p),s=g.s,u=g.u,t=0;while(t<6){vz-=F*.05;z+=vz*.05;t+=.05;s+=vs*.05;u+=g.vu*.05;if(z<=g.path.at(s).z-drop(s)+bed(s,u)&&t>.06)break}return t};
-// how hard he comes down, square to the ground, m/s. ROUGH: from the first number on it is a rough landing, from the second nobody stands it. on bare rock much sooner
-export const ROUGH=[15,20],ROCKY=[3,7];
+// how hard he comes down, square to the ground, m/s. ROUGH: from the first number on it is a rough landing, from the second nobody stands it, on bare rock much sooner. SOFT: loose snow takes so much of it.
+// one pair for a jump, a cliff and a fall out of the wing: his legs do not know where he fell from. 20, for the great cornices of the red way put whoever rides them well down with 18 to 19.7
+export const ROUGH=[15,20],ROCKY=[3,7],SOFT=1.5;
+export const stands=(hard,s,u)=>{const L=RUN.what?.(s,u)===4?ROCKY:ROUGH,soft=L===ROUGH?SOFT*snowAt(s,u).loose:0;return hard>L[1]+soft?2:hard>L[0]+soft?1:0};
 export const blow=(g,vy)=>{const[a,b]=tiltAt(g.path.at(g.s),g.s,g.u);return-vy/sqrt(1+a*a+b*b)};
-export const lands=(g,vy)=>{const h=blow(g,vy),L=RUN.what(g.s,g.u)===4?ROCKY:ROUGH;return h>L[1]?2:h>L[0]?1:0};
+export const lands=(g,vy)=>stands(blow(g,vy),g.s,g.u);
 // over the edge of a cliff: he was on the ground and is high over it now, right before or behind the metre of a lip. there the wing opens by itself
 export const edged=g=>!g.wing&&!g.crash&&(toLip(g.s)<70||!!flightAt(g.s)&&g.s-flightAt(g.s).lip<40)&&g.y+drop(g.s)>14;
 // on the level and in hollows he pushes himself along: nobody stands still because the snow is flat. m/s2

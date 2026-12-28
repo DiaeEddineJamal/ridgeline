@@ -81,7 +81,7 @@ export class Grove{
   // shape(kind): how far the tree reaches in every metre of its height, at size 1. stand: what is there already, as [x, y, reach]. shut(s): no trees on this metre
   constructor({row,path,shape,stand,shut}){Object.assign(this,{row,path,shut});this.S=Object.fromEntries(row.kinds.map(([k])=>[k,shape(k)]));this.sq=new Map();this.road=new Map();for(const q of stand)this.put(...q);for(let s=0;s<path.len;s+=3){const p=path.at(s),k=floor(p.x/24)*65536+floor(p.y/24),l=this.road.get(k);l?l.push(p.x,p.y,s):this.road.set(k,[p.x,p.y,s])}}
   thick(x,y){const[a,b]=this.row.cover;return sst(a,b,.60*n2(x/64+11.3,y/64+3.1)+.40*n2(x/23,y/23+5.7))}
-  put(x,y,r){const k=floor(x/12)*65536+floor(y/12),l=this.sq.get(k);l?l.push(x,y,r):this.sq.set(k,[x,y,r])}
+  put(x,y,r){(this.told??=[]).push([x,y,r]);const k=floor(x/12)*65536+floor(y/12),l=this.sq.get(k);l?l.push(x,y,r):this.sq.set(k,[x,y,r])}
   // whether a crown that reaches r metres has room there: crowns run into one another, but no trunk stands under the middle of another tree. if so the place is taken
   fits(x,y,r){const a=floor(x/12),b=floor(y/12);for(let i=a-1;i<=a+1;i++)for(let j=b-1;j<=b+1;j++){const l=this.sq.get(i*65536+j);if(l)for(let q=0;q<l.length;q+=3)if(hypot(l[q]-x,l[q+1]-y)<max(3,(l[q+2]+r)*.42))return false}this.put(x,y,r);return true}
   // the nearest the road comes, whichever leg of it

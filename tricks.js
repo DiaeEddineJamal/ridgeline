@@ -132,3 +132,5 @@ export const perform=(r,inp)=>{const A=r.air;if(!A?.big||r.done||A.wings)return 
   // on a long jump the hand goes over to another place on the board
   if(A.more&&A.grab?.on>.28&&A.grab.q.then&&A.left>1){A.more=0;inp.trick=A.grab.q.id}
   inp.hold=(A.left||0)>.5;return inp};
+// is there still time to begin this one, with so many seconds to the ground? for the card with the keys (cue.js)
+export const fits=(id,left,T=2)=>{const q=TRICKS[id];return!q||left>=(q.kind==='grab'?TIME+off(q,T):q.secs*(q.flip?DARE:q.kind==='body'?WHOLE:LATE))};

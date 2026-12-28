@@ -4,6 +4,7 @@
 //   country(X)                     main.js: puts the mountains among what is drawn. they come once the ride can begin, a slice at a time, and are drawn from then on
 // far.bin and rel_0..2.jpg of a road are made by build/roads/far.mjs: heights of Copernicus GLO-30 and GLO-90 for the Moroccan roads, mountains of our own for coast and canyon. ?far=0 leaves all of it out
 import {Heap} from './see.js';
+import {easy} from './spare.js';
 // from how many metres off the middle of the road (MIDDLE of its run file) the new land takes the place of the old
 export const FROM={khenifra:3300,agadir:3300,taghazout:3500,canyon:4300,coast:5800};
 const MID={khenifra:[1500,1500],agadir:[1500,1500],taghazout:[1500,1500],canyon:[1300,-700],coast:[190,-580]},f=(v,n=3)=>Number(v).toFixed(n),v3=a=>`vec3f(${a.map(x=>f(x)).join()})`;
@@ -54,9 +55,8 @@ const FAR_S=array<vec2f,4>(${SUNS[road].map(q=>`vec2f(${q.map(x=>f(x)).join()})`
  var fo:FO;fo.v=vel(o,1.,0.);fo.c=vec4f(mix(c,fog(c,P),air_(d)),1.);return fo;}`};
 // ---------- far.bin, deflated: ten numbers (64 bit: kind, points, places in the fine list, in the coarse one, then for the two sheets west and south end and size of a cell), then column by column: where a point lies on its sheet (column x 2 + which sheet, row), its height, which way it faces, how much sky it has, the four suns, and the two lists of triangles
 const N2=2048,ROW=12;
-const breathe=()=>new Promise(g=>setTimeout(g,4));
 async function open(file,coarse,slow){const R=new Blob([file]).stream().pipeThrough(new DecompressionStream('deflate')),b=new Uint8Array(await new Response(R).arrayBuffer()),[kind,nv,nf,nc,ax,ay,ac,bx,by,bc]=new Float64Array(b.buffer.slice(0,80));if(kind!==1)throw new Error('far.bin is of another kind');
-  let at=80,t=performance.now();const rest=async()=>{if(slow&&performance.now()-t>2.5){await breathe();t=performance.now()}},c16=async()=>{const o=new Uint16Array(nv);let v=0;for(let i=0;i<nv;i++){v=v+(b[at+i]|b[at+nv+i]<<8)&65535;o[i]=v}at+=nv*2;await rest();return o},c8=async S=>{const o=new S(nv);let v=0;for(let i=0;i<nv;i++){v=v+b[at+i]&255;o[i]=v}at+=nv;await rest();return o};
+  let at=80;const rest=async()=>{if(slow)await easy()},c16=async()=>{const o=new Uint16Array(nv);let v=0;for(let i=0;i<nv;i++){v=v+(b[at+i]|b[at+nv+i]<<8)&65535;o[i]=v}at+=nv*2;await rest();return o},c8=async S=>{const o=new S(nv);let v=0;for(let i=0;i<nv;i++){v=v+b[at+i]&255;o[i]=v}at+=nv;await rest();return o};
   const px=await c16(),py=await c16(),pz=await c16(),nx=await c8(Int8Array),ny=await c8(Int8Array),ao=await c8(Uint8Array),m=[];for(let q=0;q<4;q++)m.push(await c8(Int8Array));
   const V=new Float32Array(nv*ROW),H=new Uint16Array(V.buffer),half=x=>{const e=Math.floor(Math.log2(Math.max(x,1e-3)));return e+15<<10|Math.min(1023,Math.round((x/2**e-1)*1024))};
   for(let i=0;i<nv;i++){const o=i*ROW,s=px[i]&1,c=s?bc:ac,x=nx[i]/127,y=ny[i]/127;V[o]=(s?bx:ax)+((px[i]>>1)+.5)*c;V[o+1]=(s?by:ay)+(py[i]+.5)*c;V[o+2]=pz[i]/8-2000;V[o+3]=x;V[o+4]=y;V[o+5]=Math.sqrt(Math.max(.01,1-x*x-y*y));for(let q=0;q<4;q++)V[o+6+q]=m[q][i]/32;for(let q=0;q<4;q++)H[(o+10)*2+q]=half(ao[i]/255);if(!(i&4095))await rest()}

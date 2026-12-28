@@ -88,7 +88,7 @@ export const SAILF=76;   // floats a sail, nineteen times four
 export class Sail{
   constructor(seed=0){this.seed=seed;this.t=0;this.clock=seed*3.1;this.tip=[new Weight(),new Weight()];this.full=new Weight();this.wide=new Weight();this.load=1;this.was=null;this.gone=0;this.chute=null;this.now=[0,0,0,0];this.b=[0,0,1,.3];this.c=[0,0,0,0];this.d=[0,1,1,0]}
   // t: seconds since the edge. brake: left and right, 0 to 1. load: how hard it carries, 1 in steady flight. v: how fast he goes. shed: seconds since he let go of it, or nothing
-  step(dt,{t,brake,load=1,v=20,shed}){this.t=t;const S=this,W=WHEN,q=S.q=shed??0,off=shed!==undefined,n=ceil(dt*180)||1;
+  step(dt,{t,brake,load=1,v=20,shed,fold=0}){this.t=t;const S=this,W=WHEN,q=S.q=shed??0,off=shed!==undefined,n=ceil(dt*180)||1;
     // the shock: for a moment it carries three times his weight. and it is slack before the cloth has air
     const shock=sst(W.stretch,W.shock,t)*(1-sst(W.shock,W.full+.12,t)),to=off?.05*(1-sst(0,.12,q)):t<W.stretch?.25:mix(clamp(load,.2,2.6),2.9,shock);S.load+=(to-S.load)*(1-exp(-dt*(off?26:18)));
     const flap=clamp(v/26,.25,1.2)/clamp(S.load,.54,1.5);S.clock+=dt*(.6+.8*clamp(flap,0,1.6))*(off?1-.97*sst(1.8,3.2,q):1);
@@ -97,7 +97,8 @@ export class Sail{
       const sp=sst(W.stretch,W.stretch+.46,t),fi=sst(W.stretch+.10,W.full,t);S.wide.to(off?mix(1,.42,sst(.25,1.7,q)):sp,off?60:330,off?13:25,dt/n);S.full.to(off?mix(1,.08,sst(0,1.1,q)):fi,off?50:190,off?13:15.5,dt/n)}
     if(t>W.calm&&!off&&abs(S.full.v)<.01){S.full.x=S.wide.x=1}
     const beat=1+.018*sin(S.clock*9.7)*S.load*(off?0:1);S.now=[off?1:sst(W.off,W.stretch,t)**1.6,off?mix(1,.62,sst(.4,1.6,q)):sst(W.stretch+.02,W.full-.10,t),max(0,S.wide.x),max(0,S.full.x)*beat];
-    S.b=[brake[0],brake[1],S.load,off?1.6*(1-sst(1.6,3,q)):clamp(flap,.2,1.8)];S.c=[S.tip[0].x,S.tip[1].x,off?sst(.2,2.0,q):0,S.clock];S.d=[.34*(drift(S.seed*5.7,3)>0?1:-1)*(1-sst(W.stretch,W.full,t)),t<W.off?1:1-sst(W.off+.14,W.stretch+.02,t),off||t>W.off?0:1,0];S.off=off;return S}
+    S.b=[brake[0],brake[1],S.load,off?1.6*(1-sst(1.6,3,q)):clamp(flap,.2,1.8)];S.c=[S.tip[0].x,S.tip[1].x,off?sst(.2,2.0,q):.42*fold,S.clock];   // fold: how far it has fallen in on itself, in a stall
+    S.d=[.34*(drift(S.seed*5.7,3)>0?1:-1)*(1-sst(W.stretch,W.full,t)),t<W.off?1:1-sst(W.off+.14,W.stretch+.02,t),off||t>W.off?0:1,0];S.off=off;return S}
   get seen(){return this.off||this.t>WHEN.off}
   // P, r, f, up: where its lines meet and how it stands. ends: seven places in the same way of counting (world), scale: how big he is. floor: how high the ground is under it, for cloth that has come down, and fall: how it slopes there, a metre to the east and to the north. thin: how much of its lines is not drawn, far: 1 and a wing he has let go of dissolves already three metres before the lens. colours: three
   write(out,o,{P,r,f,up,scale=1,ends,floor=-1e4,fall=[0,0],colours,thin=0,far=0},fresh){const t=r[0]+f[1]+up[2],q0=t>0?[t+1,f[2]-up[1],up[0]-r[2],r[1]-f[0]]:r[0]>f[1]&&r[0]>up[2]?[f[2]-up[1],1+r[0]-f[1]-up[2],r[1]+f[0],up[0]+r[2]]:f[1]>up[2]?[up[0]-r[2],r[1]+f[0],1+f[1]-r[0]-up[2],f[2]+up[1]]:[r[1]-f[0],up[0]+r[2],f[2]+up[1],1+up[2]-r[0]-f[1]],l=hypot(...q0),q=q0.map(x=>x/l),b=fresh||!this.was?{P,q,a:this.now}:this.was;
@@ -142,7 +143,8 @@ fn chuteP(n:u32,u:f32,c:f32)->vec3f{let S=SL[n];let H=S.h[6].xyz;let z=normalize
 @vertex fn vsCord(v:VI,@builtin(instance_index) n:u32)->VO{let S=SL[n];let top=vec4f(v.n,0.);let way=v.a;let k=v.p.x;let A=laid(n,sailV(n,cordAt(k,top,way,S)),0.,0.);let B=sailV(n,cordAt(k+.02,top,way,S))-sailV(n,cordAt(k-.02,top,way,S));
  let eye=F.cam.xyz-A;let d=length(eye);let side=normalize(cross(B,eye)+vec3f(1e-6));let wide=select(select(select(select(.0011,.0013,way.z>2.5),.014,way.z>3.5),.005,way.z>4.5),.0085,way.z>5.5);let px=d*F.cR.w*.62;let w=max(wide,px);
  var o=fin(A+side*v.p.y*w,normalize(eye/d+side*v.p.y*.8),vec4f(k,v.p.y,way.z,top.y),vec3f(f32(n),wide/w,1.),vec4f(vec3f(up0()),1.));o.q=F.vpP*vec4f(sailV0(n,cordAt(k,top,way,S))+side*v.p.y*w,1.);if(S.d.z>.5&&(way.z<4.5||way.z>5.5)){o.p=vec4f(0.,0.,2.,1.);}return o;}
-fn gone(o:VO)->bool{let d=distance(F.cam.xyz,o.w);if(SL[u32(o.sd.x+.5)].col[0].w<.5){return d<select(.13,.62,abs(o.a.z-4.)<.1&&o.a.w<1.5);}let e=mix(1.7,3.4,SL[u32(o.sd.x+.5)].col[2].w);return d<e&&smoothstep(.35*e,e,d)<noiseT(o.p.xy);}
+fn gone(o:VO)->bool{let d=distance(F.cam.xyz,o.w);let g_=SL[u32(o.sd.x+.5)].col[0].w;if(g_>.2&&g_<.3&&noiseT(o.p.xy)<.52){return true;}   // the wing of the ghost is see-through as he is (ghost.js)
+ if(SL[u32(o.sd.x+.5)].col[0].w<.5){return d<select(.13,.62,abs(o.a.z-4.)<.1&&o.a.w<1.5);}let e=mix(1.7,3.4,SL[u32(o.sd.x+.5)].col[2].w);return d<e&&smoothstep(.35*e,e,d)<noiseT(o.p.xy);}
 // the pattern: a broad band swept back toward the tips, with a pale edge, and a low sun over the middle, below. x: metres across, y: metres from the nose
 // e, f: how much of it one dot covers
 fn dye(n:u32,u:f32,c:f32,top:bool,e:f32,f:f32)->vec3f{let S=SL[n];let x=c+.34*abs(u);var k=mix(S.col[0].rgb,S.col[1].rgb,smoothstep(.40-e,.40+e,x)*smoothstep(.62+e,.62-e,x));k=mix(k,S.col[2].rgb,smoothstep(.62-e,.62+e,x)*smoothstep(.72+e,.72-e,x));

@@ -20,6 +20,13 @@ const LEFT={hr:-.06,cr:-.09,ct:.10,hz:.01,bx:.05,bp:-.17,bt:.10,br:.02,nt:.42,np
   // the ground is near: he stands up out of the seat, legs long, the board turns along the way he goes, eyes on the spot
   REACH={hz:.03,hp:-.06,ht:-.30,cp:-.02,ct:-.18,by:-.45,bz:-.41,bt:-.22,br:-.12,bp:-.02,np:-.14},
   FLARE={hp:.03,cp:-.02,sa:-.44,sb:-.44,sf:-.04,Px:-.03,Qx:-.03,Py:-.24,Qy:-.24,Pz:-.60,Qz:-.60,Pe:.40,Qe:.40,Pf:-.95,Qf:-.95,Pm:1.1,Qm:1.1};
+// under the wing he looks where he flies with all of him: the board that is strapped to his feet lies across below him, one boot beside the other, legs hanging, toes a little down. FACE turns him there out of the way he rides and is gone half a second before he touches down. TURNS: the parts of it that turn, the rest goes as soon as he reaches for the ground
+const FACE={ht:.16,bt:1.17,bx:-.01,by:-.27,bz:-.37,br:.16,bp:-.10,nt:-.04},TURNS=/^[hbn]t$|^b[rpx]$/;
+// along the snow under the wing: low in the knees, and leaning over until the inner hand draws through it
+const SKIM={hz:-.26,hp:.10,cp:.06,by:.04,np:-.02},HANDS={hz:-.24,hr:.62,cr:1.08,ct:-.10,np:-.05,Qx:.50,Qy:-.24,Qz:-.36,Qe:.2,Qf:-.7,Qm:.8,Qg:-.6,sb:-.30,sa:.12},HANDL={hz:-.24,hr:-.62,cr:-1.10,ct:.10,np:-.05,Px:.50,Py:-.26,Pz:-.36,Pe:.2,Pf:-.7,Pm:.8,Pg:-.6,sa:-.30,sb:.12};
+// the wing has let go of the air: legs fly forward, arms up after the lines
+const DROPS={hp:.14,cp:.16,by:.16,bz:.10,br:-.16,np:.18,Pz:.16,Qz:.16,sa:.16,sb:.16};
+const FC=pose(FACE),SK=pose(SKIM),HR=pose(HANDS),HL=pose(HANDL),DR=pose(DROPS),TN=ALL.map(k=>TURNS.test(k));
 const L=pose(LEFT),R=pose(RIGHT),B=pose(BRAKE),D=pose(DIVE),T=pose(REACH),F_=pose(FLARE);
 // ---------- the way there. seconds since the edge, before it below nothing. what is left out stands as in the line before it, so that nothing is forgotten on the way
 const FREE={both:[.17,.10,-.24,.9,-.3,1.4,.25]};   // arms beside him
@@ -79,14 +86,20 @@ const wave=(t,k)=>sin(t*(1.3+.31*k)+k*2.4)*.6+sin(t*(2.7-.17*k)+k*4.1)*.4;
 const o=new Float64Array(N);
 export const aimHang=(q,t,down,hard)=>{
   if(!q){for(let i=0;i<N;i++)o[i]=read(DOWNWARD,down+LAG[i],i)*(i<K&&/^h[zr]|^c[rp]/.test(ALL[i])?mix(.55,1.15,clamp(hard,0,1)):1);return o}
-  for(let i=0;i<N;i++)o[i]=read(q.quick?FAST_:UPWARD,q.t-LAG[i],i);const on=q.quick?sst(1.2,1.9,q.t):sst(2.0,2.7,q.t);if(on<=0)return o;
+  for(let i=0;i<N;i++)o[i]=read(q.quick?FAST_:UPWARD,q.t-LAG[i],i);const on=q.quick?sst(1.2,1.9,q.t):sst(2.0,2.7,q.t);
+  // how far he is turned to the front: as soon as the wing has caught him, and out of it again just before he is down
+  const left=q.high/max(1.5,q.sink),turned=(q.quick?sst(.62,1.5,q.t):sst(.55,1.5,q.t))*sst(.26,.80,left)*(1-(q.skim||0));if(on<=0){if(turned>0)for(let i=0;i<N;i++)if(TN[i])o[i]+=turned*FC[i];o[at.bt]=min(o[at.bt],1.55);return o}
   // steering, brakes and dive each with a weight, the flare on top when the ground comes: half of it he does by himself
-  const l=sst(0,1,clamp(-q.bank/.62,0,1))*on,r=sst(0,1,clamp(q.bank/.62,0,1))*on,left=q.high/max(1.5,q.sink),near=on*(1-sst(.8,2.6,left)),fl=on*(1-sst(.34,1.05,left))*mix(.62,1,q.brake),b=q.brake*on*(1-near*.35)*(1-fl),d=q.dive*on*(1-near);
-  for(let i=0;i<N;i++)o[i]+=(l*L[i]+r*R[i])*(1-.6*near)*(1-.8*fl)+b*B[i]+d*D[i]+near*T[i]+fl*F_[i]+(q.fold||0)*FOLD[i];
+  const l=sst(0,1,clamp(-q.bank/.62,0,1))*on,r=sst(0,1,clamp(q.bank/.62,0,1))*on,near=on*(1-sst(.8,2.6,left)),fl=on*(1-sst(.34,1.05,left))*mix(.62,1,q.brake),b=q.brake*on*(1-near*.35)*(1-fl),d=q.dive*on*(1-near);
+  for(let i=0;i<N;i++)o[i]+=(l*L[i]+r*R[i])*(1-.6*near)*(1-.8*fl)+b*B[i]+d*D[i]+near*T[i]+fl*F_[i]+(q.fold||0)*FOLD[i]+turned*(TN[i]?1:on*(1-near))*FC[i]+(q.skim||0)*SK[i]+max(0,q.hand||0)*HR[i]+max(0,-(q.hand||0))*HL[i]+(q.stall||0)*DR[i];
+  o[at.bt]=min(o[at.bt],mix(1.6,1.52,turned));   // on the way there the legs swing round farther than that
   // he never hangs still: legs swing after every turn, hands feel for the wing, he breathes. more weight pulls the shoulders up and the legs down
   const w=on*(1-.7*near),n=q.load-1;o[at.bx]+=clamp(.30*(q.lag||0),-.14,.14)*w;o[at.by]+=w*.035*wave(t,1);o[at.bt]+=w*.07*wave(t,2);o[at.bp]+=w*.05*wave(t,3);o[at.br]+=w*.06*wave(t,4);o[at.hr]+=w*.02*wave(t,5);o[at.nt]+=w*.09*wave(t,6)*(1-max(l,r));o[at.np]+=w*.04*wave(t,7);
   o[at.Pz]+=w*(.028*wave(t*1.4,8)-.05*n);o[at.Qz]+=w*(.028*wave(t*1.4,9)-.05*n);o[at.Py]+=w*.018*wave(t*1.3,10);o[at.Qy]+=w*.018*wave(t*1.3,11);o[at.sa]+=w*(.012*sin(t*1.9)+.10*clamp(n,-.5,1));o[at.sb]+=w*(.012*sin(t*1.9)+.10*clamp(n,-.5,1));o[at.bz]-=w*.05*clamp(n,-.6,1);
   return o};
+// falling free, without the wing: folded up like somebody who dives (up held), or arms and legs out against the air (space held). added to the pose of a jump (stunt.js, aim). a trick has its own
+const SPREAD=pose({hp:.20,cp:.26,np:.10,hz:.05,bz:.05,by:-.10,br:.12,Aa:.62,Ba:.70,Ae:-.25,Be:-.25,Ao:-.12,Bo:.12}),DIVES=pose({hz:-.06,hp:-.14,cp:-.30,cr:.10,np:.22,bz:.20,by:-.06,Aa:-.42,Ba:-.42,Ae:.20,Be:.20});
+export const falls=(A,l)=>{const w=A.wide_||0,s=A.turn||A.grab?0:A.small_||0;if(w+s>.01)for(let i=0;i<K;i++)l[i]+=w*SPREAD[i]+s*DIVES[i]};
 // is any of this wanted now, and how much. g: the ride. before the edge from OFF seconds on, after the snow for AFTER seconds
 export const early=g=>{if(g.wing||g.air||g.crash||!(g.v>6))return null;const t=tillLip(g.s,g.v);return t>OFF?t:null};
 export {FAST,ALL,K,at as PART,SET,pose};

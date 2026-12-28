@@ -1,8 +1,8 @@
 // Flow: riding well makes fast. Carving from side to side in a rhythm, letting a slide go when the board points down the road again, landing a trick clean, passing close and riding in somebody's slipstream all fill it, the edge of the road and falls empty it. Spent (Shift or E, on a phone by itself when it is full), he folds up tighter and shoots ahead for some seconds.
 // Only for whoever plays: the others ride by their own plan. all of it follows from the ride, so nothing here is drawn or random
 const {abs,min,max,sign}=Math,sst=(a,b,x)=>{x=min(1,max(0,(x-a)/(b-a)));return x*x*(3-2*x)};
-import {extra} from './world.js';
-const RHYTHM=[.45,1.9],BURN=.27,PUSH=2.6,DRAFT=[2,17];
+import {extra,RUN} from './world.js';
+const RHYTHM=[.45,1.9],BURN=.27,PUSH=2.6,DRAFT=[2,17],CHAINED=.3;
 export class Flow{
   constructor(){Object.assign(this,{x:0,on:0,side:0,at:-9,peak:0,beat:0,held:0,deep:0,draft:0,told:-9,score:0})}
   add(g,v,word){this.x=min(1,this.x+v);if(word&&g.time-this.told>2.2){this.told=g.time;g.events.push(['flow',word])}}
@@ -19,7 +19,8 @@ export class Flow{
     if(abs(g.u)>3.72+extra(g.s))this.x=max(0,this.x-.35*dt);this.x=max(0,this.x-(this.on>.05?0:.006)*dt);
     if(auto&&this.x>=1&&g.tuck>.6)this.auto=true;if(this.auto&&(this.x<=.02||d>.3))this.auto=false;const go=(want||this.auto)&&this.x>0&&d<.3&&(this.on>.05||this.x>.12);
     if(go){if(this.on<.05)g.events.push(['flow','go']);this.x=max(0,this.x-BURN*dt)}this.on+=((go?1:0)-this.on)*min(1,dt*(go?6:2.5));
-    return this.on*PUSH*sst(4,14,v)*(1-.45*sst(33,46,v))+this.draft*.95}
+    // on the mountain it pushes harder the longer the chain he has going: gates in a row, close passes and tricks, each within some seconds of the one before
+    return this.on*PUSH*(RUN.GATES?1+CHAINED*(min(3,g.chain||1)-1):1)*sst(4,14,v)*(1-.45*sst(33,46,v))+this.draft*.95}
   // a car or the rival passed close by, or a flight of stones
   close(g,k){this.add(g,.06+.12*k)}
   view(){return{x:this.x,on:this.on,draft:this.draft}}}

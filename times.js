@@ -12,13 +12,21 @@ export const chooseTime=k=>{pick=k;try{const u=new URL(location.href);if(u.searc
 
 // ---------- what the time adds to the pictures (put into the shaders of every road, main.js)
 const NIGHT=`
+// whether the cars have their lamps on: at night, in the evening, and by day when it rains
+fn lampOn_()->f32{return max(sat(F.wx[3].y*9.),smoothstep(.30,.65,F.wx[1].x));}
+// a small lamp far away is less than a dot of the picture: there it burns the brighter, so that its glow stays. the film is slow by night, so lamps are given more there
+fn lampFar_(d:f32)->f32{return min(1.+d*d*.0016,9.)*mix(2.4,26.,dk());}
 // at night. a lamp's cone from p along f: strongest in its middle, and lying longer on the road the farther it reaches
 fn cone(P:vec3f,p:vec3f,f:vec3f,wide:f32,far:f32)->f32{let v=P-p;let d2=dot(v,v);if(d2>far*far){return 0.;}let d=sqrt(d2);let c=dot(v,f)/max(d,.01);return smoothstep(wide,mix(wide,1.,.62),c)*(1.-d2/(far*far))*(1.-d2/(far*far))/(1.+d2*.010);}
 // the headlights of the cars, their red lights behind, and the lamp on the rider's helmet. how much brighter than by the moon alone they make what stands at P
-fn beams(P:vec3f)->vec3f{var o=vec3f(0.);for(var i=0;i<3;i++){let a=F.carA[i];if(a.z<-9e3){continue;}let v=P-a.xyz;if(dot(v,v)>4900.){continue;}let g=F.carC[i].w;let f=vec3f(sin(a.w),cos(a.w),g);let r=vec3f(f.y,-f.x,0.);let u=vec3f(0.,0.,.70);
-  for(var k=0;k<2;k++){let s=f32(k)*2.-1.;o+=vec3f(1.,.86,.62)*7.5*cone(P,a.xyz+f*2.35+r*.61*s+u,normalize(f+vec3f(0.,0.,-.045)+r*.03*s),.915,62.);}
+fn beams(P:vec3f)->vec3f{var o=vec3f(0.);for(var i=0;i<3;i++){let a=F.carA[i];if(a.z<-9e3){continue;}let v=P-a.xyz;if(dot(v,v)>4900.){continue;}let g=-F.carC[i].w;/* its slope counts downward (carW) */let f=vec3f(sin(a.w),cos(a.w),g);let r=vec3f(f.y,-f.x,0.);let u=vec3f(0.,0.,.70);
+  for(var k=0;k<2;k++){let s=f32(k)*2.-1.;o+=vec3f(1.,.94,.82)*5.*cone(P,a.xyz+f*2.35+r*.61*s+u,normalize(f+vec3f(0.,0.,-.045)+r*.03*s),.915,62.);}
   let b=a.xyz-f*2.3+u;let w=P-b;let d=dot(w,w);o+=vec3f(1.,.03,.012)*.85*exp(-d*.13)*sat(.35-dot(w,f)*.5)*select(1.,2.6,F.carC[i].x>1.5);}
- let h=F.rm[3].xyz+vec3f(0.,0.,1.25);let t=normalize(vec3f(F.cF.xy,0.)+vec3f(0.,0.,-.16));o+=vec3f(1.,.88,.68)*1.15*cone(P,h,t,.70,52.);return o;}
+ // what stands right before a car is lit, but not bleached
+ o/=1.+.42*max(o.x,max(o.y,o.z));
+ let h=F.rm[3].xyz+vec3f(0.,0.,1.25);let t=normalize(vec3f(F.cF.xy,0.)+vec3f(0.,0.,-.16));o+=vec3f(1.,.93,.80)*1.15*cone(P,h,t,.70,52.);return o;}
+// the sheet of a road sign throws the light of the lamp on his helmet straight back to him
+fn thrown(P:vec3f)->f32{let on_=sat(F.wx[3].y*9.);if(on_<.01){return 0.;}let up_=dot(env(vec3f(0.,0.,1.),0),vec3f(.2126,.7152,.0722));return on_*up_*7.*cone(P,F.rm[3].xyz+vec3f(0.,0.,1.25),normalize(vec3f(F.cF.xy,0.)+vec3f(0.,0.,-.06)),.55,130.);}
 fn hash3(p:vec3f)->vec3f{var q=fract(p*vec3f(.1031,.1030,.0973));q+=dot(q,q.yxz+33.33);return fract((q.xxy+q.yxx)*q.zyx);}
 // how the sky is turned tonight: every ride has its own (F.wx[3].w)
 fn skyN()->vec3f{let a=F.wx[3].w*6.2832;return normalize(vec3f(cos(a)*.62,sin(a)*.62,.60));}
@@ -47,12 +55,13 @@ export function timed(name,s){const swap=(a,b)=>{if(!s.includes(a))throw new Err
     swap('var c=sky(vec3f(d.xy,max(d.z,.0)));','var c=sky(vec3f(d.xy,max(d.z,.0)));{let n_=dk();let l_=lum3(c);let deep_=l_*mix(vec3f(.092,.125,.235),vec3f(.020,.027,.068),smoothstep(-.02,.50,d.z));c=mix(c,deep_*(1.+3.2*F.wx[1].x),n_);}');
     swap('return sky(R0)*exp2(','return mix(vec3f(1.),vec3f(.050,.068,.125),dk())*sky(R0)*exp2(');
     // the lamps of the cars burn
-    swap('(5.5*hot+.42*halo+.05)*pow(sat(-D0.y),5.)*E.g*.15;','mix((5.5*hot+.42*halo+.05)*pow(sat(-D0.y),5.)*E.g*.15,(60.*hot+14.*halo+3.)*pow(sat(-D0.y),2.)*mix(.16,.42,dk()),sat(F.wx[3].y*9.));');swap('emi=(vec3f(1.,.040,.012)*(.012*bowl+stp*','emi=(vec3f(1.,.040,.012)*(.012*bowl+.8*sat(F.wx[3].y*9.)*bowl+stp*');
+    swap('+vec3f(1.,.84,.60)*(5.5*hot','+mix(vec3f(1.,.84,.60),vec3f(1.,.92,.78),lampOn_())*(5.5*hot');swap('(5.5*hot+.42*halo+.05)*pow(sat(-D0.y),5.)*E.g*.15;','mix((5.5*hot+.42*halo+.05)*pow(sat(-D0.y),5.)*E.g*.15,(150.*hot+60.*halo+22.)*(.18+.82*sat(-D0.y)*sat(-D0.y))*smoothstep(0.,.25,-D0.y)*up0()*lampFar_(distance(F.cam.xyz,o.w)),lampOn_());');
+    swap('emi=(vec3f(1.,.040,.012)*(.012*bowl+stp*','emi=vec3f(1.,.045,.015)*lampOn_()*up0()*(5.*bowl+14.*exp(-l2/.0013))*mix(1.,.42,dk())*(1.+1.6*stp)*(1.-am)*(1.-wh)*rb*sat(dot(normalize(o.n),V)*1.6)*min(lampFar_(distance(F.cam.xyz,o.w)),11.)*.45+(vec3f(1.,.040,.012)*(.012*bowl+stp*');
     s+='\n// thin clouds that drift before the stars and shine where the moon stands behind them. x: how much they hide, yzw: their light\nfn nclouds(d:vec3f)->vec4f{let am=smoothstep(.30,.95,fract(F.wx[3].w*3.7));if(am<.01||d.z<=0.){return vec4f(0.);}let q=d.xy/(d.z+.16)*.85-F.wx[2].xy*1.6+F.wx[3].w*20.;let n=fb2(q)*.62+fb2(q*2.7+3.)*.38;let k=smoothstep(.66-.26*am,.90-.22*am,n)*smoothstep(0.,.07,d.z);let a=acos(clamp(dot(d,F.sun.xyz),-1.,1.));let ed=k*(1.-k)*4.;return vec4f(k*.88,k*mix(vec3f(.030,.040,.075),vec3f(.62,.72,.92),.055+.75*exp(-a*4.2))*(.45+.8*ed*exp(-a*2.)));}';
     if(s.includes('fn town(o:VO)->FO{')){// lit rooms: two windows in five, each house with its own lamps, curtains drawn in some
-      swap(' var fo:FO;fo.v=vel(o,1.-.5*close(o.w),shr(am,c_));',' let on0=sat(F.wx[3].y*9.);if(on0>.01&&(gl>.02||(c>15.5&&c<16.5))){let f_=select(vec2f(floor(m/2.4)),floor(uv)+floor(o.w.z/2.9),c>15.5);let hh=h21(f_*1.7+vec2f(id*.37,5.1));let on_=step(hh,.40)*on0;let cu=.45+.55*vn2(m*vec2f(3.,1.1)+id);let tone=mix(vec3f(1.,.50,.15),vec3f(1.,.72,.40),h21(f_+vec2f(id,9.)));c_+=tone*on_*cu*up0()*mix(2.2,5.0,h21(f_*3.1+id))*mix(.25,1.,dk())*select(gl,gl+.35*step(abs(fract(uv.x)-.5),.3)*step(abs(fract(uv.y)-.5),.34),c>15.5);}\n var fo:FO;fo.v=vel(o,1.-.5*close(o.w),shr(am,c_));')}
+      swap(' var fo:FO;fo.v=vel(o,1.-.5*close(o.w),shr(am,c_));',' let on0=sat(F.wx[3].y*9.);if(on0>.01&&(gl>.02||(c>15.5&&c<16.5))){let f_=select(vec2f(floor(m/2.4)),floor(uv)+floor(o.w.z/2.9),c>15.5);let hh=h21(f_*1.7+vec2f(id*.37,5.1));let on_=step(hh,.40)*on0;let cu=.45+.55*vn2(m*vec2f(3.,1.1)+id);let tone=mix(vec3f(1.,.50,.15),vec3f(1.,.72,.40),h21(f_+vec2f(id,9.)));c_+=tone*on_*cu*up0()*mix(2.2,5.0,h21(f_*3.1+id))*mix(.60,1.,dk())*select(gl,gl+.35*step(abs(fract(uv.x)-.5),.3)*step(abs(fract(uv.y)-.5),.34),c>15.5);}\n var fo:FO;fo.v=vel(o,1.-.5*close(o.w),shr(am,c_));')}
     // the lamps along the street: a post, an arm and a head of glass that shines
-    swap('else if(abs(o.a.z-9.5)<.1){m.alb=plate(','else if(abs(o.a.z-9.8)<.04){m.alb=vec3f(.9);lampg=vec3f(1.,.56,.21)*up0()*30.*sat(F.wx[3].y*9.);} else if(abs(o.a.z-9.5)<.1){m.alb=plate(');swap('var glow=1.;var wd=0.;','var glow=1.;var wd=0.;var lampg=vec3f(0.);');swap('envB(m.f0,m.rough,nv)*.8;fo.v=vel(o,1.,shr(am,c));','envB(m.f0,m.rough,nv)*.8+lampg;fo.v=vel(o,1.,shr(am,c));');
+    swap('else if(abs(o.a.z-9.5)<.1){m.alb=plate(','else if(abs(o.a.z-9.8)<.04){m.alb=vec3f(.9);lampg=vec3f(1.,.56,.21)*up0()*30.*sat(F.wx[3].y*9.);} else if(abs(o.a.z-9.5)<.1){m.alb=plate(');swap('var glow=1.;var wd=0.;','var glow=1.;var wd=0.;var lampg=vec3f(0.);');swap('envB(m.f0,m.rough,nv)*.8;fo.v=vel(o,1.,shr(am,c));','envB(m.f0,m.rough,nv)*.8+lampg+m.alb*thrown(o.w)*step(2.,glow);fo.v=vel(o,1.,shr(am,c));');
   }
   return s}
 // a street lamp: post, arm, head. ten numbers a point, as all shapes that stand in many places

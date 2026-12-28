@@ -1,6 +1,13 @@
 // The air, the clouds and the film of the snow course: what they put into the shaders of every road's text when that course is ridden (run-peak.js)
 // What the snow course puts into the shaders of every road for its air, its clouds and its film. l: which of them, s: its text. to be called inside run-peak.js shaders(), after air() and before timed() (main.js, mod)
 // FILM: after Thin Air by Hridya Agrawal (github.com/hridaya423/thinair), used with permission (src/engine/film.ts, develop)
+// the ring round the sun: six-sided crystals of ice in the air bend its light by 22 degrees and no less. sharp and rusty inside, washed out to white outside, a bright spot on either side at the height of the sun, and never quite as bright all round. (after the snow of Wobble FX by David Xu, github.com/dxu/wobble-fx, MIT)
+const HALO=`
+fn halo_(d:vec3f,cs:f32)->vec3f{if(SNOWQ<2||cs<.84||cs>.955){return vec3f(0.);}let s=F.sun.xyz;let D=57.29578;let past=vec3f(acos(clamp(cs,-1.,1.))*D)-vec3f(21.6,21.85,22.15);var r=smoothstep(vec3f(-.35),vec3f(.30),past)*exp(-max(past,vec3f(0.))*.85);r=mix(vec3f(dot(r,vec3f(.34))),r,.62);
+ let hi=(asin(d.z)-asin(s.z))*D;let a=normalize(d.xy);let b=normalize(s.xy);let ro=acos(clamp(dot(a,b),-1.,1.))*D;let side=atan2(hi,ro*sign(a.x*b.y-a.y*b.x));let patch_=.74+.22*sin(side*2.3+1.)+.16*sin(side*5.1);
+ let by=vec3f(ro)-vec3f(21.5,22.1,22.9)/max(.4,sqrt(1.-s.z*s.z));let dogs=smoothstep(vec3f(-.45),vec3f(.35),by)*exp(-max(by,vec3f(0.))*vec3f(.80,.62,.55))*exp(-(hi/.95)*(hi/.95));
+ return lum3(sky(vec3f(d.xy,max(d.z,.02))))*(r*patch_*.55+dogs*1.1)*vec3f(1.04,1.,.95)*smoothstep(-1.,6.,d.z*D);}
+`;
 export const FILM=/*wgsl*/`
 const LU=vec3f(.2126,.7152,.0722);
 fn mn3(c:vec3f)->f32{return min(c.r,min(c.g,c.b));}
@@ -41,7 +48,7 @@ export function alpine(l,s,{mist=1.02e-4,Es=[.17,.20,.31],lift=.5,most=2}={}){co
   // eight metres a second at the height of the clouds; round again after eleven minutes
   if(s.includes('fn fog(c:vec3f,P:vec3f)->vec3f{')){swap('let k=.15*sin(F.t.x*.0045);','let k=.60*sin(F.t.x*.0094);');swap('fn fog(c:vec3f,P:vec3f)->vec3f{let v=P-F.cam.xyz;','fn fog(c:vec3f,P:vec3f)->vec3f{if(F.wx[1].x<2.){return airy(c,P);}let v=P-F.cam.xyz;');s+=AIR.replace('MIST',mist.toExponential(3))}
   if(l==='rider'&&s.includes('s*exp2((t-.5)*3.)'))swap('s*exp2((t-.5)*3.)','mix(s,vec3f(.8),t.r*.8)');
-  if(l==='world'){swap('return sky(R0)*exp2((t-.5)*3.)','return sky(R0)*exp2(0.*(t-.5)*3.)');swap('let a=acos(clamp(cs,-1.,1.));let disc','if(cs<.99996){c=clouded(c,d);}let a=acos(clamp(cs,-1.,1.));let disc');s+=CLOUDS.replace('ESPI',f(Es.map(v=>v*Math.PI)))}
+  if(l==='world'){swap('return sky(R0)*exp2((t-.5)*3.)','return sky(R0)*exp2(0.*(t-.5)*3.)');swap('let a=acos(clamp(cs,-1.,1.));let disc','c+=halo_(d,cs);if(cs<.99996){c=clouded(c,d);}let a=acos(clamp(cs,-1.,1.));let disc');s+=HALO+CLOUDS.replace('ESPI',f(Es.map(v=>v*Math.PI)))}
   if(l==='post'){
     const a=s.indexOf(' let wd=textureSampleLevel(lo,s,uv,0.).rgb;let la='),b=s.indexOf(' let nz=wn(o.p.xy,F.t.w)');if(a<0||b<a)throw new Error('alpine: no film in the shaders');
     s=s.slice(0,a)+` let la=lum(textureSampleLevel(lo,s,uv,0.).rgb)*.313*F.cam.w*o.sn.w;let zc_=zl(vec2i(uv*F.res.xy));let sk=smoothstep(2000.,9000.,zc_);let e_=uv-.5;

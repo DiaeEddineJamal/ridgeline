@@ -12,7 +12,7 @@ export const ROCK=/*wgsl*/`
 const MAP_=SNOW_+6;
 struct Rock{alb:vec3f,n:vec3f,k:f32,ao:f32};
 fn mapN(p:vec2f,px:f32)->vec4f{let t=clamp(floor((p.y-${f(NEAR[1]+32)})/2048.),0.,${f(NT-1)});let u=(p-vec2f(${f(NEAR[0])},${f(NEAR[1])}+t*2048.))/${f(NEAR[2])};let x=min(u.x,1.-u.x);let y=select(1.,u.y,t<.5);let y2=select(1.,1.-u.y,t>${f(NT-1.5)});let e=min(x,min(y,y2));if(e<=0.){return vec4f(1.,1.,0.,0.);}return vec4f(textureSampleLevel(tGN,sW,u,MAP_+i32(t),clamp(log2(px*f32(textureDimensions(tGN).x)/${f(NEAR[2])}),0.,4.)).rgb,smoothstep(0.,.02,e));}
-fn mapF(p:vec2f,l:i32,px:f32)->vec4f{let u=(p-vec2f(${f(FAR[0])},${f(FAR[1])}))/${f(FAR[2])};let e=min(min(u.x,u.y),min(1.-u.x,1.-u.y));if(e<=0.){return vec4f(.5,.5,1.,0.);}return vec4f(textureSampleLevel(tGN,sW,u,MAP_+${NT-1}+l,max(log2(px*f32(textureDimensions(tGN).x)/${f(FAR[2])}),0.)).rgb,smoothstep(0.,.03,e));}
+fn mapF(p:vec2f,l:i32,px:f32)->vec4f{let u=(p-vec2f(${f(FAR[0])},${f(FAR[1])}))/${f(FAR[2])};let e=min(min(u.x,u.y),min(1.-u.x,1.-u.y));if(e<=0.){return vec4f(.5,.5,1.,0.);}return vec4f(textureSampleLevel(tGN,sW,u,MAP_+${NT-1}+l,max(log2(px*f32(textureDimensions(tGN).x)/${f(FAR[2])})+.8,1.3)).rgb,smoothstep(0.,.03,e));}   // never the finest copy: its dots are five metres wide and hold the noise of the packing, which lay over every far slope like scales
 // far off the shape comes from the map, which holds more than the few triangles there
 fn faceOf(o:VO,px:f32)->vec3f{let G=normalize(o.n);if(o.a.z<5.7){return G;}let m=mapF(o.w.xy,1,px);let h=m.xy*2.-1.;return normalize(mix(G,vec3f(h,sqrt(max(1.-dot(h,h),.02))),m.w*.92));}
 // what the maps say about the light: beyond the live shade maps this is the shade of every tree
@@ -33,14 +33,14 @@ fn rockAt(P:vec3f,G:vec3f,V:vec3f,kind:f32,d:f32,px:f32,j:f32,X:vec3f,Y:vec3f)->
  let bump=G+T*rel.x*(1.-abs(dot(G,T))*.5)+vec3f(0.,0.,1.)*rel.y*fl;o.n=normalize(bump);
  // snow: on whatever is flat enough, held longest in the hollows of the wall and on its ledges, torn at the edge
  let str=(textureSampleLevel(tGN,sW,vec2f(n1.x*.3,q/9.5/3.),SNOW_+4,max(log2(px*36.),0.)).b*2.-1.);let bare=smoothstep(start,start*1.75,sl+str*.20+n1.x*.13+n2.x*.13);
- let flat=max(G.z,mix(G.z,o.n.z,smoothstep(1.2,.2,px)*.85));let ledge=clamp((p2.w/.113-1.12)*.8,-.3,.7);let cover=mix(.10,1.,1.-bare)+n2.y*.17+str*.10*bare+ledge*.42*bare+smoothstep(.40,.86,flat)*.62*bare;let snow=smoothstep(.40,.54,cover);
+ let flat=max(G.z,mix(G.z,o.n.z,smoothstep(1.2,.2,px)*.85));let ledge=clamp((p2.w/.113-1.12)*.8,-.3,.7);let cover=mix(.10,1.,1.-bare)+n2.y*.17+str*.10*bare+ledge*.42*bare+smoothstep(.40,.86,flat)*.62*bare;let soft_=.07+.17*smoothstep(1.5,9.,px);let snow=smoothstep(.47-soft_,.47+soft_,cover);/* from kilometres away a dot holds ledge and snow both: with a hard edge the far walls were sprinkled with white */
  let tone=smoothstep(-.4,.5,n1.y+str*.4);let tt=clamp(pow(max(t,.02),1.34),.13,2.1)*.88;
  o.alb=mix(vec3f(.186,.150,.112),vec3f(.300,.262,.212),tone)*mix(vec3f(1.),c*vec3f(.62,1.02,1.45),.32)*tt;
  // damp under what lies on it, ochre and black where water has run down
  let run=textureSampleLevel(tGN,sW,vec2f(hor/19.,q/260.),SNOW_+4,max(log2(px*50.),0.)).rg;o.alb*=mix(vec3f(1.),vec3f(.52,.50,.50),smoothstep(.62,.80,run.x)*.75);o.alb=mix(o.alb,o.alb*vec3f(1.35,1.02,.62),smoothstep(.60,.78,run.y)*.55);o.alb*=1.-.34*smoothstep(.20,.40,cover)*(1.-snow);
  o.ao=clamp(.60+.42*min(tt,1.),.4,1.);o.k=1.-snow;return o;}
 // woods seen from afar: crowns against snow, a colour where they run together. w: how thick
-fn woodAt(P:vec3f,w:f32,px:f32)->vec2f{if(w<.03){return vec2f(0.);}let a=nz_(P.xy,31.,.2,vec2f(px,0.),vec2f(0.,px)).rg;let near=smoothstep(11.,3.,px);let cr=a.x*.62+a.y*.38;let q=w*1.10+(cr-.5)*.7;return vec2f(mix(smoothstep(.15,.62,w+(a.x-.5)*.3),smoothstep(.46,.60,q),near),cr);}
+fn woodAt(P:vec3f,w:f32,px:f32)->vec2f{if(w<.03){return vec2f(0.);}let near=smoothstep(6.,1.6,px);var a=vec2f(.5);if(near>0.){a=mix(a,nz_(P.xy,31.,.2,vec2f(px,0.),vec2f(0.,px)).rg,near);}/* crowns no larger than a dot, the same every 31 m, were white crumbs all over the valley */let g_=nz_(P.xy,430.,.6,vec2f(px,0.),vec2f(0.,px)).rg-.5;let cr=a.x*.62+a.y*.38;let q=w*1.10+(cr-.5)*.7;return vec2f(mix(smoothstep(mix(.15,.02,smoothstep(1.2,5.,px)),mix(.62,.72,smoothstep(1.2,5.,px)),w+(a.x-.5)*.3+g_.x*.34),smoothstep(.46,.60,q),near),cr);}
 fn landAt(o:VO,P:vec3f,G:vec3f,V:vec3f,d:f32,px:f32,j:f32,bl:f32,uw:vec3f,X:vec3f,Y:vec3f)->Snow{var r=rockAt(P,G,V,o.a.z,d,px,j,X,Y);var q:Snow;
  // a bank beside the piste is snow through and through, however steep: only here and there the slope looks out below it
  if(o.a.z<5.3&&o.a.w>-18.&&r.k>0.){let m=nz_(P.xy,19.,.63,X.xy,Y.xy);r.k*=max(smoothstep(-8.,-17.,o.a.w),smoothstep(.62,.74,m.r)*smoothstep(-2.2,-4.5,o.a.w));}
@@ -48,7 +48,7 @@ fn landAt(o:VO,P:vec3f,G:vec3f,V:vec3f,d:f32,px:f32,j:f32,bl:f32,uw:vec3f,X:vec3
  if(o.a.z>5.3&&o.a.z<5.7&&r.k>0.){r.k*=smoothstep(.75,1.5,o.a.y+.35*nz_(P.xy,3.1,.2,X.xy,Y.xy).r);}
  if(r.k<.995){q=snowAt(P,G,V,o.a.xy,o.a.w,sat((o.a.z-5.)*5.),d,j,bl,uw,X.xy/F.cF.w,Y.xy/F.cF.w);}
  if(r.k>.003){let k=r.k;let A=r.alb;if(k>=.995){q.alb=A;q.n=r.n;q.soft=r.n;q.rough=.9;q.open=r.ao;q.sun=1.;q.glint=vec3f(0.);}else{q.alb=mix(q.alb,A,k);q.n=normalize(mix(q.n,r.n,k));q.soft=normalize(mix(q.soft,r.n,k));q.rough=mix(q.rough,.9,k);q.open=mix(q.open,r.ao,k);q.sun=mix(q.sun,1.,k);q.glint*=1.-k;}}
- var w=0.;if(o.a.z>5.7){let m=mapF(P.xy,2,px);w=m.x*m.w;if(m.w<1.){let h=nz_(P.xy,1900.,.3,X.xy,Y.xy).rg;w=max(w,(1.-m.w)*smoothstep(700.,250.,P.z+(h.x-.5)*700.)*smoothstep(.35,.62,h.y+.1)*smoothstep(.62,.78,G.z));}}
+ var w=0.;if(o.a.z>5.7){let m=mapF(P.xy,2,px*mix(1.,4.5,smoothstep(1.2,5.,px)));w=m.x*m.w;/* looked at from the side a dot is much longer than wide, and gaps of twenty metres run together */if(m.w<1.){let e_=max(length(X.xy),length(Y.xy))+6.;let h=nz_(P.xy,1900.,.3,vec2f(e_*2.,0.),vec2f(0.,e_*2.)).rg+(nz_(P.xy,730.,.71,vec2f(e_,0.),vec2f(0.,e_)).gr-.5)*.55;w=max(w,(1.-m.w)*smoothstep(700.,250.,P.z+(h.x-.5)*700.)*smoothstep(.27,.74,h.y+.1)*smoothstep(.62,.78,G.z));}}
  if(w>.02){let c=woodAt(P,w,px);let a=mix(vec3f(.020,.024,.013),vec3f(.045,.046,.028),c.y);q.alb=mix(q.alb,mix(a,vec3f(.42),smoothstep(.62,.80,c.y)*.16),c.x);q.glint*=1.-c.x;q.rough=mix(q.rough,1.,c.x);q.open=mix(q.open,.75,c.x);q.n=normalize(mix(q.n,G,c.x*.6));q.soft=normalize(mix(q.soft,vec3f(G.xy*.4,1.),c.x*.6));}
  else if(o.a.z<5.3){
   // under the boughs of a spruce lie needles, twigs and cones, and what the wind has shaken down has pitted the snow

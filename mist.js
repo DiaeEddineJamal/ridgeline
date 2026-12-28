@@ -14,7 +14,7 @@ export const MISTS={
  taghazout:{...SEA,top:-54,mid:[600,0],wind:[.86,-.50]},
  agadir:{...SEA,top:-60,mid:[700,200],wind:[.86,-.50]}};
 // how many looks along a line of sight, and what else of LEVEL (peak-clouds.js) is another on a road: there the clouds are far off, and the picture has less time for them
-const STEPS={medium:{steps:16,rich:false},high:{steps:20,rich:false},ultra:{steps:44,rich:true}};
+const STEPS={medium:{steps:16,rich:false},high:{steps:16,rich:false},ultra:{steps:28,rich:true}};
 const asked=()=>{try{const q=new URLSearchParams(location.search.slice(1)+'&'+location.hash.slice(1)).get('finish');return q===null?null:q.split(',')}catch(e){return null}};
 const runs=(road,level)=>!!MISTS[road]&&!!STEPS[level]&&(asked()?.includes('mist')??true);
 export const misted=(road,steps,level)=>{const a=asked(),l=runs(road,level)?steps.filter(k=>k!=='low'):steps;return road==='canyon'&&(a?a.includes('dust'):true)?[...l.filter(k=>k!=='dust'),'dust']:l};
@@ -44,7 +44,7 @@ class Mist{
     this.fog=mix(1,.35,thin)*(now.fog||0);this.sea.now=[...WJ.sun,thin,...this.flow,this.run,this.amount,sink,mix(1,.35,now.night||0),.8*(1-.7*(now.night||0)),0]}
   // the box a layer every second picture: from a road nobody sees the difference
   light(e,clock){if(this.awake&&((this.odd=!this.odd)||Math.abs(clock-this.sea.t)>3))this.sea.light(e,clock)}
-  draw(e,frame){if(this.awake)this.sea.draw(e,frame)}
+  draw(e,frame){if(this.awake)this.sea.draw(e,frame);else this.sea.cut=true}
   over(k){if(this.awake)this.sea.over(k)}}
 class Dust{constructor(){this.dust=0;this.st=null}
   size(){}light(){}draw(){}over(){}

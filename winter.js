@@ -63,6 +63,8 @@ fn nought(a:vec3f,r:f32)->Mat{var m:Mat;m.alb=a;m.rough=r;m.f0=vec3f(.035);m.she
 fn shell(a:vec3f,u:vec2f,px:f32)->Mat{var m=nought(a,.60);let n=fb2(u*31.);let g=max(line(fract(u.x*190.)-.5,.10,px*190.),line(fract(u.y*190.)-.5,.10,px*190.))*smoothstep(.0022,.0009,px);let w=vn2(u*vec2f(1700.,900.))*smoothstep(.0014,.0006,px);
  m.alb*=(.86+.26*n)*(1.-.10*g)*(.94+.12*w);m.rough=.56+.10*n;m.sheen=a*.05+.002;hgt=.00005*g+.00004*w+.00035*n;return m;}
 fn seam(x:f32,px:f32)->f32{return line(x,.0011,px);}
+// the dark yoke over the shoulders goes on down to the top of the sleeve, the same on every net that lies there. x: how much of it, y: how much of the pale line under it
+fn yoke_(t:f32,z:f32,px:f32)->vec2f{let d=t-.052;let up=smoothstep(1.25,1.33,z);return vec2f(smoothstep(px,-px,d),line(d-.0045,.0032,px))*up;}
 fn stitch(x:f32,along:f32,px:f32)->f32{return line(abs(x)-.0042,.0005,px)*step(.38,fract(along*260.))*smoothstep(.0020,.0008,px);}
 fn clad(o:VO,px:f32)->Mat{let r=o.r;let ax=abs(r.x);let sx=sign(r.x);let J=main_();let K=dark_();
  switch(o.id){
@@ -75,10 +77,10 @@ fn clad(o:VO,px:f32)->Mat{let r=o.r;let ax=abs(r.x);let sx=sign(r.x);let J=main_
    let el=length(vec2f((t-WL_-.012)*.80,sin(a-2.6)*.055))-.044;let ep=smoothstep(e,-e,el)*step(0.,cos(a-2.6));m.alb=mix(m.alb,K*(.9+.3*fb2(vec2f(a*3.,t*50.))),ep);m.rough=mix(m.rough,.72,ep);hgt+=.0009*ep;m.alb=mix(m.alb,CREAM*.7,stitch(el+.006,a*.06+t,px)*ep);
    // the cuff: ribbed rubber cloth with a tab to pull it shut
    if(t>.490){let rb=sin(a*46.)*smoothstep(.0022,.0009,px);m=nought(K*1.0*(1.+.16*rb),.72);m.sheen=vec3f(.010);hgt=.0004*rb+.0012*smoothstep(.490,.493,t);let ta=smoothstep(e,-e,rbox(vec2f(sin(a-1.3)*.040,t-.508),vec2f(.017,.0085),.003))*step(0.,cos(a-1.3));m.alb=mix(m.alb,J*.95,ta);hgt+=.0014*ta;m.alb=mix(m.alb,vec3f(.018),smoothstep(.523,.529,t));m.occ=1.-.6*smoothstep(.522,.530,t);}
-   m.occ*=1.-.4*smoothstep(.004,.0,abs(t-.489));return m;}
+   m.occ*=1.-.4*smoothstep(.004,.0,abs(t-.489));{let yk=yoke_(t,r.z,px);m.alb=mix(m.alb,K*(.9+.25*fb2(r.xz*30.)),yk.x);m.alb=mix(m.alb,CREAM,yk.y);hgt+=.0008*yk.x;}return m;}
   if(o.id==5u){// round the neck: the collar of the jacket, above it a scarf of dark fleece up into the helmet
    let n=fb2(vec2f(r.x*140.,r.z*160.)+r.y*90.);if(r.z>1.534||r.z<1.44||ax>.13){var m=nought(vec3f(.020,.021,.024)*(.7+.6*n),.95);m.sheen=vec3f(.018);hgt=.0006*n;return m;}
-   var m=shell(J,vec2f(atan2(r.x,-r.y-.02)*.07,r.z),px);m.alb=mix(m.alb,K,smoothstep(1.525-px,1.525+px,r.z));hgt+=.0008*smoothstep(1.524,1.527,r.z);let zi=line(r.x,.0035,px)*step(r.y,-.03);m.alb=mix(m.alb,vec3f(.022),zi);return m;}
+   var m=shell(J,vec2f(atan2(r.x,-r.y-.02)*.07,r.z),px);m.alb=mix(m.alb,K,smoothstep(1.525-px,1.525+px,r.z+select(0.,.2,F.eye.x>.5)));hgt+=.0008*smoothstep(1.524,1.527,r.z);let zi=line(r.x,.0035,px)*step(r.y,-.03);m.alb=mix(m.alb,vec3f(.022),zi);return m;}
   // the trunk. a dark yoke over the shoulders with a pale line under it, a zip in front, pockets, seams down the sides, a drawn hem
   var m=shell(J,vec2f(atan2(r.x,-(r.y+.02))*.16,r.z),px);let bk=smoothstep(-.02,.03,r.y);let yo=r.z-mix(1.372-.16*ax,1.355+.10*ax,bk);let y1=smoothstep(-px,px,yo);m.alb=mix(m.alb,K*(.9+.25*fb2(r.xz*30.)),y1);m.alb=mix(m.alb,CREAM,line(yo+.0045,.0032,px));hgt+=.0008*y1;
   let hz=r.z-hemZ(r);let he=smoothstep(.034+px,.034-px,hz);let hr=sin(atan2(r.x,r.y+.02)*75.)*smoothstep(.0024,.0010,px);m.alb=mix(m.alb,K*(1.+.15*hr),he);hgt+=he*(.0004*hr-.0010);
@@ -159,7 +161,7 @@ fn kitMat(o:KO,px:f32,ff:bool)->Mat{let r=o.r;let k=u32(o.k.x+.5);let n=fb2(r.xy
   else if(r.y>.18){let q=vec2f(r.x,r.z-1.245);let l=length(q);let d=smoothstep(.040+px,.040-px,l)*max(step(0.,q.y),step(.45,fract(q.y*95.)));m.alb=mix(m.alb,CREAM,d);}return m;}
  case 11u:{var m=shell(main_(),vec2f(r.x,r.z),px);let e=o.k.z;m.alb=mix(m.alb,CREAM,line(e-.10,.028,px*9.));m.alb=mix(m.alb,vec3f(.018),line(r.x,.0105,px)*step(.15,r.y));hgt+=.0012*line(r.x,.0105,px);return m;}
  default:{var m=nought(vec3f(.022,.023,.026)*(.7+.6*n),.7);hgt=.0002*sin(r.x*2300.)*smoothstep(.0014,.0006,px);return m;}}}
-@fragment fn fsK(o:KO,@builtin(front_facing) ff:bool)->FO{if(distance(F.cam.xyz,o.w)<.20||select(F.carC[2].x,F.carC[2].y,o.k.x<9.5)>noiseT(o.p.xy)){discard;}let V=normalize(F.cam.xyz-o.w);var N=normalize(o.n);if(dot(N,V)<0.&&!ff){N=-N;}let gn=N;let px=distance(F.cam.xyz,o.w)*F.cR.w;let S=KT[o.i];let k=u32(o.k.x+.5);
+@fragment fn fsK(o:KO,@builtin(front_facing) ff:bool)->FO{if(F.eye.y>0.&&F.eye.y>noiseT(o.p.xy)){discard;}let V=normalize(F.cam.xyz-o.w);var N=normalize(o.n);if(dot(N,V)<0.&&!ff){N=-N;}let gn=N;let px=distance(F.cam.xyz,o.w)*F.cR.w;let S=KT[o.i];let k=u32(o.k.x+.5);
  var m=kitMat(o,px*F.cF.w*.7,ff);
  // snow: most on the top of the board, where nothing wipes it off but the boots, none on the base that runs on it
  var a=0.;if(k==0u){a=S.b.x*(.50+.34*smoothstep(.40,.62,abs(o.r.y))+.22*smoothstep(.34,.16,abs(abs(o.r.y)-.265)))-.10;}else if(k==3u){a=S.b.x*1.06;}else if(k==4u||k==5u||k==6u){a=S.b.x*.80;}else if(k>9u){a=S.b.y*.80+.06*S.b.x;}
