@@ -1,3 +1,4 @@
+import {GLASS} from './glass.js';
 export const COMMON=/*wgsl*/`
 struct Frame{vp:mat4x4f,vpN:mat4x4f,vpP:mat4x4f,sunR:mat4x4f,sunW:mat4x4f,rm:mat4x4f,rmP:mat4x4f,
  cam:vec4f,camP:vec4f,cR:vec4f,cU:vec4f,cF:vec4f,pR:vec4f,pU:vec4f,pF:vec4f,
@@ -18,7 +19,7 @@ struct Frame{vp:mat4x4f,vpN:mat4x4f,vpP:mat4x4f,sunR:mat4x4f,sunW:mat4x4f,rm:mat
  prb:array<vec4f,60>,key:array<vec4f,6>,bar:array<vec4f,216>,dck:array<vec4f,24>,rnd:array<vec4f,6>,
  sty:array<vec4f,5>,
  sunX:array<mat4x4f,4>,
- eye:vec4f,nek:vec4f}; // through his own eyes (eyes.js). eye: whether his head is taken off (x), how far this rider is gone because he stands in the way of the lens (y), how much of the picture is the one from close behind on snow (z) and where in it he is going (w). nek: the middle of his neck, in his own axes
+ eye:vec4f,nek:vec4f,mir:mat4x4f,mirC:vec4f,mirN:vec4f,mirK:vec4f}; // through his own eyes (eyes.js). eye: whether his head is taken off (x), how far this rider is gone because he stands in the way of the lens (y), how much of the picture is the one from close behind on snow (z) and where in it he is going (w). nek: the middle of his neck, in his own axes. mir, mirC, mirN, mirK: the mirror (mirror.js)
  // // what the rider wears (style.js): shirt (w: 0 as it was dyed), trousers, helmet, wheels, sleeves. trousers.w: whether the finish is there, 0 on an endless ride
 @group(0) @binding(0) var<uniform> F:Frame;
 @group(0) @binding(1) var sL:sampler; @group(0) @binding(2) var sW:sampler; @group(0) @binding(3) var sC:sampler_comparison;
@@ -34,7 +35,7 @@ struct Frame{vp:mat4x4f,vpN:mat4x4f,vpP:mat4x4f,sunR:mat4x4f,sunW:mat4x4f,rm:mat
 @group(0) @binding(18) var tTree:texture_2d_array<f32>; @group(0) @binding(19) var tTreeN:texture_2d_array<f32>; // sheets of scanned leaves: colour and cover, then relief x y, openness, leaf or bark
 const PI=3.14159265;
 // the clouds drift with the wind, a layer high above: fast overhead, hardly at all near the horizon. back again after a quarter of an hour, so that they never leave the light they were scanned with
-fn drifted(d:vec3f)->vec3f{let k=.15*sin(F.t.x*.0045);return normalize(vec3f(d.xy-vec2f(.86,.51)*k*max(d.z,0.),max(d.z,1e-4)));}
+${GLASS}fn drifted(d:vec3f)->vec3f{let k=.15*sin(F.t.x*.0045);return normalize(vec3f(d.xy-vec2f(.86,.51)*k*max(d.z,0.),max(d.z,1e-4)));}
 fn sat(x:f32)->f32{return clamp(x,0.,1.);}
 fn h21(p:vec2f)->f32{var q=fract(p*vec2f(123.34,456.21));q+=dot(q,q+45.32);return fract(q.x*q.y);}
 fn vn2(p:vec2f)->f32{let i=floor(p);var f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2f(1,0)),f.x),mix(h21(i+vec2f(0,1)),h21(i+vec2f(1,1)),f.x),f.y);}
