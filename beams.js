@@ -27,24 +27,27 @@ fn lampsAir(dir:vec3f,far:f32,j:f32)->vec3f{var o=vec3f(0.);
   for(var k=0;k<2;k++){let s=f32(k)*2.-1.;o+=vec3f(1.,.92,.78)*.95*lampAir(a.xyz+fw*2.45+r*.61*s+up,ax,.93,dir,far,j,select(4,9,distance(a.xyz,F.cam.xyz)<60.));}
   o+=vec3f(1.,.05,.02)*.045*lampAir(a.xyz-fw*2.45+up,-fw,-.2,dir,far,j,2)*select(1.,2.4,F.carC[i].x>1.5);}
  for(var i=0;i<${LAMPS};i++){let l=Y.lamp[i];if(l.w>0.){o+=vec3f(1.,.68,.38)*1.5*l.w*lampAir(l.xyz,vec3f(0.,0.,-1.),.25,dir,far,j,3);}}return o;}
-// beams as the eye knows them: from the sun outward through every gap in crowns and ridges, dark where something stands before it. asked of the picture itself, an eighth of its size, along the way from each dot to the sun
+// beams as the eye knows them: from the sun outward through every gap in crowns and ridges, dark where something stands before it. asked of the picture itself, a quarter of its size, along the way from each dot to the sun
 // it does not matter how far off a dot is, so there is nothing to tremble at the rims of leaves. x: how much of the way is open sky, y: how far the sun can be told to be in the picture at all
 fn sunAt_()->vec3f{let S=F.vpN*vec4f(F.sun.xyz,0.);return vec3f(S.xy/max(S.w,.02)*vec2f(.5,-.5)+.5,S.w);}
 @fragment fn fsGap(o:SO)->@location(0) vec4f{let c=sunAt_();if(c.z<.05){return vec4f(0.);}let on=1.-smoothstep(.50,.72,max(abs(c.x-.5),abs(c.y-.5)));if(on<=0.){return vec4f(0.);}let uv=vec2f(o.q.x,-o.q.y)*.5+.5;let j=noiseT(o.p.xy);
  let mx=vec2i(F.res.xy)-1;let to=c.xy-uv;let ex=select((vec2f(.004)-uv),(vec2f(.996)-uv),to>vec2f(0.))/select(min(to,vec2f(-1e-5)),max(to,vec2f(1e-5)),to>vec2f(0.));let far=clamp(min(ex.x,ex.y),0.,.97); // as far as the picture reaches
- var a=0.;var w=0.;var W=0.;for(var i=0;i<20;i++){let t=1.-pow(1.-(f32(i)+j)/20.,1.6);let p=clamp(uv+to*t*far,vec2f(0.),vec2f(.9999));let q=textureLoad(dep,min(vec2i(p*F.res.xy),mx),0);let e=.10+t;W+=e;if(q>.006){continue;}/* the rider himself, right before the camera, only smeared the air below him */a+=e*step(q,2e-6);w+=e;}
- var g=a/max(w,1e-3);let q=textureLoad(wasG,vec2i(o.p.xy),0);if(Y.how.y>.5&&q.y>0.&&q.x>=0.&&q.x<=1.){g=mix(g,q.x,.80);}return vec4f(g,on*smoothstep(.35,.90,w/W),0.,1.);}
+ var a=0.;var w=0.;var W=0.;for(var i=0;i<28;i++){let t=1.-pow(1.-(f32(i)+j)/28.,1.6);let p=clamp(uv+to*t*far,vec2f(0.),vec2f(.9999));let q=textureLoad(dep,min(vec2i(p*F.res.xy),mx),0);let e=.10+t;W+=e;if(q>.006){continue;}/* the rider himself, right before the camera, only smeared the air below him */a+=e*step(q,2e-6);w+=e;}
+ var g=a/max(w,1e-3);let q=textureLoad(wasG,vec2i(o.p.xy),0);if(Y.how.y>.5&&q.y>0.&&q.x>=0.&&q.x<=1.){g=mix(g,q.x,.86);}return vec4f(g,on*smoothstep(.35,.90,w/W),0.,1.);}
 fn gapAt(uv:vec2f)->vec2f{let z=vec2f(textureDimensions(wasG));let p=uv*z-.5;let b=floor(p);let f=p-b;let m=vec2i(z)-1;let i=vec2i(b);let O=vec2i(0);let k=vec2i(1,0);return mix(mix(textureLoad(wasG,clamp(i,O,m),0).xy,textureLoad(wasG,clamp(i+k,O,m),0).xy,f.x),mix(textureLoad(wasG,clamp(i+k.yx,O,m),0).xy,textureLoad(wasG,clamp(i+k.xx,O,m),0).xy,f.x),f.y);}
 // how much more light comes this way than to both sides of it, across the way to the sun: more: a beam, less: the dark between two
-fn beamAt(uv:vec2f)->f32{let g=gapAt(uv);if(g.y<=0.){return 0.;}let as_=length(F.cR.xyz)/length(F.cU.xyz);let r=(uv-sunAt_().xy)*vec2f(as_,1.);let l=max(length(r),1e-4);let q=vec2f(-r.y,r.x)/l*clamp(l*.32,.02,.17)/vec2f(as_,1.);var a=g.x*.6;var w=.6;
- for(var i=0;i<8;i++){let k=(f32(i>>1u)+1.)*.25*select(-1.,1.,(i&1)==1);let e=1.-.5*abs(k);let v=gapAt(clamp(uv+q*k,vec2f(.004),vec2f(.996)));let t=v.x*v.y;a+=t*e;w+=e*v.y;}a/=w;let d=(g.x-a)/(.22+3.*a*(1.-a));return d*g.y*smoothstep(.02,.14,l);}
+fn beamAt(uv:vec2f)->f32{var g=gapAt(uv);if(g.y<=0.){return 0.;}let as_=length(F.cR.xyz)/length(F.cU.xyz);let r=(uv-sunAt_().xy)*vec2f(as_,1.);let l=max(length(r),1e-4);let q=vec2f(-r.y,r.x)/l*clamp(l*.32,.02,.17)/vec2f(as_,1.);
+ // air has no edges: each beam runs out softly to both sides, the farther from the sun the wider
+ {var x=g.x*1.4;var u=1.4;for(var i=0;i<6;i++){let k=(f32(i>>1u)+1.)*.085*select(-1.,1.,(i&1)==1);let e=1.-abs(k)*2.6;let v=gapAt(clamp(uv+q*k,vec2f(.004),vec2f(.996)));x+=v.x*v.y*e;u+=v.y*e;}g.x=x/u;}
+ var a=g.x*.6;var w=.6;
+ for(var i=0;i<8;i++){let k=(f32(i>>1u)+1.)*.25*select(-1.,1.,(i&1)==1);let e=1.-.5*abs(k);let v=gapAt(clamp(uv+q*k,vec2f(.004),vec2f(.996)));let t=v.x*v.y;a+=t*e;w+=e*v.y;}a/=w;let d=(g.x-a)/(.30+2.6*a*(1.-a));return d*g.y*smoothstep(.02,.14,l);}
 @fragment fn fsRay(o:SO)->VV{let d0=F.cF.xyz+F.cR.xyz*o.q.x+F.cU.xyz*o.q.y;let l=length(d0);let dir=d0/l;let z=lz(vec2i(o.p.xy*4.));let c=dot(dir,F.sun.xyz);let j=noiseT(o.p.xy);let real=z*l;
  // the light of the air is as strong as it always was (fsV): near by it is walked, beyond that it is known. what is new is who gets it
  let end=min(real,WAY);let n=min(6+i32(end*.09),${q.looks});var s=0.;var m=0.;var mw=1e-4;var ff=0.;var fw=1e-4;let gl=mix(.46,1.,smoothstep(.90,.996,c));
  for(var i=0;i<n;i++){let t=(f32(i)+j)/f32(n);let d=end*t*t;let P=F.cam.xyz+dir*d;var v=free1(P);${text.includes('fn cloudS(')?'if(v>.01){v*=cloudS(P);}':''}
   let k=smoothstep(100.,160.,d);let w=2.*t*(.62+.76*vn2(P.xy*.031+vec2f(F.t.x*.11,P.z*.05)))*exp(-clamp((P.z-F.cam.z)/THIN,-.55,9.)-tau(dir.z,d));s+=w*(1.-k)*v;let e=t*k*exp(-tau(dir.z,d));ff+=e*v;fw+=e;
   let h=w*(.05+v);m+=h*d;mw+=h;}
- let sun_=warm()*(1.-.85*F.wx[1].x);let d=reach_(dir.z,z,real);let T=seen_(dir.z,d);let T1=seen_(dir.z,min(d,FAR_));near_(F.brd.x,.5);let sk=env(normalize(vec3f(dir.xy,max(dir.z,.05))),4);
+ let sun_=warm()*(1.-.85*F.wx[1].x);let d=reachS_(dir,z,real);let T=seen_(dir.z,d);let T1=seen_(dir.z,min(d,FAR_));near_(F.brd.x,.5);let sk=env(normalize(vec3f(dir.xy,max(dir.z,.05))),4);
  var L=warm()*(hg(c,.74)+.024)*gl*sig0()*1.75*s*end/f32(n)+sun_*(hg(c,.58)*.55+.012)*(T1-T)*select(1.,.25+.75*ff/fw,fw>.02);
  var g=0.;if(Y.how.w>0.){let a=lampsAir(dir,min(real,260.),j)*dot(env(vec3f(0.,0.,1.),0),vec3f(.2126,.7152,.0722))*Y.how.w*(.42+3800.*F.wx[1].z+1500.*F.wx[3].z);g=dot(a,vec3f(.33));L+=a;}
  L+=sk*(1.-T)*.92;if(!(L.r+L.g+L.b<1e4)){L=vec3f(0.);} // no number at all would stay in the memory and spread
@@ -54,8 +57,8 @@ fn beamAt(uv:vec2f)->f32{let g=gapAt(uv);if(g.y<=0.){return 0.;}let as_=length(F
    if(w>.02){L=mix(L,a/w,.87*smoothstep(.02,.45,w)*mix(1.,.93,sat(g*4./max(dot(L,vec3f(.33)),1e-5))));}}}}
  var u:VV;u.h=vec4f(L,z);
  // beams: light taken from the shaded air and given to the lit, so that all of it together stays as much as it was and the distance does not pale
- let uv=vec2f(o.q.x,-o.q.y)*.5+.5;let D_=clamp(beamAt(uv),-.5,.5);let much=Y.how.z*(1.-exp(-real*.032))*(min(hg(c,.60),.42)+.05)*mix(.25,1.,smoothstep(.9992,.985,c))*mix(1.,select(1.,.30,D_>0.),smoothstep(120.,900.,z)); // hills far off and the sky keep what they are, or the end of the road goes white
- L=max(L+sun_*D_*much,L*.30);
+ let uv=vec2f(o.q.x,-o.q.y)*.5+.5;let D_=clamp(beamAt(uv),-.5,.5);let much=.62*Y.how.z*(1.-exp(-real*.020))*(min(hg(c,.60),.42)+.05)*mix(.25,1.,smoothstep(.9992,.985,c))*mix(1.,select(1.,.30,D_>0.),smoothstep(120.,900.,z)); // hills far off and the sky keep what they are, or the end of the road goes white
+ L=max(L+sun_*D_*much,L*.52);
  u.c=vec4f(L,z);return u;}`;
 export class Beams{
   // sbgOf, lbgOf: the two ways the shade maps are told where the light stands, for a set of numbers of our own
@@ -67,7 +70,7 @@ export class Beams{
     jobs.push(D.createRenderPipelineAsync({layout:pl(fgl,dgl,this.gl),vertex:{module:fM,entryPoint:'vsV'},fragment:{module:fM,entryPoint:'fsRay',targets:[{format:hdrF},{format:hdrF}]},primitive:{topology:'triangle-list'}}).then(p=>this.p=p));
     this.cur=0;this.s=-1e9;this.M=null;this.next=null;this.k=0;this.fresh=true}
   // vol: the picture fsU reads. make: as in setSize (main.js), which also throws them away
-  size(w,h,vol,make){const V=x=>x.createView(),two=(k,f)=>[0,1].map(()=>V(make(Math.ceil(w/k),Math.ceil(h/k),f)));this.vol=vol;this.h=two(1,'rgba16float');this.b=two(2,'rg16float');
+  size(w,h,vol,make){const V=x=>x.createView(),two=(k,f)=>[0,1].map(()=>V(make(Math.ceil(w/k),Math.ceil(h/k),f)));this.vol=vol;this.h=two(1,'rgba16float');this.b=two(1,'rg16float');
     // the walk reads the gaps of this picture, the gaps those of the one before
     const g=(c,k,b)=>this.D.createBindGroup({layout:this.gl,entries:[{buffer:this.u},this.v[c],this.h[k],this.b[b]].map((resource,binding)=>({binding,resource}))});this.g=[0,1].map(c=>[0,1].map(k=>g(c,k,k^1)));this.gG=[0,1].map(k=>g(0,k,k));this.fresh=true}
   // where the light looks from: the middle lies ahead of the rider and moves by whole dots of the map, or every beam would tremble when the next one takes over

@@ -44,4 +44,6 @@ if(only!=='coast'){const{TRICKS,SNOW}=await import('../tricks.js'),low=[],cut=[]
   is('every trick is to be seen in first person',!low.length,low.join(', '));is('and the lens stays out of him in all of them',!cut.length,cut.join(', '))}
 // C under the wing turns that flight over and nothing else
 if(only==='peak'){VIEW.k='wing';const g=new G.Ride();g.skill='medium';g.goal=75;g.manual=true;g.reset(2920,25,0);const l=[];let done=0;for(let i=0;i<60*60&&g.s<3700&&!g.crash;i++){g.step(1/60,perform(g,G.autopilot(g)));if(g.wing&&!done&&g.cam.eye>=1){l.push(VIEW.turn(g));done=g.time}if(done&&g.wing&&g.time>done+1.5&&l.length<2)l.push(g.cam.eye)}const flew=done>0;is('C in flight shows him from behind for that flight, and the choice of the player stays',!flew||l[0].flight&&!l[0].eyes&&l[1]<.01&&VIEW.k==='wing',flew?JSON.stringify(l):'no flight');VIEW.turned=false}
+// in a slide on a road he sees the board across under him, and his feet on it
+if(only!=='peak'){const l=full.filter(r=>r.kind==='slide'&&!r.g.air),n=l.filter(r=>(r.parts[6]||0)+(r.parts[2]||0)+(r.parts[1]||0)>NX*NY*.012).length;is('a slide shows his legs and the board',l.length<8||n>l.length*.7,`${n} of ${l.length} looks`)}
 process.exit(bad?1:0);

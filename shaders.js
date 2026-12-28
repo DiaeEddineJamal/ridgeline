@@ -1301,6 +1301,8 @@ fn tau(dz:f32,d:f32)->f32{let k=clamp(dz*d/THIN,-.55,40.)+1.3e-4;return sig0()*d
 fn seen_(dz:f32,d:f32)->f32{return .22+.78*exp(-tau(dz,d)*1.10);}
 // how much of the way to a thing counts: past some hundred metres the blue of distance takes over (fog). over open water the air is clear, or the sea and the sky above it wash out to one pale sheet
 fn reach_(dz:f32,z:f32,d:f32)->f32{let w=max(smoothstep(-60.,-135.,F.cam.z+dz*d),smoothstep(6000.,16000.,z));return min(d,mix(650.,130.,w));}
+// at the horizon under a low sun there is as much air before sea and sky as before the last trees: without it the sea showed through a gap between them as a bare red bar
+fn reachS_(v:vec3f,z:f32,d:f32)->f32{let r=reach_(v.z,z,d);if(z<900.){return r;}let s=F.sun.xyz;let c=dot(v.xy,s.xy)/max(length(v.xy)*length(s.xy),1e-4);return mix(r,min(d,650.),smoothstep(.75,.97,c)*smoothstep(.11,.01,v.z)*smoothstep(-.17,-.04,v.z)*smoothstep(900.,2600.,z)*smoothstep(.40,.22,s.z));}
 fn hg(c:f32,g:f32)->f32{return(1.-g*g)/pow(1.+g*g-2.*g*c,1.5)/(4.*PI);}
 fn warm()->vec3f{return mix(F.sunE.rgb,dot(F.sunE.rgb,vec3f(.2126,.7152,.0722))*vec3f(1.05,1.,.90),.25);}
 @fragment fn fsV(o:SO)->@location(0) vec4f{let d0=F.cF.xyz+F.cR.xyz*o.q.x+F.cU.xyz*o.q.y;let l=length(d0);let dir=d0/l;let z=lz(vec2i(o.p.xy*4.));let tm=min(z*l,FAR_);let c=dot(dir,F.sun.xyz);var s=0.;let j=noiseT(o.p.xy);const LOOKS=14;const n=LOOKS;
@@ -1314,7 +1316,7 @@ fn warm()->vec3f{return mix(F.sunE.rgb,dot(F.sunE.rgb,vec3f(.2126,.7152,.0722))*
  return vec4f(warm()*((hg(c,.74)+.024)*gl*sig0()*1.75*s*tm/f32(n)+(1.-.85*F.wx[1].x)*(hg(c,.58)*.55+.012)*(T1-T))+sk*(1.-T)*.92,z);}
 @fragment fn fsU(o:SO)->@location(0) vec4f{let z=lz(vec2i(o.p.xy));let q=o.p.xy*.25-.5;let b=vec2i(floor(q));let f=fract(q);let mx=vec2i(textureDimensions(vol))-1;var c=vec3f(0.);var w=1e-5;for(var i=0;i<4;i++){let k=vec2i(i&1,i>>1);let t=textureLoad(vol,clamp(b+k,vec2i(0),mx),0);let a=mix(1.-f,f,vec2f(k));let e=(a.x*a.y+.01)/(.04+abs(t.a-z)/max(z,.1));c+=t.rgb*e;w+=e;}
  // what the air gives off is laid over the picture, and the picture shows through as far as there is little of it
- let d0=F.cF.xyz+F.cR.xyz*o.q.x+F.cU.xyz*o.q.y;let l=length(d0);return vec4f(c/w,seen_(d0.z/l,reach_(d0.z/l,z,z*l)));}
+ let d0=F.cF.xyz+F.cR.xyz*o.q.x+F.cU.xyz*o.q.y;let l=length(d0);return vec4f(c/w,seen_(d0.z/l,reachS_(d0/l,z,z*l)));}
 // shade in corners and under things, found from the depth picture: how much each point's surroundings stand above its own surface. drawn at half size
 fn vp(p:vec2f,z:f32,tv:vec2f)->vec3f{let n=(p*F.res.zw*2.-1.)*vec2f(1.,-1.);return vec3f(n*tv*z,z);}
 @fragment fn fsA(o:SO)->@location(0) vec4f{let p=vec2i(o.p.xy)*2;let z=lz(p);if(z>1500.){return vec4f(1.,z,0.,1.);}let tv=vec2f(length(F.cR.xyz),length(F.cU.xyz));let f=vec2f(p)+.5;let P=vp(f,z,tv);

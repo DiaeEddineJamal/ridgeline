@@ -91,7 +91,7 @@ export const shade=(label,s,{high=1500,deep=.5,soft=4.5}={})=>{if(!s.includes('f
 // ---------- 5. CLOUDS LYING IN THE LAND, the small way: banks on the sea, mist in the valleys, dust over a dry floor. for as long as peak-clouds.js is not on the roads. the shape is after Thin Air by Hridya Agrawal (github.com/hridaya423/thinair), used with permission (src/world/clouds.ts): a flat foot, a top that swells where a slow noise is high, holes, and billows that eat into its rim
 // worked out where the haze is laid over the picture (fsU), once for every dot, so it costs the same whatever stands behind it. foot, top: heights. cover 0..1. from, to: metres off: near by there is never any, so nobody rides blind. size: how large the billows are. lit: how much of the sun it throws back. thick: a metre
 export const lowcloud=(label,s,{foot=0,top=100,cover=.6,from=500,to=16000,size=1,lit=1,thick=.012,tint=[1,1,1],drift=3,steps=10}={})=>{if(label!=='dust')return s;const[swap,out]=swapper('low clouds',label,s),hi=top-foot;
-  swap('let l=length(d0);return vec4f(c/w,seen_(d0.z/l,reach_(d0.z/l,z,z*l)));}','let l=length(d0);let sv_=seen_(d0.z/l,reach_(d0.z/l,z,z*l));let m_=sea_(d0/l,z*l,noiseT(o.p.xy));return vec4f(c/w+m_.rgb*sv_,sv_*(1.-m_.a));}');
+  swap('let l=length(d0);return vec4f(c/w,seen_(d0.z/l,reachS_(d0/l,z,z*l)));}','let l=length(d0);let sv_=seen_(d0.z/l,reachS_(d0/l,z,z*l));let m_=sea_(d0/l,z*l,noiseT(o.p.xy));return vec4f(c/w+m_.rgb*sv_,sv_*(1.-m_.a));}');
   return out()+`
 fn n3_(p:vec3f)->f32{let k=floor(p.z);let f=fract(p.z);return mix(vn2(p.xy+k*vec2f(37.1,17.3)),vn2(p.xy+(k+1.)*vec2f(37.1,17.3)),f*f*(3.-2.*f));}
 fn wind_()->vec2f{let w=F.wx[0].xy;let l=length(w);return select(vec2f(.80,.60),w/max(l,1e-4),l>.01);}

@@ -137,7 +137,7 @@ fn gaze_(o:SO)->vec4f{let px=floor(o.p.xy);let d0=way_(o.p.xy*DIV);let l=length(
     let sk=mix(low,zen,exp(-B.g*mix(.45,.85,up)));let pow_=.55+.45*(1.-exp(-7.*d));let em=E*s*1.02*B.a*mix(pow_,1.,smoothstep(.2,.9,mu))*.95+sk+E*exp(-B.g*.16)*(smoothstep(500.,60.,t)*.04+.005)*mix(1.,.38,up);
     let a=exp(-sg*min(dt,t1-t));let w=T*(1.-a);c+=em*w;seen+=t*w;wt+=w;T*=a;}
    if(T<.012){break;}t+=dt;}
-  if(wt>1e-4){tm=seen/wt;if(T<.94){at_=tm;}c=fog(c/wt,eye+dir*tm);let a=mix(1.,T*smoothstep(.012,.055,T),smoothstep(4.6e4,3e4,t0));c*=1.-a;T=a;}else{T=1.;}}
+  if(wt>1e-4){tm=seen/wt;if(T<.94){at_=tm;}c=fog(c/wt,eye+dir*tm);{let gl_=smoothstep(.75,.97,dot(dir.xy,F.sun.xy)/max(length(dir.xy)*length(F.sun.xy),1e-4))*smoothstep(.40,.22,F.sun.z);c=mix(c,vec3f(dot(c,vec3f(.2126,.7152,.0722)))*vec3f(1.62,1.46,1.28),.88*gl_);}/* under a low sun a bank of mist far off is as pale as the air before it, not a red bar */let a=mix(1.,T*smoothstep(.012,.055,T),smoothstep(4.6e4,3e4,t0));c*=1.-a;T=a;}else{T=1.;}}
  // the air before the cloud, then the glow round the sun, which counts by how much air there is
  let V=veil_(dir,mix(min(tm,reach),reach,T),j);let an=acos(clamp(mu,-1.,1.))*57.2958;let gl=(GLOW)*(1.-exp(-mix(min(tm,reach),reach,T)/1500.))*mix(.35,1.,beams_(o.p.xy*DIV*F.res.zw,j));
  return vec4f(c*V.a+V.rgb+F.sunE.rgb*warm_(mu)*gl,T*V.a);}

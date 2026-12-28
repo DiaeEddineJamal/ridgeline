@@ -34,11 +34,12 @@ const reach=g=>{const f=g.feel;if(RUN.GATE||!f)return 0;const x=clamp(f.touch.x,
 // what he looks at himself in the air, and how much: 0, 1: the hand that has the board, 2: the board that turns under his feet, 3: his knees, when he is folded up and goes over. low: how far under the middle of the picture he keeps it, radians. so the trick is in the picture, and the road is back in it before he lands
 // a hand behind him, on the tail or round behind his heels, is in the picture as soon as he looks down: turned toward it he would have the lens in his own legs
 const behind_=A=>A.hold.arm===1&&A.hold.at[0]<1;
-const sees=g=>{const A=g.air,n=A?.turn;if(!A||g.wing)return null;const late=sst(.10,.35,A.left??1);if(A.grab&&A.hold?.w>0)return behind_(A)?null:{of:A.hold.arm,w:A.hold.w*late,low:.26,side:.95};if(n?.q.kind==='board'){const p=n.p/n.n;return{of:2,w:sst(.02,.20,p)*(1-sst(.74,.96,p)),low:.34,side:.55}}if(n&&A.fold>0&&n.q.fold>.6)return{of:3,w:sst(.10,.50,A.fold)*late,...(n.q.axis[0]<0?{low:.26,side:.82}:{low:.12,side:.92})};return null};
+// with the wheels thrown across, on a road: his legs and the board that slides sideways under him. low is large there: he still has to see where the road goes
+const sees=g=>{const A=g.air,n=A?.turn;if(!A&&!g.wing&&!RUN.GATE&&g.slideW>.02)return{of:2,w:sst(.05,.75,g.slideW),low:.02,side:1.0};if(!A||g.wing)return null;const late=sst(.10,.35,A.left??1);if(A.grab&&A.hold?.w>0)return behind_(A)?null:{of:A.hold.arm,w:A.hold.w*late,low:.26,side:.95};if(n?.q.kind==='board'){const p=n.p/n.n;return{of:2,w:sst(.02,.20,p)*(1-sst(.74,.96,p)),low:.34,side:.55}}if(n&&A.fold>0&&n.q.fold>.6)return{of:3,w:sst(.10,.50,A.fold)*late,...(n.q.axis[0]<0?{low:.26,side:.82}:{low:.12,side:.92})};return null};
 // what the ride tells about it, for the picture. h, z: which way he goes, over the ground and up. bank: how far he leans, the one spring of the ride (lean.js). load: how heavy he is, 1 standing still. up: how fast he rises, m/s
 export const gaze=g=>{const F=g.wing,snow=!!RUN.GATE,w=g.cam.eye||0,near=g.cam.near||0,own=shot(g);if(!w&&!near)return own?{w:0,near:0,shot:own}:null;const p=g.path.at(g.s),v=max(g.v,1),up=F?F.w:(g.vy||0)-p.g*v*cos(g.slip),to=snow?tillLip(g.s,g.v):-9,t=F?F.t:to>-.7?to:9,off=g.kite?g.kite.t:g.shed?g.shed.t:9,low=F&&t>2.5?1-sst(1,9,g.y+drop(g.s)):0,air=!!g.air||!!F,body=F?null:g.air?.body;
   const load=F?F.load??1:air?.1:clamp(1-(g.path.at(g.s+1.5).g-g.path.at(g.s-1.5).g)/3*v*v/9.81+.8*abs(g.lean),0,3);
-  return{shot:own,film:snow?tell(g):null,w:sst(0,1,w),near:sst(0,1,near),h:p.h+g.slip+(snow?0:.7*atan(g.vu/max(v,5))),z:atan2(up,v),up,air,bank:F?F.bank:g.lean,load,v:g.v,tuck:g.tuck||0,over:g.edge?.over||0,aside:g.edge?clamp(g.edge.aside(g),-1,1):0,k:g.path.at(g.s+v*.7).k,ahead:snow?0:clamp(near_(g.path.at(g.s+clamp(v*.95,8,30)).h-p.h),-.8,.8),down:down(g),sees:sees(g),hand:(g.moves?.clip?-1:1)*(.20*(g.slideW||0)+.60*reach(g)),wing:F?sst(.3,1.6,F.t):1-sst(0,.8,off),strain:g.strain||0,
+  return{shot:own,film:snow?tell(g):null,w:sst(0,1,w),near:sst(0,1,near),h:p.h+g.slip+(snow?0:.7*atan(g.vu/max(v,5))),z:atan2(up,v),up,air,bank:F?F.bank:g.lean,load,v:g.v,tuck:g.tuck||0,over:g.edge?.over||0,aside:g.edge?clamp(g.edge.aside(g),-1,1):0,k:g.path.at(g.s+v*.7).k,ahead:snow?0:clamp(near_(g.path.at(g.s+clamp(v*.95,8,30)).h-p.h),-.8,.8),down:down(g),sees:sees(g),slid:snow||g.air||g.wing?0:sst(.05,.75,g.slideW||0),hand:(g.moves?.clip?-1:1)*(.20*(g.slideW||0)+.60*reach(g)),wing:F?sst(.3,1.6,F.t):1-sst(0,.8,off),strain:g.strain||0,
     flip:spin(g),nod:F?.quick?mix(-.16,-.34,sst(0,.6,F.age))+.05*F.brake-.13*F.dive+.12*low:(F||t<0?along(LOOK,t)+(F?(.05*F.brake-.13*F.dive)*sst(2,3,t)+.14*low:0):0),set:F?1:sst(-.7,-.1,t<0?t:-9),hit:g.cam.hit||0,t,body:body&&body.a?[body.axis,body.a]:null,flat:body&&body.a?g.root():null}};
 // a weight on a spring
 class Spring{constructor(k,d){this.k=k;this.d=d;this.x=this.v=0}step(to,dt){for(let n=Math.ceil(dt*200)||1,h=dt/n,i=0;i<n;i++){this.v+=((to-this.x)*this.k-this.v*this.d)*h;this.x+=this.v*h}return this.x}}
@@ -72,14 +73,14 @@ export class Eyes{
     if(e.near>0&&e.w<1&&e.film){const h=atan2(c.F[0],c.F[1]),x=this.near.go('poles',e.film.poles(c.c,h,this.near.q.way?.v)*e.near*(1-sst(.3,.7,e.w)),11,dt);c={...c,c:[c.c[0]+cos(h)*x,c.c[1]-sin(h)*x,c.c[2]]}}
     return c}
   inside(v,e,neck,dt,tall){const r=v.r,k=a=>1-exp(-a*max(dt,0)),new_=!this.p;
-    if(new_){this.yaw=e.h;this.pitch=e.z*FOLLOW[0]+REST[0];this.lean=0;this.aloft=+e.air;this.pace=e.v;this.fov=SLOW;this.was=e;this.down=this.down_=(e.down||0)*(1-e.set);this.on_=this.on1=0;this.to=[0,1,-1];this.low=.3;this.side=.5;this.T=this.shock=0;this.p=neck.slice();Object.assign(this,{fall:new Spring(95,14),dip:new Spring(80,13),gape:new Spring(26,7.5),lag:new Spring(120,17)})}
+    if(new_){this.yaw=e.h;this.pitch=e.z*FOLLOW[0]+REST[0];this.lean=0;this.aloft=+e.air;this.pace=e.v;this.fov=SLOW;this.was=e;this.down=this.down_=(e.down||0)*(1-e.set);this.on_=this.on1=0;this.to=[0,1,-1];this.low=.3;this.side=.5;this.slid=0;this.T=this.shock=0;this.p=neck.slice();Object.assign(this,{fall:new Spring(95,14),dip:new Spring(80,13),gape:new Spring(26,7.5),lag:new Spring(120,17)})}
     // the neck takes the small shocks out of it, but never so much that his collar comes up before his eyes
     this.p=this.p.map((x,i)=>{const n=x+(neck[i]-x)*k(i===2?20:24);return clamp(n,neck[i]-.035,neck[i]+.035)});this.T+=dt;const L=this.was;this.was=e;
     // off the ground: the lens opens a little and he comes up. down again: knees and neck give way by how hard it was
     if(e.air&&!L.air){this.fall.v+=.5;this.dip.v-=.40;this.gape.v+=14}else if(!e.air&&L.air){const x=clamp(e.up-L.up,0,11);this.fall.v-=x*.08;this.dip.v-=x*.065;this.shock=min(1,this.shock+x*.05)}
     this.aloft+=(+e.air-this.aloft)*k(e.air?7:12);this.shock*=exp(-2.6*dt);const A=this.aloft,rush=sst(12,50,e.v),drive=1-e.set;
     // where he looks: the way he goes and not the way the board points, turned into the bend he leans into, and a little to where the slope goes next. on a road to where it is in a second (ahead), before he is there, and in a slide a little toward the hand on the road
-    const to=e.h+e.bank*mix(.13,.30,e.wing)+(1-A)*(clamp(e.k*7,-.12,.12)*(e.ahead?0:1)+.52*(e.ahead||0)+.42*(e.hand||0)+.16*e.aside*(1-e.over));this.yaw+=near_(to-this.yaw)*k(e.ahead!==undefined?9:12);
+    const to=e.h+e.bank*mix(.13,.30,e.wing)+(1-A)*(clamp(e.k*7,-.12,.12)*(e.ahead?0:1)+.52*(e.ahead||0)+.42*(e.hand||0)*(1-this.slid)+.16*e.aside*(1-e.over));this.yaw+=near_(to-this.yaw)*k(e.ahead!==undefined?9:12);
     // down at himself: slowly there, a little quicker back up. not under the wing, which has looks of its own
     {const n=(e.down||0)*(1-e.set);this.down_+=(n-this.down_)*k(n>this.down_?9:13);this.down+=(this.down_-this.down)*k(n>this.down?9:13)}
     const on=e.z*mix(FOLLOW[0],FOLLOW[1],A)+mix(REST[0],REST[1],A)+(1-A)*(abs(e.bank)*.05-.05*e.tuck),wing=.45*e.z+e.nod;this.pitch+=(clamp(mix(on,wing,e.set),-1.15,1.1)-this.pitch)*k(mix(mix(9,5.5,A),11,e.set));
@@ -87,7 +88,7 @@ export class Eyes{
     // his weight: his body sinks and rises by itself, and this is only what the neck adds to it
     const fall=this.fall.step(clamp((1-e.load)*.02,-.03,.03),dt),dip=this.dip.step(clamp((e.load-1)*-.028,-.07,.05),dt),gain=dt>0?clamp((e.v-this.pace)/dt,-14,14):0;this.pace=e.v;const lag=this.lag.step(clamp(-gain*.002,-.02,.02),dt),gape=this.gape.step(0,dt);
     // at the hand on his board, at the board under his feet, at his knees (sees): not by an angle but at the thing itself, wherever it is
-    {const s=neck.sees&&e.sees,w=s?s.w:0;if(s){const d=neck.sees[s.of].map((x,i)=>x-this.p[i]-[0,NOSE*.5,BROW][i]),l=Math.hypot(...d)||1,q=this.on1<.02?1:k(12);this.to=this.to.map((x,i)=>x+(d[i]/l-x)*q);this.low+=(s.low-this.low)*q;this.side+=(s.side-this.side)*q}this.on_+=(w-this.on_)*k(w>this.on_?20:18);this.on1+=(this.on_-this.on1)*k(w>this.on1?20:18)}const at_=this.on1;
+    {const s=neck.sees&&e.sees,w=s?s.w:0;if(s){const d=neck.sees[s.of].map((x,i)=>x-this.p[i]-[0,NOSE*.5,BROW][i]),l=Math.hypot(...d)||1,q=this.on1<.02?1:k(12);this.to=this.to.map((x,i)=>x+(d[i]/l-x)*q);this.low+=(s.low-this.low)*q;this.side+=(s.side-this.side)*q}this.on_+=(w-this.on_)*k(w>this.on_?20:18);this.on1+=(this.on_-this.on1)*k(w>this.on1?20:18)}const at_=this.on1;this.slid+=((e.slid||0)-this.slid)*k(9);
     // what comes up from the ground through his legs, and the wind. little, or it is felt in the stomach
     const t=this.T,q=(f,i)=>sin(t*f+i*1.7)*.6+sin(t*f*1.618+i*2.9)*.4,j=(1-A)*rush*(.22+.20*abs(e.bank))+this.shock*this.shock*2.0+.5*e.hit+.5*e.strain,wind=A*rush*rush*.25;
     let h=this.yaw+.0030*j*q(9,5),z=max(-1.25,this.pitch+DOWN*this.down+dip)+.0038*j*q(29,6)+.005*wind*q(3.3,7);const o=this.lean+.0030*j*q(19,8);
@@ -97,11 +98,11 @@ export class Eyes{
     if(e.body){const f=e.flat,[x,w]=e.body,n=nrm(add(add(mul(f.r,x[0]),mul(f.f,x[1])),mul(f.up,x[2]))),c=cos(w),s=sin(w),go=v=>add(add(mul(v,c),mul(cross(n,v),s)),mul(n,dot(n,v)*(1-c)));F=go(F);R=go(R);U=go(U)}
     [R,U,F]=calmed(e.flip,R,U,F);   // a roll or a loop under the wing: he looks as if he were not turning, and then the whole picture turns
     // the eyes sit in a head that turns on its neck
-    const P=add(add(r.P,mul(r.r,this.p[0])),add(mul(r.f,this.p[1]),mul(r.up,this.p[2]))),S=sin(this.yaw),C=cos(this.yaw),a=lag+.003*j*q(24,3),b=.006*j*q(26,1);for(let i=0;i<3;i++)P[i]+=F[i]*(NOSE-.09*at_)+U[i]*(BROW+.03*at_);P[0]+=S*a+C*b;P[1]+=C*a-S*b;P[2]+=clamp(fall,-.06,.06)+.007*j*q(31,2)+.012*wind*q(5,4);
+    const P=add(add(r.P,mul(r.r,this.p[0])),add(mul(r.f,this.p[1]),mul(r.up,this.p[2]))),S=sin(this.yaw),C=cos(this.yaw),a=lag+.003*j*q(24,3),b=.006*j*q(26,1);for(let i=0;i<3;i++)P[i]+=F[i]*(NOSE-.09*at_)+U[i]*(BROW+.03*at_);P[0]+=S*a+C*b;P[1]+=C*a-S*b;P[0]+=S*.10*this.slid;P[1]+=C*.10*this.slid;P[2]+=.14*this.slid;P[2]+=clamp(fall,-.06,.06)+.007*j*q(31,2)+.012*wind*q(5,4);
     // out over his own shoulder, looking down past it, he would have the lens in his sleeve
     if(neck.bars){const A=[r.r,r.f,r.up],d=P.map((x,i)=>x-r.P[i]),own=v=>A.map(a=>dot(a,v)),x=outOf(own(d),neck.bars,own(F),own(U));for(let i=0;i<3;i++)P[i]=r.P[i]+A[0][i]*x[0]+A[1][i]*x[1]+A[2][i]*x[2]}
     // as wide as a look through goggles, wider the faster he goes. a narrow window shows less to the sides and not more above
-    this.fov+=(mix(mix(STILL,SLOW,sst(0,15,e.v)),FAST,sst(8,50,e.v))-this.fov)*k(3.6);const wide=clamp(this.fov+gape-this.less,60,108);
+    this.fov+=(mix(mix(STILL,SLOW,sst(0,15,e.v)),FAST,sst(8,50,e.v))-this.fov)*k(3.6);const wide=clamp(this.fov+gape-this.less+13*this.slid,60,118);
     const room=tan(wide*PI/360)*min(1,tall);VIEW.room=room;return{c:P,F,R,U,fov:2*atan(room)*360/TAU}}
 }
 // from the camera of the road to the one on the snow, straight over
