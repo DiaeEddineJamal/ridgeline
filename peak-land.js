@@ -10,6 +10,8 @@ export const painted=(l,s)=>housed(l,wooded(l,iced(l,rocky(l,s))));
 export const LAND_={
   // its files lie in assets-peak: the packed world, the light round the riders, the spruce sheet (6), the wall sheets, the maps of shade and woods
   own:/^(snow_|sky\.jpg|alpsky|world|p\d\d|probes|packed|map_|alp_|t[an]_6\.)/,sheets:7,
+  stays:/^sky\.jpg$/,   // the clouds are the same all day, only the light on them changes
+
   TILES:['alp_0','alp_1','alp_2','alp_2','alp_4'],
   // how far ahead a piece of the land is drawn in full, its houses and its walls (main.js, plainly). beyond that its plain copy takes over
   FINE:{far:640,town:1500,cut:560},

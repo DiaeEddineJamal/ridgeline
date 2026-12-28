@@ -1,7 +1,8 @@
 // What all steps of the bake of the snow course share: the course itself, noise, and where files go. The game's own modules want a window, so a stand-in is put there first.
-globalThis.location??={search:'?run=peak',hash:'',host:'',reload(){}};globalThis.matchMedia??=()=>({matches:false});globalThis.window??=globalThis;globalThis.addEventListener??=()=>{};globalThis.localStorage??={getItem:()=>null,setItem(){}};globalThis.sessionStorage??={setItem(){}};globalThis.document??={documentElement:{classList:{add(){},toggle(){}}},addEventListener(){}};
+globalThis.location??={search:'?run=peak'+(process.env.PEAKTIME?'&time='+process.env.PEAKTIME:''),hash:'',host:'',reload(){}};globalThis.matchMedia??=()=>({matches:false});globalThis.window??=globalThis;globalThis.addEventListener??=()=>{};globalThis.localStorage??={getItem:()=>null,setItem(){}};globalThis.sessionStorage??={setItem(){}};globalThis.document??={documentElement:{classList:{add(){},toggle(){}}},addEventListener(){}};
 import fs from 'node:fs';import path_ from 'node:path';import {fileURLToPath} from 'node:url';
-export const HERE=path_.dirname(fileURLToPath(import.meta.url)),ROOT=path_.resolve(HERE,'../..'),OUT=path_.join(ROOT,'build','cache','peak'),ASSETS=path_.join(ROOT,'assets-peak');fs.mkdirSync(OUT,{recursive:true});fs.mkdirSync(ASSETS,{recursive:true});
+export const HERE=path_.dirname(fileURLToPath(import.meta.url)),ROOT=path_.resolve(HERE,'../..'),TIME=process.env.PEAKTIME||'',OUT=path_.join(ROOT,'build','cache',TIME?'peak-'+TIME:'peak'),ASSETS=TIME?path_.join(OUT,'assets'):path_.join(ROOT,'assets-peak');   // PEAKTIME: another time of day (times.mjs)
+fs.mkdirSync(OUT,{recursive:true});fs.mkdirSync(ASSETS,{recursive:true});
 export const W=await import('../../world.js'),RUN=(await import('../../run-peak.js')).default;W.use(RUN);
 export const {place,crown,RHW,FINISH}=W,{GATE,LIP,LAND,FLIGHTS,drop,wider,ARCHES}=RUN,path=new W.Path(),half=s=>RHW+wider(s);
 export const {floor,min,max,abs,sqrt,sin,cos,exp,hypot,PI,round,log2,atan2,ceil,sign,tan}=Math,mix=(a,b,t)=>a+(b-a)*t,cl=(x,a=0,b=1)=>min(b,max(a,x)),sst=(a,b,x)=>{x=cl((x-a)/(b-a));return x*x*(3-2*x)};

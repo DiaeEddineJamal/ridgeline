@@ -140,7 +140,8 @@ fn gaze_(o:SO)->vec4f{let px=floor(o.p.xy);let d0=way_(o.p.xy*DIV);let l=length(
   if(wt>1e-4){tm=seen/wt;if(T<.94){at_=tm;}c=fog(c/wt,eye+dir*tm);{let gl_=smoothstep(.75,.97,dot(dir.xy,F.sun.xy)/max(length(dir.xy)*length(F.sun.xy),1e-4))*smoothstep(.40,.22,F.sun.z);c=mix(c,vec3f(dot(c,vec3f(.2126,.7152,.0722)))*vec3f(1.62,1.46,1.28),.88*gl_);}/* under a low sun a bank of mist far off is as pale as the air before it, not a red bar */let a=mix(1.,T*smoothstep(.012,.055,T),smoothstep(4.6e4,3e4,t0));c*=1.-a;T=a;}else{T=1.;}}
  // the air before the cloud, then the glow round the sun, which counts by how much air there is
  let V=veil_(dir,mix(min(tm,reach),reach,T),j);let an=acos(clamp(mu,-1.,1.))*57.2958;let gl=(GLOW)*(1.-exp(-mix(min(tm,reach),reach,T)/1500.))*mix(.35,1.,beams_(o.p.xy*DIV*F.res.zw,j));
- return vec4f(c*V.a+V.rgb+F.sunE.rgb*warm_(mu)*gl,T*V.a);}
+ ${o.road?'return vec4f(c*V.a+V.rgb+F.sunE.rgb*warm_(mu)*gl,T*V.a);':`// by night there is only the moon on it, and in falling snow (snowfall.js) it goes under in the white with everything else
+ var o_=(c*V.a+V.rgb+F.sunE.rgb*warm_(mu)*gl)*mix(vec3f(1.),vec3f(.20,.25,.36),smoothstep(.15,1.,F.wx[3].y));if(F.wx[1].z>1e-6){o_=mix(sky(normalize(vec3f(dir.xy,.10+.25*max(dir.z,0.))))*mix(vec3f(1.),vec3f(.56,.66,.86)*.105,smoothstep(.15,1.,F.wx[3].y))*(1.-T*V.a),o_,exp(-min(tm,reach)*F.wx[1].z));}return vec4f(o_,T*V.a);`}}
 /* one picture made of many: what the last ones saw in the same direction counts, unless something stood before it */
 struct SP{@location(0) c:vec4f,@location(1) a:vec4f};
 @fragment fn fsSea(o:SO)->SP{foot_=0.;var c=gaze_(o);if(any((bitcast<vec4u>(c)&vec4u(0x7f800000u))==vec4u(0x7f800000u))){c=vec4f(0.,0.,0.,1.);}

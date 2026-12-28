@@ -33,9 +33,9 @@ fn film(l0:vec3f,cold:f32)->vec3f{
 // AIR: after Thin Air by Hridya Agrawal (github.com/hridaya423/thinair), used with permission (src/world/env.ts, aerialFrom). the small sky picture has the glow round the sun in it already. heights: 0 here is 1500 m there
 export const AIR=/*wgsl*/`
 fn airy(c:vec3f,P:vec3f)->vec3f{let v=P-F.cam.xyz;let d=max(length(v),.01);let r=v/d;let a=max(F.cam.z+350.,0.)/1080.;let b=max(P.z+350.,0.)/1080.;let dh=select(b-a,.002,abs(b-a)<.002);let m=(exp(-a)-exp(-a-dh))/dh;
- let T=exp(-d*(vec3f(m*MIST)+vec3f(6e-6,14e-6,26e-6)));let o=c*T+sky(normalize(vec3f(r.xy,max(r.z,.012+.068*exp(-d/10500.)))))*(1.-T);
+ let T=exp(-d*(vec3f(m*MIST)+vec3f(6e-6,14e-6,26e-6)));let dim_=mix(vec3f(1.),vec3f(.56,.66,.86)*.105,dk());let o=c*T+dim_*sky(normalize(vec3f(r.xy,max(r.z,.012+.068*exp(-d/10500.)))))*(1.-T);
  // falling snow (snowfall.js): it closes the view like a white wall, uneven, and moves with the wind
- let hz=F.wx[1].z;if(hz<=1e-6){return o;}let q=P.xy*.021-F.wx[0].xy*F.t.x*.10;let n=.72+.56*(vn2(q)*.65+vn2(q*2.7+5.)*.35);return mix(sky(normalize(vec3f(r.xy,.10+.25*max(r.z,0.)))),o,exp(-max(d-4.,0.)*hz*n));}
+ let hz=F.wx[1].z;if(hz<=1e-6){return o;}let q=P.xy*.021-F.wx[0].xy*F.t.x*.10;let n=.72+.56*(vn2(q)*.65+vn2(q*2.7+5.)*.35);return mix(dim_*sky(normalize(vec3f(r.xy,.10+.25*max(r.z,0.)))),o,exp(-max(d-4.,0.)*hz*n));}
 `;
 export const CLOUDS=/*wgsl*/`
 // clouds out of our own picture of the sky (build/alpsky.mjs). red: how much they hide, green: the root of how much sun reaches what one sees, blue: how high in the cloud it lies
@@ -50,13 +50,15 @@ export function alpine(l,s,{mist=1.02e-4,Es=[.17,.20,.31],lift=.5,most=2}={}){co
   // eight metres a second at the height of the clouds; round again after eleven minutes
   if(s.includes('fn fog(c:vec3f,P:vec3f)->vec3f{')){swap('let k=.15*sin(F.t.x*.0045);','let k=.60*sin(F.t.x*.0094);');swap('fn fog(c:vec3f,P:vec3f)->vec3f{let v=P-F.cam.xyz;','fn fog(c:vec3f,P:vec3f)->vec3f{if(F.wx[1].x<2.){return airy(c,P);}let v=P-F.cam.xyz;');s+=AIR.replace('MIST',mist.toExponential(3))}
   if(l==='rider'&&s.includes('s*exp2((t-.5)*3.)'))swap('s*exp2((t-.5)*3.)','mix(s,vec3f(.8),t.r*.8)');
+  // from up here one sees the rim of the sky under the horizon as well: by night it is as dark as the sky over it
+  if(s.includes('c=mix(c,skyRim(d),'))swap('c=mix(c,skyRim(d),','c=mix(c,skyRim(d)*mix(vec3f(1.),vec3f(.088,.120,.225),dk()),');
   if(l==='world'){swap('return sky(R0)*exp2((t-.5)*3.)','return sky(R0)*exp2(0.*(t-.5)*3.)');swap('let a=acos(clamp(cs,-1.,1.));let disc','c+=halo_(d,cs)*(1.-min(F.wx[1].x,1.));if(cs<.99996){c=clouded(c,d);}let a=acos(clamp(cs,-1.,1.));let disc');s+=HALO+CLOUDS.replace('ESPI',f(Es.map(v=>v*Math.PI)))}
   // flakes: small, round and white, drawn out by speed (fx.js)
   if(s.includes('@fragment fn fsP(o:PO)')){swap('let fw_=length(fwidth(o.q))*.7;if(o.k.x>.5){','let fw_=length(fwidth(o.q))*.7;if(o.k.x>3.5){let x=max(abs(o.q.x)*o.r-(o.r-1.),0.);let a=sat(1.25*(1.-smoothstep(.25,1.,length(vec2f(x,o.q.y)))))*o.l.w;return vec4f(env(vec3f(0.,0.,1.),0)*1.75*a,a);}if(o.k.x>.5){');swap('select(1.,smoothstep(3.,9.,la/p.w),k.x>.5)','select(1.,smoothstep(3.,9.,la/p.w),k.x>.5&&k.x<3.5)')}
   // a sky full of snow is pale and even, no thunder cloud
-  if(s.includes('mix(vec3f(.215,.222,.232)*(.80+.70*sat(d.z*1.15+.05)),c*.42,.07)'))swap('mix(vec3f(.215,.222,.232)*(.80+.70*sat(d.z*1.15+.05)),c*.42,.07)','vec3f(.372,.384,.402)*(1.06-.16*sat(d.z*1.15+.05))');
+  if(s.includes('mix(vec3f(.215,.222,.232)*(.80+.70*sat(d.z*1.15+.05)),c*.42,.07)'))swap('mix(vec3f(.215,.222,.232)*(.80+.70*sat(d.z*1.15+.05)),c*.42,.07)','vec3f(.372,.384,.402)*mix(vec3f(1.),F.sunE.rgb/max(dot(F.sunE.rgb,vec3f(.2126,.7152,.0722)),1e-6),.30)*(1.06-.16*sat(d.z*1.15+.05))');
   // and it lights the snow from everywhere, as bright as it is itself
-  if(s.includes('vec3f(1.01,1.,.985),c,.30)*.40/(lu+.24)'))swap('vec3f(1.01,1.,.985),c,.30)*.40/(lu+.24)','vec3f(1.02,1.,.965),c,.12)*.70/(lu+.24)');if(s.includes('l.rgb,.55)*.40/(lc+.24)'))swap('l.rgb,.55)*.40/(lc+.24)','l.rgb,.30)*.70/(lc+.24)');
+  if(s.includes('vec3f(1.01,1.,.985),c,.30)*.40/(lu+.24)'))swap('vec3f(1.01,1.,.985),c,.30)*.40/(lu+.24)','vec3f(1.02,1.,.965)*mix(vec3f(1.),F.sunE.rgb/max(dot(F.sunE.rgb,vec3f(.2126,.7152,.0722)),1e-6),.22),c,.12)*.70/(lu+.24)');if(s.includes('l.rgb,.55)*.40/(lc+.24)'))swap('l.rgb,.55)*.40/(lc+.24)','l.rgb,.30)*.70/(lc+.24)');
   if(s.includes('c*=mix(1.,.34+1.16*smoothstep(.24,.74,n),'))swap('c*=mix(1.,.34+1.16*smoothstep(.24,.74,n),','c*=mix(1.,.90+.16*smoothstep(.24,.74,n),');
   if(l==='post'){
     // no drops on the goggles: snow that sticks to them, in clumps and as frost from the rim inward, and melts off again

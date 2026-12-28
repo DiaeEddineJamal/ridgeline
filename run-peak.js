@@ -10,7 +10,8 @@ import {dressed} from './winter.js';
 import {SHAPE,CORDS,LOOK,SHADE,CUT} from './sail.js';
 import {air} from './air.js';
 import {SHEETS,snowed,kickers,snowy_} from './snow.js';
-import {SUN,SUNE,SKYE,SNOWUP} from './peak-const.js';
+import {SUN,SUNE,SKYE,SNOWUP,LIGHTS,lightOf} from './peak-const.js';
+import {time} from './times.js';
 import {alpine} from './peak-air.js';
 import {LAND_,painted,profile_,sheets_} from './peak-land.js';
 import {flags,furnish} from './peak-course.js';
@@ -24,6 +25,8 @@ import {lay,slopes,what,hardNear,furnishGround,grounds} from './peak-ground.js';
 // ?grey=1: the old course in plain grey, for riding tests
 const GREY=/[?&#]grey=1\b/.test((globalThis.location?.search||'')+(globalThis.location?.hash||'')),land=GREY?(l,s)=>s:painted;
 // where it goes, how steep it is, its parts, jumps, forks, flights and gates: peak-mount.js. LIP, LAND, FORK: the first of them, for whoever knows only one
+// the time of day it is loaded with (times.js). its light, its maps of shade and the shade in the sea of clouds lie in a folder of their own
+const NOW=!GREY&&LIGHTS[time()]?time():'day';lightOf(NOW);
 const RHW=3.75,smooth=(a,b,x)=>{x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x)},LIP=FLIGHTS[0].lip,LAND=FLIGHTS[0].land,FORK=FORKS[0],PATH=new Path(COURSE,.5,false);
 // how high it begins: so that the lake at the end lies LAKE metres over the sea of clouds
 const TOP=(()=>{let z=CLOUDS+LAKE;for(let i=0;i<FINISH*2;i++)z+=slope(i/2,PATH.G[i])/2;return z})();
@@ -56,6 +59,6 @@ slope,quick,FORK,FORKS,GATES,BLOCKS,FLIGHTS,LIPS,KINDS,across,furnish(WJ,WB,path
 lay,slopes,what,hardNear,grounds,reach:REACH,lane,mid,middleOf,LANES,CHOICES,ROUTES,
 PARTS,   // where its parts begin, for split times and medals (race.js)
 BROW:LIPS[0].s,GATE,LIP,LAND,drop,wider,RAMPS,ARCHES,SAILS:true,KIT:true,REFILL:70,
-AGAIN:true,...snowfall,say(what,q,{pop,mine,snd,live},pts){if(snowfall.tell(what,q,{pop,mine,snd,live},pts))return true;if(what==='gate'){if(q==='wing'&&live)snd.gust?.();if(mine)q==='snow'?pop('Snow',matchMedia('(pointer:coarse)').matches?'steer to carve, Slide stops':'steer to carve, space sets the board across',2100,1):pop('Wing',matchMedia('(pointer:coarse)').matches?'Slide brakes, Tuck dives':'space brakes, up dives',2300,1);return true}if(what==='heads'){if(live)snd.pebble?.(.35);if(mine&&(q===3||q%6===0))pop(q+' gates in a row','',900);return true}if(what==='arch'){if(mine)pop('Through the arch','',900);return true}return false},
-shaders:(l,s_)=>dressed(l,((l,s)=>(GREY?(l,s)=>s:kickers)(l,snowy_(l,alpine(l,land(l,snowed(l,plain(l,air(l,s,{})))))))+(l==='world'?SHAPE+LOOK+CORDS+CUT+SHADE:''))(l,s_)),EV:.80,EYE:1,BLUR:.6,AIR:.15,GLOW:.02,LENS:.075,SNOW:GREY?[...SHEETS,'snow_piste.jpg','snow_trodden.jpg']:sheets_(SHEETS),own:/^(snow_|sky\.jpg|alpsky)/,dir:'assets-peak/',...(GREY?{made}:LAND_),CLOUDSEA:{top:CLOUDS,bottom:CLOUDS-106,mid:[800,3700],span:9216,...(GREY?{}:{land:'assets-peak/clouds_land.dat'})},
+AGAIN:true,STAYS:true,/* the light does not change on the way: its maps of shade are too large for that. another time of day is loaded, as on a phone */...snowfall,say(what,q,{pop,mine,snd,live},pts){if(snowfall.tell(what,q,{pop,mine,snd,live},pts))return true;if(what==='gate'){if(q==='wing'&&live)snd.gust?.();if(mine)q==='snow'?pop('Snow',matchMedia('(pointer:coarse)').matches?'steer to carve, Slide stops':'steer to carve, space sets the board across',2100,1):pop('Wing',matchMedia('(pointer:coarse)').matches?'Slide brakes, Tuck dives':'space brakes, up dives',2300,1);return true}if(what==='heads'){if(live)snd.pebble?.(.35);if(mine&&(q===3||q%6===0))pop(q+' gates in a row','',900);return true}if(what==='arch'){if(mine)pop('Through the arch','',900);return true}return false},
+shaders:(l,s_)=>dressed(l,((l,s)=>(GREY?(l,s)=>s:kickers)(l,snowy_(l,alpine(l,land(l,snowed(l,plain(l,air(l,s,{})))),{Es:SKYE})))+(l==='world'?SHAPE+LOOK+CORDS+CUT+SHADE:''))(l,s_)),EV:.80,EYE:1,BLUR:.6,AIR:.15,GLOW:.02,LENS:.075,SNOW:GREY?[...SHEETS,'snow_piste.jpg','snow_trodden.jpg']:sheets_(SHEETS),own:/^(snow_|sky\.jpg|alpsky)/,dir:'assets-peak/',...(GREY?{made}:LAND_),CLOUDSEA:{top:CLOUDS,bottom:CLOUDS-106,mid:[800,3700],span:9216,...(GREY?{}:{land:`assets-peak${NOW==='day'?'':'-'+NOW}/clouds_land.dat`})},
 make:()=>({COURSE,TOP,FINISH,PARK:null,JOINT:null,hillAt:()=>0,ledgeAt:()=>0,profile:GREY?ground:profile_(lay,{drop,GATE})})};

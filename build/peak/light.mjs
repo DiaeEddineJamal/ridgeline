@@ -42,7 +42,7 @@ const join=ms=>{let nv=0,ni=0;for(const m of ms){nv+=m.V.length/12;ni+=m.I.lengt
 class File{constructor(){this.n=0;this.l=[];this.plan=[]}add(a,p){const off=this.n;this.l.push([off,a]);this.n+=ceil(a.byteLength/4)*4;if(p&&a.byteLength)this.plan.push(p(off));return off}
   surf({V,I}){const n=V.length/12;return{off:this.add(V,o=>loose(o,n)),n,stride:48,ioff:this.add(I,o=>list(o,I.length)),ni:I.length}}
   get u8(){const u=new Uint8Array(this.n);for(const[q,a]of this.l)u.set(new Uint8Array(a.buffer,a.byteOffset,a.byteLength),q);return u}}
-const TMP=tmp('new');fs.rmSync(TMP,{recursive:true,force:true});fs.mkdirSync(TMP);const packed={},pieces=[],lods=[];let bytes=0,raw=0,tris=0;const pack_=(n,f)=>{const e=encode('build/cache/peak/new',n,f.u8,f.plan);bytes+=e.bytes;raw+=f.n;delete e.bytes;packed[n]=e;return e};
+const TMP=tmp('new');fs.rmSync(TMP,{recursive:true,force:true});fs.mkdirSync(TMP);const packed={},pieces=[],lods=[];let bytes=0,raw=0,tris=0;const pack_=(n,f)=>{const e=encode(P_.relative(ROOT,TMP).replaceAll('\\','/'),n,f.u8,f.plan);bytes+=e.bytes;raw+=f.n;delete e.bytes;packed[n]=e;return e};
 // the light round a rider, every twenty metres of the way: left and right, low and high
 const ds=20,np=ceil(path.len/ds)+1,PU=[-150,-100,-50,0,50,100,150],PR=new Uint32Array(np*2*PU.length*6);   // six colours a point, one for every way a surface can face. first the two low ones, then the two high ones (light.js, at)
 for(const[a,b]of SEC){const mine=[],ms=[];for(let k=max(0,a-1);k<min(NP,b+1);k++){const p=parts(k);ms.push(...p);if(k>=a&&k<b)mine.push([k,p,afar(k)])}for(let k=0;k<NP;k++)if(k<a-1||k>b)ms.push(...afar(k));const y=[1e9,-1e9];for(let s=a*PLEN;s<=min(path.len-2,b*PLEN);s+=40){const q=path.at(s).y;y[0]=min(y[0],q);y[1]=max(y[1],q)}

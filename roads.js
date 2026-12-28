@@ -1,9 +1,9 @@
-// The roads, in the order they open. Every new player begins on the first, and beating Nico on one opens the next. name: its run file (run-<name>.js). word: how the page calls it. free: open to everybody from the first day. still: one light only. the server (server/worker.js) has to know each of them for races with friends.
+// The roads, in the order they open. Every new player begins on the first, and beating Nico on one opens the next. name: its run file (run-<name>.js). word: how the page calls it. free: open to everybody from the first day. the server (server/worker.js) has to know each of them for races with friends.
 export const ROADS=[{name:'coast',word:'the coast'},{name:'canyon',word:'the canyon'},
   {name:'taghazout',word:'Taghazout',free:true,about:'The real road from the argan hills down to the surf village, Morocco.'},
   {name:'agadir',word:'Agadir',free:true,about:'The real road from the old Kasbah round its hill, down to the bay of Agadir.'},
   {name:'khenifra',word:'Khenifra',free:true,about:'The real road through the cedars of the Middle Atlas, down to the springs of the Oum er-Rbia.'},
-  {name:'peak',word:'the snow mountain',free:true,still:true,about:'Seven kilometres of open snow from the summit to a frozen lake, on a snowboard and under a wing. Twelve ways down.'}];
+  {name:'peak',word:'the snow mountain',free:true,about:'Seven kilometres of open snow from the summit to a frozen lake, on a snowboard and under a wing. Twelve ways down.'}];
 // what the browser keeps of a road (told in play.js): every road its own
 // the number belongs to the shape of the road and the rules of riding: a time from before can't be compared
 const kept=(n,k)=>`low-sun-best-${k}${n==='coast'?'':'-'+n}`;export const keyOf=n=>kept(n,n==='peak'?5:3);   // 5: the open mountain with its three ways, a time from the one way before it says nothing there
