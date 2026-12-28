@@ -1,0 +1,19 @@
+// Friends on the snow mountain: one rides down it with everything there is, over the cliffs with tricks and without the wing, with the wing, rolls and letting go, and the other one's computer draws them from the 24 bytes that come over the line, a little late. Are they where they are, as high as they are, and do they do what they do.   node test/online-snow.mjs
+import {stub,ready} from './ground.mjs';stub();
+const W=await import('../world.js'),run=(await import('../run-peak.js')).default;W.use(run);const G=await import('../game.js');G.begin(W.RUN);const N=await import('../net.js'),{Friend}=await import('../friends.js'),{over}=await import('../glide.js');if(!await ready())throw new Error('no ground');
+let bad=0;const is=(w,ok,m='')=>{if(!ok)bad++;console.log(ok?'ok  ':'BAD ',w,m)},{abs,max,hypot}=Math,{RUN}=W,LATE=.12;
+const v_=process.argv[2]==='-v',new_=()=>{const g=new G.Ride();g.mate=null;g.skill='medium';g.goal=75;g.manual=true;g.reset(...G.START);return g};
+// how: what the hands do in the air. they are both at the same place at first
+const ride=(from,to,how,v=26)=>{const g=new_(),me=new_();g.reset(from,v,0);me.reset(from-15,v,0);const f=new Friend(me,1,{id:2,name:'B',who:'me',wear:{},v:4},0);f.put(from,v,0);const line=[];let sent=-1,n=0,miss=0,off=0,high=0,worst='',jump=0,P=null,far=0,wing=0,seen=0,trick=0,has=0;
+  for(let i=0;i<120*60&&g.s<to&&!g.crash&&!g.done;i++){const A=G.autopilot(g),inp={...A,manual:true,sure:undefined,...(how(g)||{})};g.step(1/120,inp);g.events.length=0;if(g.time-sent>=F_){sent=g.time;line.push([g.time+LATE,N.unpack(N.pack(g,inp))])}while(line.length&&line[0][0]<=g.time)f.hear(line.shift()[1]);me.s=g.s-15;f.step(1/120,g.time);
+    if(g.time<1||!f.q)continue;const r=f.r,d=hypot(r.s-g.s,r.u-g.u),z=over(r)-over(g);n++;off+=d;far=max(far,d);if(abs(z)>abs(high)){high=z;worst=`at ${g.s|0} ${g.wing?'wing':g.air?.free?'fall':g.air?'air':'snow'}, there ${r.wing?'wing':r.air?.free?'fall':r.air?'air':'snow'}`}miss+=abs(z);if(max(over(g),over(r))>1.5){seen++;wing+=!!g.wing===!!r.wing?1:0}/* closer to the snow nobody can tell */if(g.air?.turn||g.air?.grab){has++;trick+=r.air?.turn||r.air?.grab?1:0}
+    const p=r.turned().P;if(P)jump=max(jump,hypot(...p.map((x,k)=>x-P[k]))*120);P=p;if(v_&&i%24===0)console.log(g.time.toFixed(1),g.s|0,'over',over(g).toFixed(1),over(r).toFixed(1),g.wing?'wing':g.air?.free?'fall':g.air?'air':'',r.wing?'wing':r.air?.free?'fall':r.air?'air':'','ds',(r.s-g.s).toFixed(1),'t',g.air?.turn?.q.name||'',r.air?.turn?.q.name||'')}
+  return{n,off:off/n,far,miss:miss/n,high,worst,wing:wing/max(1,seen),trick:has?trick/has:1,has,jump,crash:!!g.crash}},F_=(await import('../friends.js')).EVERY;
+const RING=[5,7,8,2],show=(w,q)=>console.log('    ',w,`${q.off.toFixed(1)} m off, ${q.far.toFixed(1)} at most, height ${q.miss.toFixed(1)}, at most ${q.high.toFixed(1)} ${q.worst}, wing right ${(q.wing*100).toFixed(0)} %, tricks ${(q.trick*100).toFixed(0)} %, ${q.jump.toFixed(0)} m/s at most${q.crash?' CRASH':''}`);
+const all=[];for(const f of RUN.FLIGHTS)for(const[w,how]of[['wing',()=>null],['tricks',g=>g.air?.edge&&!g.air.turn&&!g.air.next?{trick:RING[g.air.done.length%4]}:null],['key',g=>g.air?.edge?{wing:true}:null],['let go',g=>g.wing&&g.wing.open>.9&&g.wing.t>1.5&&over(g)>25&&!g.X?(g.X=1,{wing:true}):g.air?.free&&!g.air.edge&&!g.air.turn&&g.air.t>.1&&!g.air.done.length?{trick:7}:null]]){const q=ride(f.lip-40,f.lip+240,how);q.w=w+' '+f.lip;all.push(q);show(q.w,q)}
+is('friends are where they are',all.every(q=>q.off<2&&q.far<6),max(...all.map(q=>q.far)).toFixed(1)+' m at most');
+is('and as high as they are: falling without the wing as well',all.every(q=>q.miss<1.5&&abs(q.high)<7));
+is('one sees the wing when it is open, and not when it is not',all.every(q=>q.wing>.93));
+is('and their tricks on the way down',all.every(q=>q.trick>.75));
+is('nobody is thrown about in the picture',all.every(q=>q.jump<75));
+console.log(bad?bad+' BAD':'all good');process.exit(bad?1:0);

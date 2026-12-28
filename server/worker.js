@@ -1,9 +1,11 @@
 // Rooms for up to six friends. A room has a code of five letters, and everybody in it hears where the others ride. Nothing is kept once they have left.
 // what goes to and fro: small JSON messages with a word in k, and while they race 24 bytes about fifteen times a second (net.js says what is in them), which are passed on unread
 import { DurableObject } from 'cloudflare:workers';
-const MOST = 6, FEW = 4, ROUNDS = 10, SEATS = 120e3, LEAD = 5500, LATE = 45000, LATER = 20000, LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ', ROADS = ['coast', 'canyon', 'taghazout', 'agadir', 'khenifra'], KINDS = ['me', 'nico', 'aicha'];
+const MOST = 6, FEW = 4, ROUNDS = 10, SEATS = 120e3, LEAD = 5500, LATE = 45000, LATER = 20000, LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ', ROADS = ['coast', 'canyon', 'taghazout', 'agadir', 'khenifra', 'peak'], KINDS = ['me', 'nico', 'aicha'];
 // only the game itself may ask: the installed app, the game in the browser (dist-web, which this worker also gives out) and the page it is worked on with
 const OURS = /^(https:\/\/ridgeline\.ridgeline-game\.workers\.dev|https?:\/\/tauri\.localhost|tauri:\/\/localhost|http:\/\/(localhost|127\.0\.0\.1)(:\d+)?)$/;
+// the snow mountain came with the version that knows six riders: older ones don't have it, and would stand before a map that isn't there. it is four times as long as the first roads
+const has = (road, n) => road !== 'peak' || n >= MOST;
 const say = (o, status = 200, origin = '*') => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json', 'access-control-allow-origin': origin, vary: 'origin' } });
 const dice = n => crypto.getRandomValues(new Uint32Array(1))[0] % n;
 
@@ -21,7 +23,7 @@ export default {
     const [, what, code] = new URL(req.url).pathname.split('/'), room = c => env.ROOMS.get(env.ROOMS.idFromName(c));
     if (what === 'new' && req.method === 'POST') {
       const road = url.searchParams.get('road');
-      if (!ROADS.includes(road)) return say({ error: 'road' }, 400, origin);
+      if (!ROADS.includes(road) || !has(road, manyOf(url))) return say({ error: 'road' }, 400, origin);
       for (let i = 0; i < 5; i++) {
         const c = Array.from({ length: 5 }, () => LETTERS[dice(LETTERS.length)]).join('');
         if (await room(c).open(road, mapOf(url))) return say({ code: c, road }, 200, origin);
@@ -29,7 +31,7 @@ export default {
       return say({ error: 'busy' }, 503, origin);
     }
     if (!/^[A-Z]{5}$/.test(code || '')) return say({ error: 'none' }, 404, origin);
-    if (what === 'room') { const r = await room(code).about(), m = mapOf(url); if (r && r.m !== m) return say({ error: other(m) }, 404, origin); return say(r || { error: 'none' }, r ? 200 : 404, origin); }
+    if (what === 'room') { const r = await room(code).about(), m = mapOf(url); if (r && (r.m !== m || !has(r.road, manyOf(url)))) return say({ error: other(m) }, 404, origin); return say(r || { error: 'none' }, r ? 200 : 404, origin); }
     if (what === 'join' && req.headers.get('upgrade') === 'websocket') return room(code).fetch(req);
     return say({ error: 'none' }, 404, origin);
   }
@@ -50,7 +52,7 @@ export class Room extends DurableObject {
   // how many times round the next race goes. the first in the room chooses it. versions of the game from before there were rounds can't do more than one, so with one of those in the room it stays at that
   rounds(r, l) { return l.every(([, a]) => a.v >= 2) ? r?.rounds || 1 : 1; }
   // nobody waits for the last one longer than this: the longer the road (since map 2 three times as long) and the more rounds, the farther apart they are
-  late(r) { return (r.m > 1 ? 3 : 1) * (LATE + LATER * ((r.race.rounds || 1) - 1)); }
+  late(r) { return (r.road === 'peak' ? 5 : r.m > 1 ? 3 : 1) * (LATE + LATER * ((r.race.rounds || 1) - 1)); }
   // whether the next race may be on another road: everybody has to have a version of the game that follows there (3 and up)
   roads(l) { return l.every(([, a]) => a.v >= 3); }
   // a race is on until everybody who started has come down or left, or it got too late
@@ -59,7 +61,7 @@ export class Room extends DurableObject {
     const r = await this.ctx.storage.get('room'), [mine, theirs] = Object.values(new WebSocketPair());
     const no = why => { theirs.accept(); theirs.send(JSON.stringify({ k: 'no', why })); theirs.close(4000, why); return new Response(null, { status: 101, webSocket: mine }); };
     if (!r) return no('none');
-    const m = mapOf(new URL(req.url)); if ((r.m || 1) !== m) return no(other(m));
+    const m = mapOf(new URL(req.url)); if ((r.m || 1) !== m || !has(r.road, manyOf(new URL(req.url)))) return no(other(m));
     // whoever comes back from loading another road takes the seat they had, and with it who is host. SEATS: for so long it is kept for them, and nobody else gets it: out are those who are still to come back. a room from before there were six has only a number for each seat
     const n = manyOf(new URL(req.url)), used = this.all.map(([, a]) => a.id), kept = Object.fromEntries(Object.entries(Date.now() < (r.moved?.until || 0) ? r.moved.seats : {}).map(([i, q]) => [i, typeof q === 'number' ? { since: q, n: FEW } : q])), out = Object.keys(kept).map(Number).filter(i => !used.includes(i));
     const seat = +new URL(req.url).searchParams.get('seat'), mine_ = out.includes(seat), room = out.reduce((k, i) => Math.min(k, kept[i].n), this.room_()), most = Math.min(n, room), taken = [...used, ...out], id = mine_ ? seat : Array.from({ length: most }, (_, i) => i + 1).find(i => !taken.includes(i));
@@ -94,7 +96,7 @@ export class Room extends DurableObject {
     }
     // the first in the room picks another road for the next race. everybody is told, loads it and comes back to their seat
     if (d.k === 'road') {
-      const l = this.all.filter(([, b]) => b.here); if (l[0]?.[1].id !== a.id || !ROADS.includes(d.road) || d.road === r.road || this.racing(r) || !this.roads(l)) return;
+      const l = this.all.filter(([, b]) => b.here); if (l[0]?.[1].id !== a.id || !ROADS.includes(d.road) || d.road === r.road || this.racing(r) || !this.roads(l) || !l.every(([, b]) => has(d.road, b.n || FEW))) return;
       r.road = d.road; r.race = null; r.moved = { until: now + SEATS, seats: Object.fromEntries(l.map(([, b]) => [b.id, { since: b.since, n: b.n || FEW }])) };
       for (const [o, b] of l) { b.in = false; b.time = b.best = 0; b.last = null; o.serializeAttachment(b); }
       await this.ctx.storage.put('room', r); return this.tell();

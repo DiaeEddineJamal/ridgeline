@@ -78,7 +78,7 @@ export const landed=(g,A,l)=>{if(!g.ski||!(A.big||A.free))return l;const p=g.pat
 // over the edge of a cliff he flies by himself, unless he is in the middle of a trick: then as soon as that is over
 export const lip=(g,s0)=>{const f=!g.done&&crossed(s0,g.s)&&(!RUN.lay||over(g)>4);if(!f)return false;if(g.byHand)return true;if(g.air?.turn||g.air?.tail){const A=g.air;A.auto=true;A.room=max(0,until(g,FALLS)-1);return false}return true};
 // at the beginning of every step. inp: his keys, own: whoever rides by himself says it here
-export const wings=(g,dt,inp)=>{if(!RUN.SAILS)return;g.want_=inp.wing?ASK:max(0,(g.want_||0)-dt);const self=inp.sure!==undefined,F=g.wing,A=g.air;g.byHand=!self&&!g.alone;
+export const wings=(g,dt,inp)=>{if(!RUN.SAILS)return;g.want_=inp.wing?ASK:max(0,(g.want_||0)-dt);const self=inp.sure!==undefined,F=g.wing,A=g.air;g.byHand=!self&&!g.alone||!!g.told;/* told: a friend, who does what is heard of him (friends.js) */
   if(F){if(g.want_&&F.big&&F.t<.5&&!F.quick){F.fast=2.2;g.want_=0}else if(g.want_&&F.open>.9&&over(g)>2&&!g.done){   // at once, where he can land like that or has room to open it again. in a roll, or while he looks up the hill in a spiral, as soon as he is round
         if(F.trick||F.helix&&cos(F.psi)<.6)g.want_=max(g.want_,dt*2);else{const f=foresee(g,{vx:g.v});if(f.how<2||f.t>f.need+.35){let_go(g);g.want_=0;return}}}
     F.own=!self;if(!self)round_(g,F,inp,dt);
@@ -88,7 +88,7 @@ export const wings=(g,dt,inp)=>{if(!RUN.SAILS)return;g.want_=inp.wing?ASK:max(0,
     if(!can(g))return;const fore=A.free?g.fore:null;
     // by himself: over a cliff when he does nothing or time runs out, and with the wing still over his head whenever the ground falls away
     // high up and with nothing done yet it is the great wing, as over any edge, and with the key it opens quicker
-    if(A.edge&&!A.own&&h>12&&(g.want_||A.t-A.since>=WAIT)){const key=g.want_;open(g,true);if(key)g.wing.fast=2.2;return}
+    if(A.edge&&!A.own&&!g.told&&h>12&&(g.want_||A.t-A.since>=WAIT)){const key=g.want_;open(g,true);if(key)g.wing.fast=2.2;return}
     // in a free fall it opens by itself only where he would not stand it, and only just in time
     if(g.want_||fore&&!(g.alone&&!self)&&fore.how>1&&fore.t<fore.need||cliff&&!A.free&&drop(g.s)>5&&(!RUN.lay||h>7)&&!A.turn&&!A.grab&&(A.auto||left<1.7||A.t>1.3)||kite&&left>.55&&!A.turn&&!A.grab||self&&A.t>.22&&left>.75&&h>1.3&&!A.turn&&!A.grab&&!(A.plan?.length&&A.t<.5))open(g);return}
   // on the snow with the wing over his head
