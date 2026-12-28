@@ -142,7 +142,7 @@ export class Sound{
     const g1=1+.45*wave(.61,1.13,2.7),g2=1+.45*wave(.47,1.71,3.3),air=k*k;
     S(this.windA.g,.88*air*g1,.12);S(this.windB.g,.62*air*k*g2+(on?0:.085*g2*sst(.5,3,g.crash)*(1-clamp(k*3,0,1))),.12);S(this.windF.frequency,900+3200*k,.2);S(this.windA.r,low*(.92+.14*k),.3);S(this.windB.r,low*(.9+.2*k),.3);S(this.cloth?.g,.55*air*k*clamp(g1*g2-.35,0,1.6),.05);S(this.cloth?.r,low*(.8+.35*k),.2);
     // weather
-    {const w=g.wx,r=w?.rain||0,q=w?.wet||0,u=w?Math.max(0,w.gust):0;S(this.rainA?.g,.34*r,.4);S(this.rainB?.g,.55*r,.4);S(this.wetR?.g,on*.55*q*Math.pow(k,1.4)*(1+.7*d),.08);S(this.howl?.g,.62*u*u,.25);S(this.howlF?.frequency,300+330*u+60*wave(1.3,2.1),.2)}
+    {const w=g.wx,r=w&&!w.snow?w.rain||0:0,/* snow falls without a sound */q=w?.wet||0,u=w?Math.max(0,w.gust):0;S(this.rainA?.g,.34*r,.4);S(this.rainB?.g,.55*r,.4);S(this.wetR?.g,on*.55*q*Math.pow(k,1.4)*(1+.7*d),.08);S(this.howl?.g,.62*u*u,.25);S(this.howlF?.frequency,300+330*u+60*wave(1.3,2.1),.2)}
     // wheels: pitch and level follow the speed; lifted off a little while they slide
     const fly=on&&(g.air||g.wing)?1:0,snow=on&&g.snow&&!fly?1:0,run=fly||snow?0:on;const W_=this.white;if(snow&&!W_)S(this.wetR?.g,.50*Math.pow(k,1.2)*(1+1.4*d),.06);   // in the air the wheels spin freely: only the wind is left, and it is louder
     if(fly)S(this.windA.g,1.25*air*g1,.10);if(W_){const q=W_.set(g,dt,S,low,wave);if(q<1){S(this.windA.g,1.25*air*g1*q,.10);S(this.windB.g,.62*air*k*g2*q,.12);S(this.cloth?.g,0,.1)}}

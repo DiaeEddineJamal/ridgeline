@@ -13,7 +13,8 @@ const TOOTH=.052;     // from ridge to ridge of what the groomer leaves
 const OLDSNOW=vec3f(.885,.885,.885);const NEWSNOW=vec3f(.930,.925,.915);
 struct Snow{alb:vec3f,n:vec3f,soft:vec3f,rough:f32,open:f32,sun:f32,glint:vec3f,hole:f32}; // hole: 0 on top to 1 at the bottom of a deep track
 // low sun is gold on snow and the open sky blue, a good deal more so than the film lets through: it takes half of every blue away
-const GOLD=vec3f(1.12,.995,.76);const BLUE=vec3f(.65,.93,1.68);
+const GOLD=vec3f(1.12,.995,.76);// and under a sky full of clouds nothing is left of either
+fn blue_()->vec3f{return mix(vec3f(.65,.93,1.68),vec3f(.985,1.,1.035),min(F.wx[1].x,1.)*.9);}
 
 fn tn_(v:vec2f)->vec2f{return vec2f(v.x*.62-v.y*.785,v.x*.785+v.y*.62);}fn bk_(v:vec2f)->vec2f{return vec2f(v.x*.62+v.y*.785,v.y*.62-v.x*.785);}
 fn still_(v:vec2f,a:f32,b:f32)->vec2f{return v*smoothstep(a,b,length(v));}
@@ -67,7 +68,7 @@ fn litSnow(q:Snow,P:vec3f,G:vec3f,V:vec3f,li:vec3f,vis:f32,o_:f32)->vec4f{let L=
  let nv=max(dot(q.n,V),.04);let to=pow(sat(dot(-V,L)),3.);c+=e*sat(nl)*a*(to*pow(1.-nv,3.)*1.3+to*.1);
  if(nl>0.&&vis>0.){let H=normalize(V+L);let r2=q.rough*q.rough;c+=e*nl*D_ggx(sat(dot(q.n,H)),r2)*V_ggx(nl,nv,r2)*fres(vec3f(.03),sat(dot(H,V)));let seen_=lum3(e)/max(lum3(E),1e-4);c+=E*q.glint*pow(min(seen_,1.),4.)*smoothstep(.02,.20,nl)*smoothstep(.08,.5,vis);}
  // from which side the sky is brighter shows in the shade as well: q.open holds it
- let am=q.alb*li*mix(BLUE,vec3f(.88,.97,1.20),sat(q.sun*vis*w1.g*1.7))*(env(q.n,0)/max(env(G,0),vec3f(1e-4)))*q.open*o_;let sp=envR(reflect(-V,q.n),q.rough)*envB(vec3f(.03),q.rough,nv)*sat(q.open)*o_;
+ let am=q.alb*li*mix(blue_(),vec3f(.88,.97,1.20),sat(q.sun*vis*w1.g*1.7))*(env(q.n,0)/max(env(G,0),vec3f(1e-4)))*q.open*o_;let sp=envR(reflect(-V,q.n),q.rough)*envB(vec3f(.03),q.rough,nv)*sat(q.open)*o_;
  return vec4f(c+am+sp,shr(am+sp,c+am+sp));}
 // ---------- the snow itself. su: metres along the course and across it. ins: metres inside the edge of the piste, below 0 beside it. deep: 1 where nobody grooms or rides (the floor under a flight). d: how far off
 var<private> OFF_:f32;var<private> INS_:f32;   // metres to the right of the middle of the nearest lane, metres inside its edge (fsSnow sets them)

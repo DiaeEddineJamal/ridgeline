@@ -277,6 +277,8 @@ export class Ride{
   wrap(){const e=this.path.ring;if(!e||this.alone||this.crash||this.s<e.out)return null;const L=e.L,c=this.cam,ids={},old=this.traffic.list,was=this.traffic.cars;this.laps++;this.s-=L;this.ps-=L;c.s-=L;if(c.h)c.h.step=Math.floor(this.s/5.5);
     this.ride=max(2,this.ride+1);if(!this.party)this.salt=Math.random()*1e5|0;this.more=min(3,this.laps);this.plan();const cars=this.traffic.cars=this.traffic.cars.slice();for(const q of old){q.s-=L;const k=was[q.id];ids[q.id]=cars.length;q.id=cars.length;cars.push({...k,at:(k?.at??q.s)-L})}
     this.mate?.round(L);for(const f of this.party?.friends||[])f.round(L);return{D:e.D,L,ids}}
+  // an endless ride where the road is no ring (RUN.AGAIN): from the end he is taken up to the beginning once more, behind a white picture (play.js). what he has won stays, other traffic, another rival's start and other weather come. he has the speed of any start
+  anew(){const k={},f=this.flow;for(const n of['score','slideM','slides','passes','close','top','paid','jumps'])k[n]=this[n];this.ride=max(2,this.ride+1);this.salt=Math.random()*1e5|0;this.luck=Math.random()*2e4+1|0;this.more=min(3,this.more+1);this.reset(...START);Object.assign(this,k,{mine:true,flow:f})}
   // upright on the board, waiting for the start
   stand(){Object.assign(this.moves,{up:1,key:1,from:1,hold:2});this.tuck=0}
   wait(dt){this.time+=dt;this.ps=this.s;this.v=this.vu=0;this.moves.step(dt,0,1);this.acc=0;this.feel.step(dt,this);this.cam.back=4.7;this.camera(dt)}
@@ -285,7 +287,7 @@ export class Ride{
     const mate=this.mate;this.mate=null;this.plan=()=>{};const F=forkAt(s);this.reset(ring&&this.laps?s:max(s,START[0]+1),9,F&&s>F.from-12&&s<F.to&&(u_===null||abs(u_-(RUN.mid?.(s)||0))<14)?(this.fall.u-(RUN.mid?.(s)||0)>0?F.right:F.left)+(RUN.mid?.(s)||0):u_??.3);this.low=false;delete this.plan;this.mate=mate;if(fin)this.done=fin;Object.assign(this,k,{mine:true,safe:2.5});this.parts=on;this.rocks.free(s+22,!on.length);if(!on.length)this.cones.set(null);this.stand();if(this.mate?.down)this.mate.rise();{const m=mate?.r;if(m&&abs(m.s-this.s)<4&&abs(m.u-this.u)<1.2)this.u=m.u>0?-1.3:1.3}if(!this.party){Object.assign(this,{chain:0,chainT:-9});if(sky)this.wx=sky}}
   // what comes on this ride. it depends on two numbers only, so that the same ride can be ridden until Nico is beaten. ride: which one, 1 is where everybody begins. salt: another number, other rides
   // wild: nothing comes where it came the round before. the places are drawn from all those one can see from afar, and stones lie in the road besides
-  plan(){const wild=this.wild,n=wild?max(2,this.ride):this.ride,S=wild?sights(this.path):null,r=dice(n*104729+this.salt*7919+7);r();const any=l=>l[Math.min(l.length-1,r()*l.length|0)];
+  plan(){const wild=this.wild&&!RUN.GATE,/* no cars and stones on a piste */n=wild?max(2,this.ride):this.ride,S=wild?sights(this.path):null,r=dice(n*104729+this.salt*7919+7);r();const any=l=>l[Math.min(l.length-1,r()*l.length|0)];
     // the kinds take turns, in an order of their own for each salt. rocks were on the first ride, so they don't come first again, and the queue waits until the third
     let kind,site,cars,spots=[];const kinds=Object.keys(EVENTS).filter(k=>EVENTS[k].length);if(n<=1){kind=kinds[0];site=kind&&EVENTS[kind][0];cars=CARS}else{
       const o=dice(this.salt*7919+3);o();const l=kinds.map(k=>[o(),k]).sort((a,b)=>a[0]-b[0]).map(q=>q[1]),late=k=>k==='rocks'||k==='queue';while(l.length>2&&l.some(k=>!late(k))&&late(l[0]))l.push(l.shift());

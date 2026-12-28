@@ -14,8 +14,7 @@ export const LAND_={
   // how far ahead a piece of the land is drawn in full, its houses and its walls (main.js, plainly). beyond that its plain copy takes over
   FINE:{far:640,town:1500,cut:560},
   SHADE:true,EVEN:true,WOODS:true,REAL:{},LOD:[[/^tree[789]/,[24,105]],[/^(pylon|chair)/,[60]]],
-  // a light wind from the left, across the run (weather.js tells what the sixteen numbers are)
-  frame(){const o=new Float32Array(16);o[0]=.20;o[1]=.135;o[2]=1;o[12]=1;o[15]=.3;return o}};
+};
 // the sheets of the snow, then the maps, then the two that tracks.js counts from the end
 export const sheets_=SHEETS=>[...SHEETS,...MAPS,'snow_piste.jpg','snow_trodden.jpg'];
 // ---------- how high the ground lies at a place, over the line of the path: the one ground there is (peak-ground.js), beyond its rim as at the rim
