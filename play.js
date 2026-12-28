@@ -26,7 +26,7 @@ import {TRICKS,PAIRS,trickOf as trickBy,perform} from './tricks.js';
 import {Rumble,stick} from './rumble.js';
 import {Even} from './even.js';
 import {deepen} from './lean.js';
-import {VIEW} from './eyes.js';
+import {VIEW} from './eyes.js';import {Music} from './music.js';
 import {WingKeys} from './wingkeys.js';
 import {FILMS,filming as filmLook} from './grade.js';import {FLARES,flaring} from './lens.js';import {stands,kept,keep as keepQ,NAMES,WORDS,choice,BLURS,blurring} from './quality.js';
 import {Replay,page as replayPage,paper,able} from './replay-show.js';
@@ -190,6 +190,9 @@ export async function play({level,frame,stats,D,cv,say,Q,setSize,cut,move,ts,lig
   const quit=()=>{if(app){app.quit();return}if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});window.close();setTimeout(()=>{paused=true;snd.rest(true);M.open('bye')},250)};
   // how loud the wheels, the wind, the sea, the cars and the rain are, in steps of ten: a line under the sound
   {const KEY='low-sun-effects';try{const v=localStorage.getItem(KEY);if(v!==null&&+v>=0&&+v<=100)snd.vol=+v/100}catch(e){}const was=PAGES.settings.items,turn=d=>{snd.wake();snd.volume(Math.max(0,Math.min(10,Math.round(snd.vol*10)+d))/10);try{localStorage.setItem(KEY,Math.round(snd.vol*100))}catch(e){}redraw()};PAGES.settings.items=()=>{const l=was(),i=l.findIndex(q=>q.t==='Sound');l.splice(i+1,0,{t:'Effects',v:Math.round(snd.vol*100)+' %',note:'How loud the wheels, the wind, the sea, the cars and the rain are.'+(snd.off?' The sound is off at the moment.':''),turn});return l}}
+  // the music: how loud, for itself (music.js)
+  const music=new Music();{const was=PAGES.settings.items,turn=d=>{snd.wake();music.wake();music.volume(Math.max(0,Math.min(10,Math.round(music.vol*10)+d))/10);redraw()};PAGES.settings.items=()=>{const l=was(),i=l.findIndex(q=>q.t==='Effects'),s=music.song;if(music.left.length)l.splice(i+1,0,{t:'Music',v:Math.round(music.vol*100)+' %',note:(s&&music.k>0?`Now: ${s.t}, ${s.by}. `:'')+'Driving in a race, calm on an endless ride and in the menu.'+(snd.off?' The sound is off at the moment.':''),turn});return l}}
+  for(const n of['keydown','pointerdown'])addEventListener(n,()=>music.wake(),{capture:true});
   // the shaking of the gamepad or the phone, and its switch: a line of its own under the sound
   const shake=new Rumble();let spun='',spunBy='';{const was=PAGES.settings.items;PAGES.settings.items=()=>{const l=was(),i=l.findIndex(q=>q.t==='Sound'),pad=[...navigator.getGamepads?.()||[]].some(p=>p?.vibrationActuator);if(pad||phone&&navigator.vibrate)l.splice(i+1,0,onOff('Vibration',!shake.off,()=>{shake.set(shake.off);redraw()},'The gamepad or the phone shakes when he lands or falls, and trembles before the wheels let go.'));return l}}
   const M=new Menu(PAGES,{leave:n=>{if(n==='pause')hold(false);else if(n==='bye')home();else if(n==='hello')ready()}});try{if(localStorage.getItem('low-sun-sound')==='0')snd.off=true}catch(e){}
@@ -351,7 +354,7 @@ export async function play({level,frame,stats,D,cv,say,Q,setSize,cut,move,ts,lig
   // at most three pictures are under way at once, which only acts when the graphics card is really jammed. two cost a frame a second on the M1 Pro and cured no long picture. RIDE.line=0 takes the limit away
   let line=0,waited=0;let LINE=+(Q.get('line')??3)||99;
   const even=new Even();
-  const loop=now=>{requestAnimationFrame(loop);pace(now);const rate=pictures();if(now-lastDraw<(1/rate-period*.5)*1000||line>=LINE)return;   // by the clock, not by counting refreshes: the browser leaves some out while the graphics card is busy
+  let heard=0;const loop=now=>{requestAnimationFrame(loop);music.step(Math.min(.1,(now-heard)/1000),{mood:RE.on||!mine||!room&&mode==='endless'?'calm':'race',soft:paused?.8:mine&&g.crash?1:0,off:snd.off||document.hidden});heard=now;pace(now);const rate=pictures();if(now-lastDraw<(1/rate-period*.5)*1000||line>=LINE)return;   // by the clock, not by counting refreshes: the browser leaves some out while the graphics card is busy
     if(RE.loop(now,lastDraw)){lastDraw=now;return}
     const real=(now-lastDraw)/1000;lastDraw=now;show(now);if(M.on)M.pad(now);if(!live&&(born+=Math.min(real,.5))>1.5)open();if(paused&&!testing&&!prep&&!document.hidden&&real<.25&&air_(real)){const q=Math.min(real,.05),ev=g.events.length;g.wx?.step(q,g);g.events.length=ev;frame(drawn(),q,g.time);return}
     if(real>.25&&!Q.has('slow')||paused||testing||prep||document.hidden){return}
