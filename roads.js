@@ -7,7 +7,7 @@ export const ROADS=[{name:'coast',word:'the coast'},{name:'canyon',word:'the can
 if(/[?&#]run=peak\b/.test((globalThis.location?.search||'')+(globalThis.location?.hash||'')))ROADS.push({name:'peak',word:'the snow mountain',free:true,hidden:true,about:'Seven kilometres from the summit down to a frozen lake, on a board and under a wing.'});
 // what the browser keeps of a road (told in play.js): every road its own
 // the number belongs to the shape of the road and the rules of riding: a time from before can't be compared
-const kept=(n,k)=>`low-sun-best-${k}${n==='coast'?'':'-'+n}`;export const keyOf=n=>kept(n,n==='peak'?4:3);   // 4: the long mountain, a time from the two kilometres before it could never be beaten
+const kept=(n,k)=>`low-sun-best-${k}${n==='coast'?'':'-'+n}`;export const keyOf=n=>kept(n,n==='peak'?5:3);   // 5: the open mountain with its three ways, a time from the one way before it says nothing there
 // what is kept of any road. of the shorter roads there were before (number 2) only this is left: whoever had beaten Nico there has beaten him, and the next road stays open
 export const saved=n=>read(keyOf(n))||(read(kept(n,2))?.r>1?{r:2}:{});
 const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},PICK='low-sun-road';
@@ -20,4 +20,5 @@ export const go=n=>{try{localStorage.setItem(PICK,JSON.stringify(n))}catch(e){}c
 // what the browser keeps of the parts of a run and of the best ride down it (race.js, ghost.js). way: another way down has its own. sort: 'parts' or 'ghost'. as: how the run is cut up right now: what was kept of a mountain of another shape is not read any more
 const partOf=(n,sort,way='')=>`low-sun-${sort}-${n}${way?'-'+way:''}`;
 export const part=(n,sort,as,way)=>{const q=read(partOf(n,sort,way));return q&&q.as===as?q:null};
+export const dropPart=(n,sort,way)=>{try{localStorage.removeItem(partOf(n,sort,way))}catch(e){}};
 export const keepPart=(n,sort,as,o,way)=>{try{localStorage.setItem(partOf(n,sort,way),JSON.stringify({...o,as}));return true}catch(e){return false}};
