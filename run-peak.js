@@ -1,4 +1,4 @@
-// The grey test course: road, a ramp onto snow, a cliff, a flight under a wing, and snow again down to the finish. Not on the list of roads: it opens with #run=peak in the address (roads.js), and is not part of what is released.
+// The grey test course: road, a ramp onto snow, a cliff, a flight under a wing, and snow again down to the finish. The snow mountain on the list of maps (roads.js); in plain grey, for riding tests, with ?run=peak&grey=1.
 // What a run may hold is told in run-coast.js. Only here:
 //   GATE       from this metre on it is snow (world.js, medium). LIP: the edge of the cliff, where he takes off. LAND: where the line of the path and the ground meet again
 //   drop(s)    how far the ground lies below the line of the path. COURSE is the line that is flown, so that all that follows the road stays smooth over the cliff

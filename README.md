@@ -1,6 +1,6 @@
 # Ridgeline
 
-A downhill longboard game: two mountain roads, a low sun, and a rider who has to be beaten to the bottom. Race Nico or Aicha, race up to five friends live, or ride without a finish line.
+A downhill longboard game: mountain roads, a snow mountain, a low sun, and a rider who has to be beaten to the bottom. Race Nico or Aicha, race up to five friends live, or ride without a finish line.
 
 ![The menu, over a live ride](docs/menu.jpg)
 
