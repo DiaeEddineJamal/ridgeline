@@ -66,8 +66,8 @@ const f1=x=>x.toFixed(1);
 export const KIND=()=>{const t=table(),all=!!RUN.lay,w=all&&coarse();return/*wgsl*/`
 ${all?`const GATEM_=${f1(RUN.GATE)};
 // the open mountain: loose less ice, where the middle lane lies, metres inside the nearest lane, metres to the right of its middle
-fn wide_(su:vec2f,px:f32)->vec4f{let x=clamp((su.x-${f1(w.S0)})/${f1(CS)},0.,${f1(w.n-1)});let k=floor(x/${f1(STRIP)});let y=clamp((su.y+${f1(BAND)})/${f1(CU)},0.,${f1(CR-1)});return textureSampleLevel(tSea,sW,(vec2f(x-k*${f1(STRIP)},y+k*${f1(CR+3)}+${f1(CROW)})+1.5)/f32(textureDimensions(tSea).x),i32(textureNumLayers(tSea))-1,clamp(log2(max(px/3.,1e-3)),0.,3.));}
-fn kind_(su:vec2f,px:f32)->vec4f{let w=wide_(su,px);let v=su.y-w.y;if(abs(v)>28.6){return vec4f(max(-w.x,0.),max(w.x,0.),0.,0.)*step(${f1(RUN.GATE)},su.x);}return kindly_(vec2f(su.x,v),px);}`:''}
+fn lanes_(su:vec2f,px:f32)->vec4f{let x=clamp((su.x-${f1(w.S0)})/${f1(CS)},0.,${f1(w.n-1)});let k=floor(x/${f1(STRIP)});let y=clamp((su.y+${f1(BAND)})/${f1(CU)},0.,${f1(CR-1)});return textureSampleLevel(tSea,sW,(vec2f(x-k*${f1(STRIP)},y+k*${f1(CR+3)}+${f1(CROW)})+1.5)/f32(textureDimensions(tSea).x),i32(textureNumLayers(tSea))-1,clamp(log2(max(px/3.,1e-3)),0.,3.));}
+fn kind_(su:vec2f,px:f32)->vec4f{let w=lanes_(su,px);let v=su.y-w.y;if(abs(v)>28.6){return vec4f(max(-w.x,0.),max(w.x,0.),0.,0.)*step(${f1(RUN.GATE)},su.x);}return kindly_(vec2f(su.x,v),px);}`:''}
 fn ${all?'kindly_':'kind_'}(su:vec2f,px:f32)->vec4f{let x=clamp((su.x-${f1(t.S0)})/${f1(ALONG)},0.,${f1(t.n-1)});let k=floor(x/${f1(STRIP)});let y=clamp(su.y/${f1(DU)}+${f1(WIDE/DU)},0.,${f1(ROWS-1)});return textureSampleLevel(tSea,sW,(vec2f(x-k*${f1(STRIP)},y+k*${f1(ROWS+3)})+1.5)/f32(textureDimensions(tSea).x),i32(textureNumLayers(tSea))-1,clamp(log2(max(px,1e-3)),0.,3.))*step(${f1(RUN.GATE)},su.x);}
 // how wild the snow looks at su, deep: as the land says. on the floor of a valley the packed lane down the middle is none of that
 fn wilds_(su:vec2f,deep:f32)->f32{if(${flights().map(f=>`(su.x>${f1(f.lip)}&&su.x<${f1(f.land)})`).join('||')||'false'}){return deep*smoothstep(.12,.80,kind_(su,.5).y);}return deep;}

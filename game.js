@@ -356,14 +356,15 @@ export class Ride{
     const s0=this.s;if(!this.done)this.top=max(this.top,this.v);this.s+=this.v*cos(atan2(this.vu,this.v))*dt/max(.6,1-k*this.u);
     if(C){this.v=max(3,this.v-C.drag*dt);if(!fly)this.vu=this.v*sin(C.way);this.s=s0+this.v*cos(C.way)*dt/max(.6,1-k*this.u)}
     if(RUN.GATE&&s0<RUN.GATE&&this.s>=RUN.GATE&&!this.alone)this.events.push(['gate','snow']);
-    if(all){lie(this,dt);if(!fly)this.v+=skates(this,sl)*dt}if(lip(this,s0)||all&&!this.done&&edged(this)&&!this.air?.turn&&!this.air?.free&&!this.low)this.launch();else if(this.lift(dt,inp,s0,u0))return;
+    if(all){lie(this,dt);if(!fly)this.v+=skates(this,sl)*dt}if(lip(this,s0)||all&&!this.done&&edged(this)&&!this.air?.turn&&!this.air?.free&&!this.low){// he has gone on by one step already, and over the edge the ground is fifty metres lower: he himself stays as high as he was
+      if(all)this.y+=P.at(s0).z-P.at(this.s).z+bed(s0,u0)-bed(this.s,this.u)+(this.air?this.vz??0:this.rise??-p.g*v)*dt;this.launch()}else if(this.lift(dt,inp,s0,u0))return;
     this.lean=ease(this.lean,clamp(atan2(a,G)*(1-sst(0,.85,d)),-.52,.52),mix(7,14,d),dt);this.slip=atan2(this.vu,this.v);
     C?.show(this,dt);
     this.gaze=ease(this.gaze,clamp((P.at(this.s+24).h-p.h)*.55-this.slip,-.42,.42),3.2,dt);this.feel.step(dt,this);
     if(this.chain&&this.time-this.chainT>CHAIN)this.chain=0;
     if(d>.5){this.slideM+=this.v*dt;this.slideRun+=this.v*dt;const q=this.v*dt*worth(this.v,need)*(W?.pay??1);this.score+=q;this.runPts+=q;this.slides+=q}else if(d<.05&&this.slideRun){this.lastRun=[this.slideRun,this.runPts];this.slideRun=this.runPts=0}
     // edges: nothing holds the rider in. a warning shiver on the white line, and the first wheel in the gravel ends the ride
-    const e=C?C.beside(this):abs(this.u)-RHW-extra(this.s);if(e>-.28)this.hit=max(this.hit||0,.10+.5*(e+.28));if(e>.20&&(!this.air||all&&abs(this.u)>RUN.reach+3)&&!this.wing){this.tumble();if(C?.into&&this.fall)this.fall.rock={what:C.into};if(drop(this.s)>0)this.camera(dt);return}
+    const e=C?C.beside(this):abs(this.u)-RHW-extra(this.s);if(e>-.28)this.hit=max(this.hit||0,.10+.5*(e+.28));if(e>.20&&(!this.air||all&&(abs(this.u)>RUN.reach+3||C?.into&&C.into!=='over the rim'))&&!this.wing){this.tumble();if(C?.into&&this.fall)this.fall.rock={what:C.into};if(drop(this.s)>0)this.camera(dt);return}
     if(RUN.GATES&&this.s>RUN.GATE&&heads(this,dt))return;
     this.traffic.step(dt,this);if(!this.alone){this.rocks.step(dt,this);for(const h of this.rocks.hits)if(!h.told){h.told=1;if(!h.roll)this.events.push(['stone',h])}
       // a pebble rattles the board and costs a little speed, anything the size of a fist stops it dead

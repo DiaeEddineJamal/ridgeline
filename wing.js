@@ -94,7 +94,7 @@ export const wings=(g,dt,inp)=>{if(!RUN.SAILS)return;g.want_=inp.wing?ASK:max(0,
 // the rival shows a roll where there is room for it, one in two flights
 const show=(g,F)=>{if(F.shown||over(g)<9||(g.jumps+(g.salt||0))%2)return;F.shown=true;begin(g,'roll',g.u>0?-1:1)};
 // what comes out of how he flies: round and round, from side to side, back out of a stall
-const pillar=g=>(RUN.ARCHES||[]).some(c=>abs(c.at-g.s-8)<24);
+const pillar=g=>(RUN.ARCHES||[]).some(c=>c.w<30&&abs(c.at-g.s-8)<24);
 const round_=(g,F,inp,dt)=>{const h=over(g)-.5*max(0,-F.w-sinks_(g,g.v)-11),turns=inp.tuck&&!inp.pull&&abs(inp.steer||0)>.6&&F.open>.9&&!F.trick,H=F.helix;
   if(F.round){credit(g,'spiral','Spiral dive',h,.8+.25*F.round);F.round=0}
   if(H){const other=inp.steer*H.way<-.3;if(!turns||other||pillar(g)&&H.n)untwist(F,other);else again(F);return}

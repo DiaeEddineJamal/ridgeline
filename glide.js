@@ -2,7 +2,7 @@
 // The wing wants to fly along the slope below it and holds him off the ground near it. A dive makes it fast and steep, a pull turns speed into height until it is slow and sinks. Close to the ground it is quickest. The bank turns it.
 // after Thin Air by Hridya Agrawal (github.com/hridaya423/thinair), used with permission: fly(), thin() and their numbers (rider/flight.ts). Changed: it opens in its own time, holds back more air and is pulled on less near the ground (this course is steeper and narrower than theirs), and it keeps to the valley
 import {RUN,RHW,drop,extra,clamp,mix,sst,bed} from './world.js';
-import {lead} from './gates.js';
+import {lead} from './gates.js';import {laneAt,at as onLane} from './peak-ways.js';
 const {sin,cos,tan,abs,sign,min,max,sqrt,hypot,atan,atan2,asin,exp,PI}=Math;
 export const G=9.81;const OPEN=[.55,1.5],TRIM=22,LEAN=[1.95,1.1],FALL=[.025,.14,4,40],STALL=[10,17,-.6],DRAG=.0043,STORM=[33,47,1.2],THIN=[5,3.4,12,26];   // LEAN: how hard it turns at most, in g, and in a dive. FALL: how much steeper than the slope it sinks, low and high over it. THIN: under so many metres the ground pushes it on, how hard, and between which speeds that comes
 const ease=(x,to,r,dt)=>to+(x-to)*exp(-r*dt);
@@ -67,8 +67,8 @@ export const fly=(r,dt,inp,p)=>{const F=r.wing,h=max(0,over(r)-(r.under||0));F.a
   F.push=max(0,F.push-dt);V=max(6,V+(-G*sin(g)-hold*V*V-turned+O*thin(h,V)*THIN[1]*(F.skim?0:1-.65*dive*sst(1.5,5,F.near||0))+(F.push>0?4.5:0))*dt);
   g=clamp(g,-1.45,1.2);r.v=max(3,V*cos(g));F.w=V*sin(g);F.V=V;r.vu=r.v*sin(F.psi)};
 // ---------- whoever flies by himself: the rival, the rider behind the menu
-export const pilot=r=>{const F=r.wing,a=(RUN.ARCHES||[]).find(a=>a.at>r.s-2&&a.at-r.s<140),h=over(r),u=a?a.u:RUN.GATES?lead(r,1.3):0,to=atan2(u-r.u,max(12,r.v*(h<8?.55:.95))),land=!F.big&&F.age>2.6||F.big&&h<9&&!drop(r.s+30);
+export const pilot=r=>{const F=r.wing,a=(RUN.ARCHES||[]).find(a=>a.at>r.s-2&&a.at-r.s<140),h=over(r),u=a?a.u:RUN.GATES?lead(r,RUN.LANES?.85:1.3):0,to=atan2(u-r.u,max(12,r.v*(RUN.LANES&&!a?.85:h<8?.55:.95)))/* where lanes lead away to the side he looks no farther than he steers, or he swings out beside them */,land=!F.big&&F.age>2.6||F.big&&h<9&&!drop(r.s+30);
   // he steers for a place about a second ahead, pulls just before he touches down, and where the snow is flat again he goes down to it
   // in a bend he leans as far as the bend asks for before he corrects anything, or he would hang to the outside of it all the way
-  const bend=atan(r.path.at(r.s+r.v*.3).k*r.v*r.v/G)/mix(.46,1.1,sst(.4,5,h));
+  const x=r.s+r.v*.3,bend=atan((r.path.at(x).k+(RUN.LANES&&!a?onLane(laneAt(x,r.lane_||0),x,4):0))*r.v*r.v/G)/mix(.46,1.1,sst(.4,5,h));
   return{steer:clamp((to-(F.psi||0))*(h<8?3:1.7)+bend,-1,1),slide:false,pull:h<2.2&&F.w-(-r.path.at(r.s).g*r.v)<-3.5?.8:0,dive:land&&h>3?.35:0,tuck:false,side:1,to:0,line:u,need:0,free:true,sure:false}};
