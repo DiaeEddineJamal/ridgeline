@@ -2,7 +2,7 @@
 // So he stands in the snow and not on it: walls of his track, the bow in front of his board and drifts hide what lies behind them, and all of it is one shape, light and shade.
 // nets inside one another, each twice as coarse as the one within, whose corners slide onto those of the coarser one toward their rim, so that nothing opens and nothing jumps: after Thin Air by Hridya Agrawal (github.com/hridaya423/thinair), used with permission (src/world/terrain.ts, placed, surface, snowLift), and Losasso and Hoppe 2004. the look from above, the hole in the land and the walk of the shade are our own
 import {flights} from './flights.js';
-import {RUN} from './world.js';
+import {RUN,tiltAt} from './world.js';
 const {floor,round,abs,min,max,hypot,ceil}=Math,f1=x=>Number(x).toFixed(1);
 // Deep.off: test only, the land as it was
 // n: cells a side (a number that 32 divides), cell: metres of the finest, rings: how many nets, r: metres from its middle to where the land takes over again. more and smaller triangles cost less than what they cover: every one that is but two dots high is coloured twice
@@ -54,7 +54,7 @@ export class Deep{
     jobs.push(D.createRenderPipelineAsync({layout:pl(al),vertex:{module:am,entryPoint:'vs',buffers:vb},fragment:{module:am,entryPoint:'fs',targets:F.map(format=>({format}))},primitive:{topology:'triangle-list'},depthStencil:{format:'depth32float',depthCompare:'greater',depthWriteEnabled:true}}).then(p=>this.pA=p));
     jobs.push(D.createRenderPipelineAsync({layout:pl(bgl,gl),vertex:{module:wM,entryPoint:'vsDeep',buffers:[{arrayStride:8,attributes:[{shaderLocation:0,offset:0,format:'float32x2'}]}]},fragment:{module:wM,entryPoint:'fsDeep',targets:tg},primitive:{topology:'triangle-list'},depthStencil:ds()}).then(p=>this.p=p))}
   // where the nets lie in this picture. cur: what the game shows, c: its camera. gives how far the net reaches, 0: he is too high to see it
-  aim(cur,c){const{K,tracks}=this,w=tracks.W[0],s=cur.r.s,P=cur.fall?.P||cur.r.P,low=1-min(1,max(0,(c.c[2]-this.path.at(s).z+(RUN.drop?.(s)||0)-5)/6));this.on=!!(!Deep.off&&this.p&&this.pA&&tracks.on&&w.at[3]&&s>RUN.GATE-20&&low>0);if(!this.on)return 0;
+  aim(cur,c){const{K,tracks}=this,w=tracks.W[0],s=cur.r.s,P=cur.fall?.P||cur.r.P,low=1-min(1,max(0,(c.c[2]-this.path.at(s).z+(RUN.drop?.(s)||0)-(RUN.lay&&s>=RUN.GATE?RUN.lay(s,cur.r.u??0):0)-5)/6));this.on=!!(!Deep.off&&this.p&&this.pA&&tracks.on&&w.at[3]&&s>RUN.GATE-20&&low>0);if(!this.on)return 0;
     const F=c.F,l=hypot(F[0],F[1])||1,nets=this.nets=[];
     // the whole of it begins two and a half metres behind the eye. whoever is looked at from farther off has it round himself
     const far=hypot(P[0]-c.c[0],P[1]-c.c[1])>K.r*1.5,go=far?0:K.r-2.5,x0=(far?P[0]:c.c[0])+F[0]/l*go,y0=(far?P[1]:c.c[1])+F[1]/l*go;this.mid=[x0,y0];
@@ -63,7 +63,7 @@ export class Deep{
     for(let i=K.rings-1;i>=0;i--){const cell=K.cell*2**i,up=nets[i+1],step=cell*2*(up?BLOCK:1),half=cell*K.n/2;let m=i===K.rings-1?[x0,y0]:near;if(up){const o=up.cell*K.n/2-half-up.cell*BLOCK;m=[0,1].map(k=>min(up.m[k]+o,max(up.m[k]-o,m[k])))}
       nets[i]={cell,m:up?[0,1].map(k=>up.m[k]+round((m[k]-up.m[k])/step)*step):m.map(v=>round(v/step)*step)}}
     this.F=[F[0]/l,F[1]/l,F[2],c.c[0],c.c[1],c.fov,max(0,c.c[2]-this.path.at(s).z+(RUN.drop?.(s)||0))+.5];const a=this.at;// the land comes in pieces: those he is on, and what lies round all of them. when one more has arrived it is looked at again
-    const L=this.land().filter(w=>w.to===undefined||w.from<s+45&&w.to>s-45),had=this.lands;this.lands=L;this.fresh=!had||had.length!==L.length||L.some((w,i)=>w!==had[i])||hypot(a[0]-x0,a[1]-y0)>MARGIN*.5||!a[3]||abs(a[2]-P[2])>120;if(this.fresh){this.at=[x0,y0,P[2],this.wide];const p=this.path.at(s);this.rise=[P[0],P[1],-p.g*Math.sin(p.h||0),-p.g*Math.cos(p.h||0),p.z-(RUN.drop?.(s)||0),0,0,0]}
+    const L=this.land().filter(w=>w.to===undefined||w.from<s+45&&w.to>s-45),had=this.lands;this.lands=L;this.fresh=!had||had.length!==L.length||L.some((w,i)=>w!==had[i])||hypot(a[0]-x0,a[1]-y0)>MARGIN*.5||!a[3]||abs(a[2]-P[2])>120;if(this.fresh){this.at=[x0,y0,P[2],this.wide];const p=this.path.at(s),all=RUN.lay&&s>=RUN.GATE,u=cur.r.u??0,[a,b]=all?tiltAt(p,s,u):[-p.g,0],S=Math.sin(p.h||0),C=Math.cos(p.h||0);this.rise=[P[0],P[1],a*S+b*C,a*C-b*S,p.z-(RUN.drop?.(s)||0)+(all?RUN.lay(s,u):0),0,0,0]}
     this.low=low;return K.r}
   // what the shaders have to know of it: put into the numbers of the picture (at: where F.free lies in them)
   tell(cur,c,f,at){const r=this.aim(cur,c);if(!r)return;f[at+3]=1+r;f[at+14]=this.mid[0];f[at+15]=this.mid[1]}

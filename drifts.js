@@ -1,7 +1,7 @@
 // How the snow itself lies, before anybody rides in it: wind drifts with a soft and a steep side, the plates and balls that have rolled down from the banks, small ripples. It is worked out once on the card into a sheet that joins at its rims, and laid along the course into the pictures of the tracks (tracks.js), under every track.
 // So it is one thing for everybody: shape near the rider (deep.js), light and shade as far as those pictures reach, and a board presses it flat where it passes.
 // that open snow is broad swells (130 and 41 m), sharp ridges and lumps with their own shade: after Thin Air by Hridya Agrawal (github.com/hridaya423/thinair), used with permission: src/world/terrain.ts (swell, relief, lumps), crust.ts. the shapes, how they are kept and laid are our own
-export const TILE=24.576,REACH=46,PIECE=4;   // metres a sheet is wide, how far to each side of the course it is laid, metres of the course in one piece
+export const TILE=24.576,REACH=196,PIECE=4;   // metres a sheet is wide, how far to each side of the course it is laid, metres of the course in one piece
 const HASH=/*wgsl*/`
 fn hsh(p:vec2f,n:vec2f)->vec3f{let q=p-floor(p/n)*n;return fract(sin(vec3f(dot(q,vec2f(127.1,311.7)),dot(q,vec2f(269.5,183.3)),dot(q,vec2f(113.5,271.9))))*43758.5453);}
 // smooth, -0.5 to 0.5, the same on both rims
@@ -26,10 +26,10 @@ const WD=vec2f(.829,.559);const WS=vec2f(-.559,.829);
 struct LO{@builtin(position) p:vec4f,@location(0) w:vec2f,@location(1) su:vec2f,@location(2) half:f32};
 @vertex fn vs(@builtin(vertex_index) i:u32,@location(0) a:vec4f,@location(1) b:vec4f,@location(2) h:vec4f)->LO{let k=i%6u;let x=f32((0x32u>>k)&1u);let y=f32((0x2cu>>k)&1u);let u=(f32(i/6u)+x)/6.*${2*REACH}.-${REACH}.;let c=mix(a,b,y);let w=c.xy+vec2f(cos(c.z),-sin(c.z))*u;var o:LO;o.p=onto(w);o.w=w;o.su=vec2f(c.w,u);o.half=mix(h.x,h.y,y);return o;}
 fn lay(l:i32,p:vec2f,size:f32,o:f32)->vec3f{let c=vec2f(dot(p,WD),dot(p,WS));let t=textureSampleLevel(rel,s,c/size+o,l,max(log2(q.w.w/size*f32(textureDimensions(rel).x)),0.)).xyz;return vec3f(WD*t.x+WS*t.y,t.z*size/${TILE});}
-@fragment fn fs(o:LO)->@location(0) vec4f{let p=o.w;let ins=o.half-abs(o.su.y);let r=uneven(p/5.3)+uneven(p/1.7)*.45;let K=kind_(o.su,max(q.w.w,.3));let lose=smoothstep(.2,.8,K.y);let ice=smoothstep(.2,.6,K.x);
+@fragment fn fs(o:LO)->@location(0) vec4f{let p=o.w;let ins=lanes_(o.su,.5).z;let r=uneven(p/5.3)+uneven(p/1.7)*.45;let K=kind_(o.su,max(q.w.w,.3));let lose=smoothstep(.2,.8,K.y);let ice=smoothstep(.2,.6,K.x);
  let by=smoothstep(.5,-1.3,ins+r*1.4);let part=smoothstep(-.18,.26,uneven(p/27.)+uneven(p/9.)*.4);
  // drifts: beside the piste as the wind left them, lower in loose snow on it, and hardly any where the machine has been. two sizes over one another, so that no eye finds the sheet again
- let much=max(by*(1.05+.65*smoothstep(-2.,-9.,ins)),max(lose*.72,.085*(1.-ice)))*smoothstep(${REACH}.,${REACH-9}.,abs(o.su.y));let e=lay(0,vec2f(p.y,-p.x),${TILE*1.618},.37);let d=lay(0,p,${TILE},0.)*mix(1.,.45,part)+vec3f(-e.y,e.x,e.z)*mix(.22,.80,part);
+ let much=max(by*(1.05+.65*smoothstep(-2.,-9.,ins))*(1.-.62*smoothstep(-13.,-38.,ins))/* far out one sees whole slopes of it at once from the air, and their edges ran together into a maze */,max(lose*.72,.085*(1.-ice)))*smoothstep(${REACH}.,${REACH-9}.,abs(o.su.y));let e=lay(0,vec2f(p.y,-p.x),${TILE*1.618},.37);let d=lay(0,p,${TILE},0.)*mix(1.,.45,part)+vec3f(-e.y,e.x,e.z)*mix(.22,.80,part);
  // what has rolled down lies at the foot of the banks, in heaps, and hardly any of it elsewhere: strewn evenly over the piste it looked like gravel
  let foot=exp(-pow((ins+2.0+r*2.2)/1.7,2.))*smoothstep(-.12,.22,uneven(o.su/vec2f(11.,300.)+3.)+uneven(p/3.1)*.3);let few=max(foot*.45,by*.10*smoothstep(.20,.40,uneven(p/6.1+9.)))*(1.-ice);let c=lay(1,p,${TILE},.11);
  return vec4f(d*much+c*few,0.);}`;

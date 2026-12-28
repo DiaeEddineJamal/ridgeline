@@ -1,11 +1,10 @@
 // Rock, woods and far hills of the snow course: what fsSnow (snow.js) draws where no snow can lie. Limestone in beds at several sizes, snow on every ledge, woods as a colour where no trees stand any more, and the shade of trees, houses and mountains out of two maps, so that it reaches as far as one can see.
 // after our own study of the far land (render.mjs, ground). how rock breaks through by steepness, bed and rib, and the scan laid on at several sizes: after Thin Air by Hridya Agrawal (github.com/hridaya423/thinair), used with permission (src/world/far.ts)
-// what a point of the land carries (o.a): metre of the course, metres across, what it is (5 snow, 5.2 deep snow, 5.4 cliffs, 6 land far off), metres inside the piste
+// what a point of the land carries (o.a): metre of the course, metres across, what it is (5 snow, 5.2 deep snow, 5.4 cliffs, there the second is how many metres below its edge, 6 land far off), metres inside the piste
 // MAPS go behind the sheets of the snow in tGN, before the last two, which tracks.js counts from the end:  SNOW:[...SHEETS,...MAPS,'snow_piste.jpg','snow_trodden.jpg']
 //   map_near  0 to 3, one after the other to the north: 2 km of the course each, a metre a dot, each a little wider than its square so that they overlap. red: how much of the sun falls on the snow, green: how much sky it sees past what stands near by, blue: how much of it lies under boughs
 //   map_far   10 km, five metres a dot. red, green: which way the land faces, blue: sun.   map_wood  the same. red: woods, green: rock laid bare by the wind
-import {GATE,P_,FLIGHTS} from './peak-mount.js';
-import {Path} from './world.js';
+import {GATE,P_} from './peak-mount.js';
 export const NT=4,MAPS=[...Array.from({length:NT},(_,i)=>`map_near${i}.jpg`),'map_far.jpg','map_wood.jpg'];
 export const NEAR=[-684-32,-200-32,2112],FAR=[300-5120,3400-5120,10240];   // where they begin, how wide they are (build/peak/light.mjs)
 const f=(v,n=1)=>v.toFixed(n);
@@ -21,7 +20,7 @@ fn lightOf(o:VO,px:f32)->VO{var q=o;if(o.a.z<5.3){let m=mapN(o.w.xy,px);q.l=vec4
 fn lay_(l:i32,uv:vec2f,a:vec2f,b:vec2f)->vec4f{let c=gd(l,uv,a,b);return vec4f(c,lum3(c));}
 // which: 0 looks along y, 1 along x. a face takes one of the two, dot by dot, where it stands between them: that costs half of blending both
 fn rockAt(P:vec3f,G:vec3f,V:vec3f,kind:f32,d:f32,px:f32,j:f32,X:vec3f,Y:vec3f)->Rock{var o:Rock;o.n=G;o.ao=1.;o.k=0.;let far=kind>5.7;let fl=max(length(G.xy),1e-4);let sl=fl/max(G.z,.04);let start=select(select(.52,.70,kind<5.3),.44,far);if(sl<start*.86){return o;}
- let n1=textureSampleLevel(tGN,sW,P.xy/173.+.13,SNOW_+4,max(log2(px*6.),0.)).rg*2.-1.;let n2=textureSampleLevel(tGN,sW,(P.xy+P.z*vec2f(.31,.17))/41.+.57,SNOW_+4,max(log2(px*25.),0.)).rg*2.-1.;
+ let n1=textureSampleLevel(tGN,sW,P.xy/173.+.13,SNOW_+4,max(log2(px*6.),4.6)).rg*2.-1.;/* never finer than some four metres: it shifts the layers by metres, and small grains in it would stir a rock that is near into marble */let n2=textureSampleLevel(tGN,sW,(P.xy+P.z*vec2f(.31,.17))/41.+.57,SNOW_+4,max(log2(px*25.),0.)).rg*2.-1.;
  let ew=smoothstep(-.25,.25,(abs(G.x)-abs(G.y))/fl);let s=step(j*.98+.01,ew);let hor=mix(P.x,P.y,s)+5.*n1.x;let q=-(P.z+.055*P.x-.035*P.y+4.*n1.y);let ha=mix(X.x,X.y,s);let hb=mix(Y.x,Y.y,s);let qa=-(X.z+.055*X.x-.035*X.y);let qb=-(Y.z+.055*Y.x-.035*Y.y);
  let uv=vec2f(hor,q);let a=vec2f(ha,qa);let b=vec2f(hb,qb);
  // the same scan at ever smaller sizes, as far as a dot can show them. each is divided by its own middle, so that they can be multiplied
@@ -46,7 +45,7 @@ fn landAt(o:VO,P:vec3f,G:vec3f,V:vec3f,d:f32,px:f32,j:f32,bl:f32,uw:vec3f,X:vec3
  // a bank beside the piste is snow through and through, however steep: only here and there the slope looks out below it
  if(o.a.z<5.3&&o.a.w>-18.&&r.k>0.){let m=nz_(P.xy,19.,.63,X.xy,Y.xy);r.k*=max(smoothstep(-8.,-17.,o.a.w),smoothstep(.62,.74,m.r)*smoothstep(-2.2,-4.5,o.a.w));}
  // the first metre of a cliff is the thickness of the snow that lies on it
- if(o.a.z>5.3&&o.a.z<5.7&&r.k>0.){r.k*=smoothstep(.75,1.5,edge_(P)+.35*nz_(P.xy,3.1,.2,X.xy,Y.xy).r);}
+ if(o.a.z>5.3&&o.a.z<5.7&&r.k>0.){r.k*=smoothstep(.75,1.5,o.a.y+.35*nz_(P.xy,3.1,.2,X.xy,Y.xy).r);}
  if(r.k<.995){q=snowAt(P,G,V,o.a.xy,o.a.w,sat((o.a.z-5.)*5.),d,j,bl,uw,X.xy/F.cF.w,Y.xy/F.cF.w);}
  if(r.k>.003){let k=r.k;let A=r.alb;if(k>=.995){q.alb=A;q.n=r.n;q.soft=r.n;q.rough=.9;q.open=r.ao;q.sun=1.;q.glint=vec3f(0.);}else{q.alb=mix(q.alb,A,k);q.n=normalize(mix(q.n,r.n,k));q.soft=normalize(mix(q.soft,r.n,k));q.rough=mix(q.rough,.9,k);q.open=mix(q.open,r.ao,k);q.sun=mix(q.sun,1.,k);q.glint*=1.-k;}}
  var w=0.;if(o.a.z>5.7){let m=mapF(P.xy,2,px*mix(1.,4.5,smoothstep(1.2,5.,px)));w=m.x*m.w;/* looked at from the side a dot is much longer than wide, and gaps of twenty metres run together */if(m.w<1.){let e_=max(length(X.xy),length(Y.xy))+6.;let h=nz_(P.xy,1900.,.3,vec2f(e_*2.,0.),vec2f(0.,e_*2.)).rg+(nz_(P.xy,730.,.71,vec2f(e_,0.),vec2f(0.,e_)).gr-.5)*.55;w=max(w,(1.-m.w)*smoothstep(700.,250.,P.z+(h.x-.5)*700.)*smoothstep(.27,.74,h.y+.1)*smoothstep(.62,.78,G.z));}}
@@ -70,9 +69,8 @@ fn tar_(q0:Snow,P:vec3f,G:vec3f,su:vec2f,d:f32,ga:vec2f,gb:vec2f)->Snow{var q=q0
 `;
 // puts it into the text that snowed() has made.   shaders:(l,s)=>rocky(l,snowed(l,...))
 // how far P lies below the edge of a cliff, metres, 9 where there is none
-const edges=()=>{const p=new Path();return `fn edge_(P:vec3f)->f32{var o=9.;${FLIGHTS.map(q=>p.at(q.lip)).map(q=>`{let d=${f(q.z,2)}-P.z;if(d>-.5&&d<3.&&abs(dot(P.xy-vec2f(${f(q.x,2)},${f(q.y,2)}),vec2f(${f(Math.sin(q.h),4)},${f(Math.cos(q.h),4)})))<4.){o=min(o,max(d,0.));}}`).join('')}return o;}\n`};
 export const rocky=(l,s)=>{if(l!=='world')return s;const swap=(a,b)=>{const n=s.split(a).length-1;if(n!==1)throw new Error('rocky: '+n+' times in the shaders: '+a);s=s.replace(a,()=>b)};
-  swap('// the land of a snow run. o.a:',edges()+ROCK+TAR+'// the land of a snow run. o.a:');
+  swap('// the land of a snow run. o.a:',ROCK+TAR+'// the land of a snow run. o.a:');
   swap('*smoothstep(420.,240.,d)*F.free[3].y;',`*smoothstep(420.,240.,d)*F.free[3].y*.6*smoothstep(${f(P_.glacier+380)},${f(P_.forest+200)},o.a.x)*(1.-smoothstep(${f(P_.gorge-30)},${f(P_.gorge+30)},o.a.x)*(1.-smoothstep(${f(P_.flight2-60)},${f(P_.flight2)},o.a.x)));`);   // no grass looks out of the snow above the trees, nor in the gorge
   swap('let w=drifting(P.xy,V,G,d,ga,gb)*.4;','if(o.a.z<5.3){q=tar_(q,P,G,o.a.xy,d,ga,gb);}let w=drifting(P.xy,V,G,d,ga,gb)*.4;');
   swap("@fragment fn fsSnow(o:VO)->FO{let P=o.w;let V=normalize(F.cam.xyz-P);let G=normalize(o.n);near_(o.a.x*.05,.5);let d=distance(F.cam.xyz,P);let X=dpdx(P.xy);let Y=dpdy(P.xy);","@fragment fn fsSnow(o_:VO)->FO{let P=o_.w;let V=normalize(F.cam.xyz-P);near_(o_.a.x*.05,.5);let d=distance(F.cam.xyz,P);let X=dpdx(P.xy);let Y=dpdy(P.xy);let Zd=vec2f(dpdx(P.z),dpdy(P.z));let px_=max(length(X),length(Y))*.7*F.cF.w;let o=lightOf(o_,px_);let G=faceOf(o_,px_);");

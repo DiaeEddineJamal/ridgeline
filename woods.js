@@ -1,7 +1,7 @@
 // Which plants and stones a picture shows, and in which of their shapes: by how far each really is from the camera, not by how far along the road it stands. Where one shape gives way to the next, or a thing comes into reach, both are there over a stretch of the way and dissolve into each other dot by dot (faded in air.js), so nothing ever appears or vanishes at once.
 // used by runs with RUN.WOODS. the last byte of a thing's fifth number tells how much of it is there: 128 all of it, 1 to 120 coming in, 136 to 249 going out
 // everything is chosen afresh for every picture, nothing is carried over from the last one. what makes that cheap is what is never looked at: a kind on a stretch has a ball round all of it, then one round each patch, and only in patches that the edge of the picture or a change of shapes runs through are things gone through one by one
-const {hypot,min,max,floor,ceil}=Math,WIDE=58,BAND=.16,CELL=48;export const STEP=8,HEAP=16;
+const {hypot,min,max,floor,ceil}=Math,WIDE=175,BAND=.16,CELL=48;export const STEP=8,HEAP=16;
 // 0: a ball is out of the picture, 1: partly in it, 2: all of it
 export const whole=(P,x,y,z,r)=>{let k=2;for(let i=0;i<20;i+=4){const d=P[i]*x+P[i+1]*y+P[i+2]*z+P[i+3];if(d<-r)return 0;if(d<r)k=1}return k};
 export class Woods{

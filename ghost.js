@@ -28,7 +28,8 @@ export class Ghost{
   // k: what was kept. who and wear: whom he rode as then
   constructor(g,k){this.g=g;this.l=readTape(k);this.i=0;this.end=k?.t||0;if(this.l)this.f=new Friend(g,AT,{id:-1,name:'',who:k.who||'me',wear:k.wear,v:4},this.l[0].u)}
   get on(){return!!this.l}
-  begin(){this.i=0;const q=this.l[0];this.f.put(q.s,q.v,q.u);this.f.time=0}
+  // t: he joins a ride that is under way for so long already, on the way the player has just taken (routes.js)
+  begin(t=0){this.i=0;const q=t>0?at(this.l,t).q:this.l[0];this.f.put(q.s,q.v,q.u);this.f.time=t}
   // the same second of its ride as the player's
   step(dt,t){const l=this.l,f=this.f;this.over=t>l.at(-1).t;if(t<=0||this.over)return;const{i,q}=at(l,t,this.i);this.i=i;f.q=q;f.step(dt,t);const r=f.r;
     // held as high over the line as he was then, or he would come down somewhere else
