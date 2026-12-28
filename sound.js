@@ -64,13 +64,13 @@ async function load(k,o){
   return[k,{b:out,at:Math.max(0,at),len:n/sr}]}
 
 export class Sound{
-  constructor(){this.a=null;this.off=false;this.syn=null;this.rec=null;this.on=false;this.wait=null;
+  constructor(){this.a=null;this.off=false;this.vol=1;this.syn=null;this.rec=null;this.on=false;this.wait=null;
     // files are fetched and decoded before the first key, so that nothing arrives late in a clip. makes no sound
     this.ready=Promise.all(Object.entries(FILES).map(([k,o])=>load(k,o).catch(e=>{if(o.need)throw e;return null}))).then(l=>{this.rec=Object.fromEntries(l.filter(Boolean));if(this.a)this.swap()},()=>{this.rec=null})}
   get mode(){return this.on?'recordings':this.syn?'synthetic':'silent'}
   wake(){if(this.a){if(this.a.state!=='running'&&!this.still)this.a.resume();return}const C=window.AudioContext||window.webkitAudioContext;if(!C)return;const a=this.a=new C();
     this.master=a.createGain();this.master.connect(a.destination);
-    if(this.rec){this.master.gain.value=0;this.master.gain.setTargetAtTime(this.off?0:1,a.currentTime,.25);this.build()}else{this.master.gain.value=this.off?0:1;this.syn=new Synth();this.syn.wake(a,this.master)}}
+    if(this.rec){this.master.gain.value=0;this.master.gain.setTargetAtTime(this.loud,a.currentTime,.25);this.build()}else{this.master.gain.value=this.loud;this.syn=new Synth();this.syn.wake(a,this.master)}}
   // the recordings came after the first key: change over from the noise
   swap(){this.build();const s=this.syn;if(s){s.out.gain.setTargetAtTime(0,this.a.currentTime,.12);setTimeout(()=>{s.stop();this.syn=null},900)}}
   build(){const a=this.a,R=this.rec,G=v=>{const g=a.createGain();g.gain.value=v;return g},F=(type,f,q=.7)=>{const b=a.createBiquadFilter();b.type=type;b.frequency.value=f;b.Q.value=q;return b},line=(...x)=>{for(let i=0;i<x.length-1;i++)x[i].connect(x[i+1])};
@@ -96,7 +96,10 @@ export class Sound{
   rest(on){this.held=on;this.hush()}
   leave(on){this.away=on;this.hush()}
   get still(){return !!(this.held||this.away)}
-  level(s){this.master?.gain.setTargetAtTime(this.off||this.still?0:1,this.a.currentTime,s)}
+  // vol: how loud the player wants it, 0 to 1. an ear hears half as loud where a good deal less than half is left
+  get loud(){return this.off?0:this.vol**1.7}
+  volume(v){this.vol=v;if(this.a)this.level(.05)}
+  level(s){this.master?.gain.setTargetAtTime(this.still?0:this.loud,this.a.currentTime,s)}
   hush(){const a=this.a;clearTimeout(this.nap);if(!a)return;if(!this.still)a.resume();this.level(this.still?.02:.07);if(this.still)this.nap=setTimeout(()=>this.still&&a.suspend(),130)}
   mute(){this.off=!this.off;if(this.a)this.level(.08)}
   shot(k,to,vol,rate=1,pan=0,from=0,wait=0){const a=this.a,s=a.createBufferSource(),g=this.G(vol),p=a.createStereoPanner();s.buffer=this.rec[k].b;s.playbackRate.value=rate;p.pan.value=clamp(pan,-1,1);this.line(s,g,p,to);s.start(a.currentTime+wait,from);return{s,g:g.gain,p:p.pan,r:s.playbackRate}}
