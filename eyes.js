@@ -3,7 +3,7 @@
 // How he looks (the lens by speed, how much the horizon tips with him, the springs for load, landing, take-off and speed, the look into the turn) after Thin Air by Hridya Agrawal (github.com/hridaya423/thinair), used with permission. Our lens is narrower, and it shakes less
 import {RUN,clamp,mix,sst,cross,nrm,add,mul,dot,drop} from './world.js';
 import {tillLip} from './flights.js';
-import {spin,spun,calmed} from './wing.js';
+import {spin,spun,calmed,WAIT} from './wing.js';
 import {Near} from './near.js';
 import {tell,shot,falling} from './film.js';
 const {sin,cos,atan,atan2,asin,tan,tanh,max,min,abs,exp,PI}=Math,TAU=2*PI;
@@ -21,7 +21,8 @@ const there=g=>!!RUN.GATE&&!g.crash&&!g.done&&(g.s>RUN.GATE||!!g.air?.big&&g.s>R
 // the camera behind him begins sooner, on the way up to the first jump onto the snow, and stays with him over the finish
 const behind=g=>!!RUN.GATE&&!g.crash&&g.s>RUN.GATE-45;
 // is he flying? also while he has let go of the wing in the air, for it opens again before the ground
-const flying=g=>!!g.wing||!!g.air?.free||g.kite?.t<STAY||!g.air&&g.v>6&&tillLip(g.s,g.v)>-SOON;
+// but over an edge by hand he falls first (wing.js, falls_): the way in begins there, and whoever does his tricks all the way down is seen from behind, as in any jump
+const flying=g=>!!g.wing||!!g.air?.free&&!g.air.own||g.kite?.t<STAY||!g.air&&g.v>6&&!g.byHand&&tillLip(g.s,g.v)>-SOON;
 // how far in, 0 to 1. g: the ride. was: the same a moment ago, nothing after a cut: then it is there at once
 export const want=(g,was,dt)=>{const fly=there(g)&&flying(g);if(!g.alone){if(!fly&&!g.crash)VIEW.turned=false;if(VIEW.off)VIEW.again=false}const on=fly&&VIEW.k!=='near'?!VIEW.turned:VIEW.k==='eyes'&&!VIEW.off&&!g.crash&&!g.done&&g.time>(VIEW.again?-1:FIRST);if(on&&was>=1&&VIEW.k==='eyes'&&!g.alone)VIEW.again=true;return was===undefined?+on:clamp(was+(on?dt/IN:-dt/(g.crash?FELL:OUT)),0,1)};
 // and how much of the camera close behind him there is. it is worked out all the time on snow, so that nothing jumps when C is pressed
@@ -37,7 +38,7 @@ const behind_=A=>A.hold.arm===1&&A.hold.at[0]<1;
 // with the wheels thrown across, on a road: his legs and the board that slides sideways under him. low is large there: he still has to see where the road goes
 const sees=g=>{const A=g.air,n=A?.turn;if(!A&&!g.wing&&!RUN.GATE&&g.slideW>.02)return{of:2,w:sst(.05,.75,g.slideW),low:.02,side:1.0};if(!A||g.wing)return null;const late=sst(.10,.35,A.left??1);if(A.grab&&A.hold?.w>0)return behind_(A)?null:{of:A.hold.arm,w:A.hold.w*late,low:.26,side:.95};if(n?.q.kind==='board'){const p=n.p/n.n;return{of:2,w:sst(.02,.20,p)*(1-sst(.74,.96,p)),low:.34,side:.55}}if(n&&A.fold>0&&n.q.fold>.6)return{of:3,w:sst(.10,.50,A.fold)*late,...(n.q.axis[0]<0?{low:.26,side:.82}:{low:.12,side:.92})};return null};
 // what the ride tells about it, for the picture. h, z: which way he goes, over the ground and up. bank: how far he leans, the one spring of the ride (lean.js). load: how heavy he is, 1 standing still. up: how fast he rises, m/s
-export const gaze=g=>{const F=g.wing,snow=!!RUN.GATE,w=g.cam.eye||0,near=g.cam.near||0,own=shot(g);if(!w&&!near)return own?{w:0,near:0,shot:own}:null;const p=g.path.at(g.s),v=max(g.v,1),all_=RUN.lay&&g.s>RUN.GATE,up=F?F.w:all_?g.air?g.vz??0:g.rise??-falling(g,0)*v:(g.vy||0)-p.g*v*cos(g.slip),to=snow?tillLip(g.s,g.v):-9,t=F?F.t:to>-.7?to:9,off=g.kite?g.kite.t:g.shed?g.shed.t:9,low=F&&t>2.5?1-sst(1,9,g.y+drop(g.s)):0,air=!!g.air||!!F,body=F?null:g.air?.body;
+export const gaze=g=>{const F=g.wing,snow=!!RUN.GATE,w=g.cam.eye||0,near=g.cam.near||0,own=shot(g);if(!w&&!near)return own?{w:0,near:0,shot:own}:null;const p=g.path.at(g.s),v=max(g.v,1),all_=RUN.lay&&g.s>RUN.GATE,up=F?F.w:all_?g.air?g.vz??0:g.rise??-falling(g,0)*v:(g.vy||0)-p.g*v*cos(g.slip),to=snow&&!g.byHand?tillLip(g.s,g.v):-9,t=F?F.t:g.air?.edge&&!g.air.own?Math.min(0,g.air.t-g.air.since-WAIT):to>-.7?to:9,off=g.kite?g.kite.t:g.shed?g.shed.t:9,low=F&&t>2.5?1-sst(1,9,g.y+drop(g.s)):0,air=!!g.air||!!F,body=F?null:g.air?.body;
   const load=F?F.load??1:air?.1:clamp(1-(all_?falling(g,1.5)-falling(g,-1.5):g.path.at(g.s+1.5).g-g.path.at(g.s-1.5).g)/3*v*v/9.81+.8*abs(g.lean),0,3);
   return{shot:own,film:snow?tell(g):null,w:sst(0,1,w),near:sst(0,1,near),h:p.h+g.slip+(snow?0:.7*atan(g.vu/max(v,5))),z:atan2(up,v),up,air,bank:F?F.bank:g.lean,load,v:g.v,tuck:g.tuck||0,over:g.edge?.over||0,aside:g.edge?clamp(g.edge.aside(g),-1,1):0,k:g.path.at(g.s+v*.7).k,ahead:snow?0:clamp(near_(g.path.at(g.s+clamp(v*.95,8,30)).h-p.h),-.8,.8),down:down(g),sees:sees(g),slid:snow||g.air||g.wing?0:sst(.05,.75,g.slideW||0),hand:(g.moves?.clip?-1:1)*(.20*(g.slideW||0)+.60*reach(g)),wing:F?sst(.3,1.6,F.t):1-sst(0,.8,off),strain:g.strain||0,
     flip:spin(g),nod:F?.quick?mix(-.16,-.34,sst(0,.6,F.age))+.05*F.brake-.13*F.dive+.12*low:(F||t<0?along(LOOK,t)+(F?(.05*F.brake-.13*F.dive)*sst(2,3,t)+.14*low:0):0),set:F?1:sst(-.7,-.1,t<0?t:-9),hit:g.cam.hit||0,t,body:body&&body.a?[body.axis,body.a]:null,flat:body&&body.a?g.root():null}};

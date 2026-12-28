@@ -44,9 +44,12 @@ export const can=g=>!!RUN.SAILS&&g.s>RUN.GATE&&!!g.air&&!g.wing&&!g.crash&&!g.do
 const swings=g=>{const b=g.air?.body;return!!b&&cos(b.a)<.85||!!g.air?.board&&g.air.board.w>.1};
 // out of the air, or from the edge of a cliff (big). what he has done in the jump goes along into the same chain
 export const open=(g,big=false)=>{const p=g.path.at(g.s),was=g.turned(),r=g.root(),A=g.air,F=start(g.v,RUN.lay?g.air?g.vz??g.vy-p.g*g.v:max(g.rise??-9,-p.g*g.v-3):g.vy-p.g*g.v,0,!big);if(A){const K=A.kept,l=A.land();if(K){F.names=K.names;F.pts=K.pts;F.count=K.count;F.chain=K.chain;F.last=K.last;F.same=K.same;F.lifts=K.lifts;F.old=K.age+(K.old||0)}if(l.names.length){F.names.push(...l.names.map(n=>[n,1]));F.pts+=l.pts;F.count+=l.names.length;F.chain=(F.chain||0)+1;F.last=''}}
-  F.was={f:was.f,up:was.up,d:sub(was.P,r.P)};F.big=big||!!flightAt(g.s);F.s0=g.s;g.wing=F;g.air=null;g.vz=undefined;g.kite=null;g.held=g.flick=g.down=0;g.moves.tight=0;g.want_=0;if(big)g.jumps++;if(!g.alone)g.events.push(...(big?[['jump',true],['gate','wing']]:[['stunt','open']]))};
+  F.was={f:was.f,up:was.up,d:sub(was.P,r.P)};F.big=big||!!flightAt(g.s);F.s0=g.s;g.wing=F;g.air=null;g.vz=undefined;g.kite=null;g.held=g.flick=g.down=0;g.moves.tight=0;g.want_=0;if(big&&!A?.edge)g.jumps++;if(!g.alone)g.events.push(...(big?[...(A?.edge?[]:[['jump',true]]),['gate','wing']]:[['stunt','open']]))};
 // lets go of it in the air: from there on it is a jump again, with all that belongs to one
 const let_go=g=>{const F=g.wing;const z=g.path.at(g.s).z+lay_(g)+g.y;g.drop_();const A=g.air=new Jump(1,true,(g.jumps++*1.93)%6.28);A.list=SNOW;A.free=true;A.vx=g.v;A.room=0;A.kept=F;if(RUN.lay)g.vz=F.w;A.from={z,v:g.v,V:hypot(g.v,F.w)};g.edge=null;const f=g.fore=foresee(g,A);A.left=A.T=max(.05,f.t-(f.how>1?f.need:0));if(!g.alone)g.events.push(['stunt','off'])};
+// over the edge of a cliff whoever rides by hand falls first, and has all his tricks. does he ask for one, the fall is his (own): one after the other, for as long as he likes, and the wing comes when he calls it or in the last moment, where he would not stand the landing. does he nothing, it opens after WAIT seconds
+export const WAIT=.7;
+export const falls_=g=>{const A=g.air||new Jump(1,true,(g.jumps++*1.93)%6.28),w=RUN.lay?g.air?g.vz??g.vy+climb(g):g.rise??climb(g):0;if(!g.air)g.events.push(['jump',true]);g.air=A;A.list=SNOW;A.big=A.free=A.edge=true;A.auto=false;A.own=!!(A.turn||A.grab||A.next||A.done.length);A.since=A.t;A.vx=g.v;A.room=0;A.kept=null;if(RUN.lay)g.vz=w;A.from={z:g.path.at(g.s).z+lay_(g)+g.y,v:g.v,V:hypot(g.v,w)};g.edge=null;const f=g.fore=foresee(g,A);A.left=max(.05,f.t-(f.how>1?f.need:0));A.T=A.t+A.left};
 // where the whole mountain is ground (peak-ride.js): how high it lies there over the line, and how fast it sinks away under him along his way, m/s. go: how fast he goes along the line
 const lay_=r=>RUN.lay?bed(r.s,r.u):0,sinks_=(r,go)=>RUN.lay&&r.s>=RUN.GATE?-climb(r):q_(r)*go;
 // ---------- the free fall. it pulls at him as it does in the world, and the air holds him back the more the faster he falls: least folded up (up), most with arms and legs spread out (space). turning over and a hand at the board make him small as well
@@ -68,22 +71,24 @@ export const paid=(g,dt)=>{const q=g.rush;if(!q)return;if(q.loss!==undefined){co
   if(g.edge?.skid>.3)return;const want=q.v+q.x*sst(0,q.in,t+dt)-1.1*max(0,t-q.in);if(g.v<want)g.v=min(want,g.v+(t<q.in+.1?22:6.5*(1-sst(1.4,q.for,t)))*dt)};
 // down out of a jump or a free fall, without the wing. l: what tricks.js says of it (land)
 export const landed=(g,A,l)=>{if(!g.ski||!(A.big||A.free))return l;const p=g.path.at(g.s),G=sinks_(g,g.v)/max(g.v,3),w=RUN.lay?g.vz??g.vy+climb(g,p):g.vy-p.g*g.v,T=RUN.lay&&tiltAt(p,g.s,g.u),hard=max(0,-w-G*g.v)/(T?sqrt(1+T[0]*T[0]+T[1]*T[1]):hypot(1,G));
-  if(A.free){const tidy=!l.how,K=A.kept,q=A.from;l.how=max(l.how,stands(hard,g.s,g.u));if(l.how<2){const[word,much]=flight(K);l.names=[...word,...K.names.map(times),...l.names,...(A.t>1.1?['Free fall']:[])];l.pts=round((much+(l.pts*(tidy&&l.how?.5:1)+(K.pts+(A.t>1.1?120*min(5,A.t):0))*(l.how?.5:1)))/10)*10;
+  if(A.free){const tidy=!l.how,K=A.kept,q=A.from;l.how=max(l.how,stands(hard,g.s,g.u));if(l.how<2){const[word,much]=K?flight(K):[[],0];l.names=[...word,...(K?.names||[]).map(times),...l.names,...(A.t>1.1?['Free fall']:[])];l.pts=round((much+(l.pts*(tidy&&l.how?.5:1)+((K?.pts||0)+(A.t>1.1?120*min(5,A.t):0))*(l.how?.5:1)))/10)*10;
       // never slower for having let go: the height he gave up becomes speed, as the wing would have made it. when it only just holds, most of it, and at the least what he had before
       const as=min(max(33,q.v),sqrt(q.V**2+2*9.81*KEEPS[0]*max(0,q.z-p.z-lay_(g)-g.y))/hypot(1,G)+KEEPS[2])-g.v,more=l.names.length>word.length+(A.t>1.1?1:0)?1.3:0;l.fast=pays(g,l.how?max(q.v+2-g.v,KEEPS[1]*as):max(keeps(g.v,w,G,sst(9,22,-w)),as)+more,HOLDS+1.2)}g.fore=null}
   else if(!l.how)l.fast=pays(g,min(1.2,.25*keeps(g.v,w,G,0,0)),GAIN[2]);if(l.fast>2.2&&!g.alone)g.events.push(['stunt','fast',l.fast*3.6]);return l};
 // over the edge of a cliff he flies by himself, unless he is in the middle of a trick: then as soon as that is over
-export const lip=(g,s0)=>{const f=!g.done&&crossed(s0,g.s)&&(!RUN.lay||over(g)>4);if(!f)return false;if(g.air?.turn||g.air?.tail){const A=g.air;A.auto=true;A.room=max(0,until(g,FALLS)-1);return false}return true};
+export const lip=(g,s0)=>{const f=!g.done&&crossed(s0,g.s)&&(!RUN.lay||over(g)>4);if(!f)return false;if(g.byHand)return true;if(g.air?.turn||g.air?.tail){const A=g.air;A.auto=true;A.room=max(0,until(g,FALLS)-1);return false}return true};
 // at the beginning of every step. inp: his keys, own: whoever rides by himself says it here
-export const wings=(g,dt,inp)=>{if(!RUN.SAILS)return;g.want_=inp.wing?ASK:max(0,(g.want_||0)-dt);const self=inp.sure!==undefined,F=g.wing,A=g.air;
+export const wings=(g,dt,inp)=>{if(!RUN.SAILS)return;g.want_=inp.wing?ASK:max(0,(g.want_||0)-dt);const self=inp.sure!==undefined,F=g.wing,A=g.air;g.byHand=!self&&!g.alone;
   if(F){if(g.want_&&F.big&&F.t<.5&&!F.quick){F.fast=2.2;g.want_=0}else if(g.want_&&F.open>.9&&over(g)>2&&!g.done){   // at once, where he can land like that or has room to open it again. in a roll, or while he looks up the hill in a spiral, as soon as he is round
         if(F.trick||F.helix&&cos(F.psi)<.6)g.want_=max(g.want_,dt*2);else{const f=foresee(g,{vx:g.v});if(f.how<2||f.t>f.need+.35){let_go(g);g.want_=0;return}}}
     F.own=!self;if(!self)round_(g,F,inp,dt);
     if(inp.stunt)F.ask=[inp.stunt,inp.way||1,.25];if(F.ask&&!F.helix){if(begin(g,F.ask[0],F.ask[1])||(F.ask[2]-=dt)<=0)F.ask=null}else if(self&&!F.trick&&F.t>2.9)show(g,F);return}
-  if(A){A.hands=[inp.slide,inp.tuck];const h=over(g),left=(A.left||0)+(A.room||0),cliff=flightAt(g.s),kite=g.kite;if(swings(g)){if(g.want_)g.want_=max(g.want_,dt*2);return}
+  if(A){A.hands=[inp.slide,inp.tuck];const h=over(g),left=(A.left||0)+(A.room||0),cliff=flightAt(g.s),kite=g.kite;if(A.edge&&(inp.trick||A.turn||A.grab))A.own=true;if(swings(g)){if(g.want_)g.want_=max(g.want_,dt*2);return}
     if(self&&A.big&&A.wings===undefined&&g.s>RUN.GATE)A.wings=left>1&&(g.jumps+(g.salt||0))%2===0&&!(RUN.LANES&&choiceAt(g.s));   // whoever rides by himself shows his tricks in one jump and the wing in the next (tricks.js, perform)
     if(!can(g))return;const fore=A.free?g.fore:null;
     // by himself: over a cliff when he does nothing or time runs out, and with the wing still over his head whenever the ground falls away
+    // high up and with nothing done yet it is the great wing, as over any edge, and with the key it opens quicker
+    if(A.edge&&!A.own&&h>12&&(g.want_||A.t-A.since>=WAIT)){const key=g.want_;open(g,true);if(key)g.wing.fast=2.2;return}
     // in a free fall it opens by itself only where he would not stand it, and only just in time
     if(g.want_||fore&&!(g.alone&&!self)&&fore.how>1&&fore.t<fore.need||cliff&&!A.free&&drop(g.s)>5&&(!RUN.lay||h>7)&&!A.turn&&!A.grab&&(A.auto||left<1.7||A.t>1.3)||kite&&left>.55&&!A.turn&&!A.grab||self&&A.t>.22&&left>.75&&h>1.3&&!A.turn&&!A.grab&&!(A.plan?.length&&A.t<.5))open(g);return}
   // on the snow with the wing over his head

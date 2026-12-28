@@ -10,7 +10,7 @@ import {Jump,perform,TRICKS,SNOW} from './tricks.js';
 import {Balance,touch,over as trips,thrown} from './contact.js';
 import {medium,extra,drop,dip,bed,ROAD,centre} from './world.js';
 import {start,pilot} from './glide.js';
-import {wings,soar,lip,open,spin,spun,apart,settle,plunge,landed,paid} from './wing.js';
+import {wings,falls_,soar,lip,open,spin,spun,apart,settle,plunge,landed,paid} from './wing.js';
 import {flightAt,back,tillLip} from './flights.js';
 import {want,gaze,close,VIEW} from './eyes.js';
 import {fallen} from './film.js';
@@ -402,7 +402,7 @@ export class Ride{
       if(!this.alone)this.events.push(['land',{...l,hard}])}
     return false}
   // over the lip: from here on only the air holds him (wing.js)
-  launch(){open(this,true)}
+  launch(){if(this.byHand)falls_(this);else open(this,true)}
   // what is drawn of the wing: where its lines meet, between his shoulders, the way it hangs in the air and how far it is open. once he is down, or off, it floats away behind him
   canopy(){const F=this.wing,q=this.shed,K=this.kite;   // thin: seen from behind the lines of a small wing end in nothing over the picture, so they go (sail.js)
     if(F){const a=this.airy(F.bank*sst(.9,1.6,F.t),F.nose*sst(1,2,F.t)+lay(F.t));return spun({P:this.hold_(),r:a.r,f:a.f,up:a.up,sail:F.sail??=new Sail(this.feel.k.seed),t:F.t,open:max(.05,F.open0),size:F.size},spin(this))}

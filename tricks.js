@@ -50,18 +50,22 @@ export class Jump{
   // T: how many seconds it will last. big: off a ramp. seed: nobody does the same jump twice
   constructor(T,big=true,seed=0){this.list=TRICKS;this.t=0;this.T=T;this.big=big;this.turn=null;this.tail=null;this.grab=null;this.next=0;this.done=[];this.both=new Set();this.top=0;this.cars=0;this.seed=seed;this.small=0;this.both_=0;this.held_=0;this.loose=false}
   get fast(){return this.loose?RUSH:HURRY}
+  // falling free from high up there is time for many: none of them is drawn out to fill it
+  // and where only the wing saves him there is no daring: a flip that would not be over in time would keep it shut
+  get safe(){return this.free&&this.room>0}
+  get easy(){return this.free?1:EASY}
   // what is still to come when what he is doing now is over, in seconds
   get busy(){const n=this.turn;return n?(n.n-n.p)*n.q.secs/max(1,n.rate):this.grab?LET:0}
-  begin(q,left){this.turn={q,t:0,p:0,a:0,n:1,rate:clamp(q.secs/max(.05,left-FIT),q.kind==='board'?1:EASY,this.fast)}}
+  begin(q,left){this.turn={q,t:0,p:0,a:0,n:1,rate:clamp(q.secs/max(.05,left-FIT),q.kind==='board'?1:this.easy,this.fast)}}
   // the trick he has just begun becomes q. he goes on from where he is: all of him swings over to the new axis, the board makes up what it is behind. tail: what is still to be seen of the old one when a turn of the board becomes one of the whole body or the other way round: the board flies on until it is round, he himself comes back. a friend is heard of late and has got farther than he should: his board turns more slowly from there, or it would be round too soon
   join(q,left){const n=this.turn,o=n.q,B=this.both;
     if(o.kind===q.kind){if(!this.loose&&left<(n.n-n.p)*q.secs/this.fast+FIT)return false;if(q.kind==='body'){const A=this.body.axis;n.from=A;n.span=clamp(.22*Math.acos(clamp(A[0]*q.axis[0]+A[1]*q.axis[1]+A[2]*q.axis[2],-1,1)),.30,.55)}else{const a=flat(o,n.a),b=flat(q,n.a);n.off=[a.yaw-b.yaw,a.roll-b.roll];if(this.loose)n.rate=clamp((n.n-n.p)/(n.n-min(n.p,.17/o.secs)),(n.n-n.p)*q.secs/max(.05,left-.07),RUSH);n.span=clamp((n.n-.14-n.p)*q.secs/n.rate,.10,.30)}n.w=0;n.q=q}
     else{if(!this.loose&&left<q.secs*.8)return false;const back=o.kind==='body'||n.a<.08;this.tail=n.a>0?{...n,back,v:n.v||0,a0:n.a,w0:o.kind==='board'?this.board.w:0}:null;this.begin(q,left)}
     this.turn.up=this.t;if(B.delete(o))B.add(q);return true}
   // one more turn of the same
-  more(left){const n=this.turn;if(n.p/n.n<.12||left<(n.n+1-n.p)*n.q.secs/this.fast*(n.q.flip?.72:1.15))return false;n.n++;n.up=this.t;this.next=0;return true}
+  more(left){const n=this.turn;if(n.p/n.n<.12||left<(n.n+1-n.p)*n.q.secs/this.fast*(n.q.flip&&!this.safe?.72:1.15))return false;n.n++;n.up=this.t;this.next=0;return true}
   // the arrow that began a turn is still down: one more of the same, but only where it still fits before the ground, with room to spare, however late he lets go. he decides early, since a turn takes as long as there is time for it. a friend is told how many it are
-  on(left){const n=this.turn;if(!n||this.loose||this.next||n.t<.32||n.n>2||n.p<n.n-1+.16||n.n-n.p<.22||left<(n.n+1-n.p)*n.q.secs/this.fast*1.18+FIT)return false;return this.more(left)}
+  on(left){const n=this.turn;if(!n||this.loose||this.next||n.t<.32||n.n>2&&!this.free||n.p<n.n-1+.16||n.n-n.p<.22||left<(n.n+1-n.p)*n.q.secs/this.fast*1.18+FIT)return false;return this.more(left)}
   // a key goes down. left: how many seconds are left. says whether anything came of it
   press(id,left){const q=this.list[id];if(!q)return false;if(this.loose)left+=HEARD;const n=this.turn,g=this.grab;
     if(q.kind==='grab'){
@@ -80,7 +84,7 @@ export class Jump{
     if(!n&&g&&!g.to&&g.w<.35&&g.held&&q.kind==='board'&&left-q.secs>=TIME+off(g.q,this.T)){g.held=false;this.begin(q,left);this.next=g.q.id;return true}
     // another trick after this one, or once the hand is off the board
     if(n||g&&q.kind==='board'){if(left-this.busy<q.secs*.8)return false;if(g)g.held=false;this.next=id;return true}
-    if(left<q.secs*(q.flip?DARE:q.kind==='body'?WHOLE:LATE))return false;
+    if(left<q.secs*(q.flip&&!this.safe?DARE:q.kind==='body'?WHOLE:LATE))return false;
     this.begin(q,left);return true}
   take(q){this.grab={q,t:0,w:0,held:true,on:0}}
   step(dt,left,hold){this.t+=dt;const n=this.turn,g=this.grab;
@@ -88,11 +92,11 @@ export class Jump{
     {const f=n?.q.kind==='body'?n.q.fold*size(n.p,n.n):0;this.small+=clamp(f-this.small,-dt/.24,dt/.24);const b=n?.q.kind==='body'&&!g?sst(.3,.75,this.small)*(n.n>1?1:n.q.id===8?.85:0):0;this.both_+=clamp(b-this.both_,-dt/.26,dt/.26);const h=n?.q.fold>.6&&!g&&!(this.tail&&this.tail.q.kind==='board')?sst(.22,.62,this.small):0;this.firm=h>0&&n.p<n.n-.40;this.held_+=clamp(h-this.held_,-dt/.26,dt/.28)}
     // a: whole turns so far. another turn asked for on the way only makes it turn faster from there
     if(this.tail){const q=this.tail;if(q.back){q.v+=(-121*q.a-22*q.v)*dt;q.a+=q.v*dt;if(abs(q.a)<.001&&abs(q.v)<.02)this.tail=null}else{this.fly(q,dt);if(q.p>=q.n)this.tail=null}}
-    if(n){n.t+=dt;if(n.w<1)n.w=min(1,n.w+dt/n.span);if(n.q.kind==='body'){const to=clamp((n.n-n.p)*n.q.secs/max(.05,left-(this.next?this.list[this.next].secs||.6:0)-FIT),this.next?this.loose?RUSH:1:EASY,this.fast);n.rate+=(to-n.rate)*min(1,dt*9)}else if(n.n>1)n.rate=max(n.rate,clamp((n.n-n.p)*n.q.secs/max(.05,left-.07),1,this.fast));
+    if(n){n.t+=dt;if(n.w<1)n.w=min(1,n.w+dt/n.span);if(n.q.kind==='body'){const to=clamp((n.n-n.p)*n.q.secs/max(.05,left-(this.next?this.list[this.next].secs||.6:0)-FIT),this.next?this.loose?RUSH:this.free?this.fast:1:this.easy,this.fast);n.rate+=(to-n.rate)*min(1,dt*9)}else if(n.n>1)n.rate=max(n.rate,clamp((n.n-n.p)*n.q.secs/max(.05,left-.07),1,this.fast));
       this.fly(n,dt);if(n.p>=n.n){this.done.push([n.q,n.n]);this.turn=null}}
     // he lets go of the board by himself when the ground comes near, and earlier in a long jump: after three quarters of it
     if(g){g.t+=dt;if(!hold&&g.t>REACH+.09||left<off(g.q,this.T))g.held=false;g.w=clamp(g.w+(g.held?dt/REACH:-dt/(g.to?SWAP:LET)),0,1);if(g.w>.9)g.on+=dt;if(g.on>.03&&n?.q.kind==='body')this.both.add(n.q).add(g.q);if(!g.held&&g.w<=0){if(g.on>.03)this.done.push([g.q,g.on]);this.grab=null;if(g.to&&left>TIME+off(this.list[g.to],this.T)-.03)this.take(this.list[g.to])}}
-    if(this.next&&!this.turn&&!this.grab){const q=this.list[this.next];this.next=0;if(this.loose)left+=HEARD;if(q.kind==='grab'){if(left>TIME+off(q,this.T)-.03)this.take(q)}else if(left>q.secs*(q.flip?.72:q.kind==='body'?WHOLE:LATE))this.begin(q,left)}}
+    if(this.next&&!this.turn&&!this.grab){const q=this.list[this.next];this.next=0;if(this.loose)left+=HEARD;if(q.kind==='grab'){if(left>TIME+off(q,this.T)-.03)this.take(q)}else if(left>q.secs*(q.flip&&!this.safe?.72:q.kind==='body'?WHOLE:LATE))this.begin(q,left)}}
   // one turn goes on. v: how fast, turns a second. met: the board is back under his feet
   fly(n,dt){const d=dt*n.rate/n.q.secs,l=rest(n.q,n.p,n.n),a=l>1e-3?min(n.n,n.a+(n.n-n.a)*min(1,pace(n.q,n.p+d/2,n.n)*d/l)):n.n;n.v=(a-n.a)/max(1e-6,dt);n.a=a;n.p+=d;if(n.q.kind==='board'&&!n.met&&n.p>n.n-.12)n.met=this.met=true}
   // a friend is heard to do something else already: either a second arrow has made another trick of it, or he gets through with what is still to be seen of the last one, and goes on
