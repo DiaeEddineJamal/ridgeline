@@ -1,5 +1,6 @@
 // What the real roads have beyond the coast and the canyon: wind that bends whole trees, plants that dissolve instead of popping (woods.js), clouds, rain, wet ground and water on the lens (weather.js says how much of each, F.wx).
 //   F.wx[0]: which way the wind blows and how hard (x, y), then how strong the sun still comes through a gap, then how wet everything is.   F.wx[1]: clouds before the sun, water on the lens, haze a metre, rain that falls.   F.wx[2]: metres the clouds have gone (x, y), how far the wood is real trees, lightning
+import {WAKE} from './splash.js';
 import {glass} from './glass.js';
 const swapper=(where,s)=>[(a,b)=>{if(!s.includes(a))throw new Error(`air: not in the shaders (${where}): `+a);s=s.replace(a,()=>b)},()=>s];
 const SKY=`
@@ -10,6 +11,7 @@ fn env(d:vec3f,l:i32)->vec3f{let c=env0(d,l);let k=F.wx[1].x;if(k<=.001){return 
 fn pool(p:vec2f)->f32{let w=F.wx[0].w;let lv=mix(.72,.535,smoothstep(.20,.85,w))-.06*(F.wx[3].x-1.);return smoothstep(lv,lv+.035,vn2(p*.23+4.)*.58+vn2(p*.71+9.)*.32+vn2(p*2.9+2.)*.10)*smoothstep(.25,.45,w);}
 // how much of what it mirrors water throws back: a film over stones little, for most of them stand out of it, a puddle all
 fn sheen(nv:f32,pl:f32)->f32{return (.02+.98*pow(1.-nv,mix(5.,4.2,pl)))*mix(.52,1.,pl);}
+${WAKE}
 // rings where drops strike: each cell has one that spreads and dies. xy: how the water leans
 fn rings(p:vec2f,t:f32)->vec2f{var o=vec2f(0.);for(var l=0;l<3;l++){let q=p*(3.4+1.3*f32(l))+f32(l)*17.3;let c=floor(q);let h=h21(c+f32(l)*3.1);let u=fract(t*(1.15+.5*h)+h*7.);let k=floor(t*(1.15+.5*h)+h*7.);let e=q-c-.5-(vec2f(h21(c+k*1.7+1.),h21(c+k*2.3+5.))-.5)*.5;let r=length(e);let w=r-u*.52;o+=e/max(r,.01)*sin(w*42.)*exp(-w*w*260.)*(1.-u)*(1.-u);}return o;}
 `;
@@ -28,7 +30,7 @@ fn faded(c:f32,px:vec2f)->bool{let q=round(c*255.);if((q>126.&&q<130.)||q>250.){
 const MIRROR=glass('under_','textureSampleLevel(aoT,sL,u,l)')+/*wgsl*/`
 fn seenAt(p:vec2i)->vec3f{let q=(vec2f(p)+.5)*F.res.zw*2.-1.;return F.cam.xyz+(F.cF.xyz+F.cR.xyz*q.x-F.cU.xyz*q.y)*lz(p);}
 @fragment fn fsR(o:SO)->@location(0) vec4f{let px=vec2i(o.p.xy*2.);if(textureLoad(vlT,px,0).z>.008){return vec4f(0.);}let z=lz(px);let kg=F.mirK.y;if(z>select(110.,320.,kg>.003)){return vec4f(0.);}let P=seenAt(px);var N=normalize(cross(seenAt(px+vec2i(2,0))-P,seenAt(px+vec2i(0,2))-P));if(N.z<0.){N=-N;}if(N.z<.80){return vec4f(0.);}
- let V=normalize(F.cam.xyz-P);let pl=pool(P.xy);let wt=F.wx[0].w;let rg=rings(P.xy,F.t.x)*F.wx[1].w*smoothstep(12.,3.,z)*.12;let wv=(vec2f(vn2(P.xy*2.1+F.t.x*.9),vn2(P.xy*2.1+31.-F.t.x*.8))-.5)*mix(.07,.009,pl);let M=normalize(N+vec3f(wv+rg*pl,0.));let R=reflect(-V,M);if(R.z<=.002){return vec4f(0.);}near_(F.brd.x,.5);let fr=sheen(max(dot(M,V),0.),pl)*wt;if(fr<.012){return vec4f(0.);}
+ let V=normalize(F.cam.xyz-P);let pl=pool(P.xy);let wt=F.wx[0].w;let rg=rings(P.xy,F.t.x)*F.wx[1].w*smoothstep(12.,3.,z)*.12+wake_(P)*.20;let wv=(vec2f(vn2(P.xy*2.1+F.t.x*.9),vn2(P.xy*2.1+31.-F.t.x*.8))-.5)*mix(.07,.009,pl);let M=normalize(N+vec3f(wv+rg*pl,0.));let R=reflect(-V,M);if(R.z<=.002){return vec4f(0.);}near_(F.brd.x,.5);let fr=sheen(max(dot(M,V),0.),pl)*wt;if(fr<.012){return vec4f(0.);}
  // the picture is searched only close by when there is a mirror: for the grass at the edge, which the mirror has not got. what stands further off comes from one source, or it would show twice
  let own_=kg>.5;let reach_=select(75.,13.,own_);var t0=0.;var hit=select(-1.,-2.,z>select(110.,60.,own_));let j=noiseT(o.p.xy);var uv=vec2f(0.);let N_=select(26,12,own_);for(var i=0;i<N_&&hit>-1.5;i++){let t=.12+reach_*pow((f32(i)+j)/f32(N_),2.4);let C=F.vpN*vec4f(P+R*t,1.);if(C.w<.06){break;}let q=C.xy/C.w*vec2f(.5,-.5)+.5;if(any(q<vec2f(0.))||any(q>vec2f(1.))){break;}let d=C.w-lz(vec2i(q*F.res.xy));if(d>0.&&d<.35+.22*t){hit=t;break;}t0=t;}
  let rw=mix(.30,.02,pl);let own=envR(normalize(vec3f(R.xy,abs(R.z)+.01+rw*.12)),rw);var c=own;var k=0.;
@@ -86,7 +88,7 @@ export function air(name,s,{mist='',old=false,...far}={}){
     swap('var alb=tx*(.86+.30*o.sd.x);','var alb=soaked(tx*(.86+.30*o.sd.x),.85);');
     swap('let ev=envR(reflect(-V,N),.88)*envB(vec3f(.035),.88,nv)*sat(lum3(o.l.rgb)/up0())*oc*.8;','let rg_=mix(.88,.52,F.wx[0].w);let ev=envR(reflect(-V,N),rg_)*envB(vec3f(.035),rg_,nv)*sat(lum3(o.l.rgb)/up0())*oc*.8;');
     // ---------- the road under water: the film closes over the stones, so it darkens, mirrors, and shines the more the flatter one looks along it. pools lie still but for the rings of the drops
-    swap('let m=roadAt(su,e,ms,gx,gy,det,h,j);','var m=roadAt(su,e,ms,gx,gy,det,h,j);let wt=F.wx[0].w;let pl_=pool(o.w.xy);let ds_=distance(F.cam.xyz,o.w);var Nw=N0;var rw=.62;if(wt>.01){let nv0=max(dot(N0,V),.02);m.a=mix(m.a,soaked(m.a,1.)*mix(.70,.30,pl_),wt);rw=mix(.62,mix(.30,.02,pl_),wt);let rg=rings(o.w.xy,F.t.x)*F.wx[1].w*smoothstep(16.,4.,ds_)*(1.-smoothstep(.02,.20,ml));Nw=normalize(N0+vec3f((rg*.55*(.35+.65*pl_)+(vec2f(vn2(o.w.xy*2.1+F.t.x*.9),vn2(o.w.xy*2.1+31.-F.t.x*.8))-.5)*.009*pl_+rel*.10*(1.-pl_)),0.));}');
+    swap('let m=roadAt(su,e,ms,gx,gy,det,h,j);','var m=roadAt(su,e,ms,gx,gy,det,h,j);let wt=F.wx[0].w;let pl_=pool(o.w.xy);let ds_=distance(F.cam.xyz,o.w);var Nw=N0;var rw=.62;if(wt>.01){let nv0=max(dot(N0,V),.02);m.a=mix(m.a,soaked(m.a,1.)*mix(.70,.30,pl_),wt);rw=mix(.62,mix(.30,.02,pl_),wt);let rg=rings(o.w.xy,F.t.x)*F.wx[1].w*smoothstep(16.,4.,ds_)*(1.-smoothstep(.02,.20,ml))+wake_(o.w.xyz)*pl_*.20;Nw=normalize(N0+vec3f((rg*.55*(.35+.65*pl_)+(vec2f(vn2(o.w.xy*2.1+F.t.x*.9),vn2(o.w.xy*2.1+31.-F.t.x*.8))-.5)*.009*pl_+rel*.10*(1.-pl_)),0.));}');
     swap('let ev=envR(normalize(reflect(-V,N0)+vec3f(0.,0.,.10)),.62)*envB(vec3f(.04),.62,max(dot(N0,V),.02))*ao*.45*m.k;c+=ev;','var ev=envR(normalize(reflect(-V,N0)+vec3f(0.,0.,.10)),.62)*envB(vec3f(.04),.62,max(dot(N0,V),.02))*ao*.45*m.k;if(wt>.01){let R=reflect(-V,Nw);let F0=sheen(max(dot(Nw,V),0.),pl_);ev=mix(ev,envR(normalize(vec3f(R.xy,abs(R.z)+.01+rw*.12)),rw)*F0*mix(ao,1.,.3),wt);c+=sunSpec(Nw,V,L,max(rw,.14),vec3f(.02))*E*sh*wt*.7;let ln_=max(sat(F.wx[3].y*9.)*mix(.30,1.,nit()),.12*smoothstep(.30,.65,F.wx[1].x));if(ln_>.01){c+=lampsIn(o.w.xyz,Nw,V,max(rw,.10))*wt*ln_;}}c+=ev;');
     // the hills behind the rain
     swap('N=normalize(N-cd.yzw*(2.3*veg','alb=soaked(alb,.8);N=normalize(N-cd.yzw*(2.3*veg');

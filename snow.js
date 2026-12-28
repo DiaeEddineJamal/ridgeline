@@ -55,8 +55,8 @@ fn ridges(u:f32,w:f32,left:f32,whole:f32)->vec2f{let keep=left*(.05+.95*whole)*s
 fn crystals(p:vec2f,V:vec3f,N:vec3f,px:f32,d:f32)->vec3f{var c=vec3f(0.);if(SNOWQ<1||d>90.){return c;}let H=normalize(V+F.sun.xyz);let hi=smoothstep(.15,.264,F.sun.z);let fl=normalize(V.xy+vec2f(1e-5));let sqz=max(dot(V,N),.12);let l0=max(log2(px*mix(15.,10.5,hi)),-6.2);
  for(var k=0;k<2;k++){let l=floor(l0)+f32(k);let cell=exp2(l);let w=select(1.-fract(l0),fract(l0),k==1);let i=floor(p/cell);let h=fract(sin(vec3f(dot(i+l*17.3,vec2f(12.9898,78.233)),dot(i+l*17.3,vec2f(39.346,11.135)),dot(i+l*17.3,vec2f(73.156,52.235))))*43758.5453);
   let o=p-(i+h.yz*.7+.15)*cell;let r=length(vec2f(dot(o,fl)*sqz,dot(o,vec2f(-fl.y,fl.x))))/px;let f=normalize(vec3f(fract(h.x*37.7)-.5,fract(h.y*53.1)-.5,.6));let rank=fract(h.z*17.9+h.x*3.1);
-  let on=smoothstep(.986,.9994,dot(f,H))*(pow(rank,5.)*3.4+.12)*step(.74,fract(h.y*29.3));let hue=mix(vec3f(1.,.72,.50),vec3f(.60,.80,1.),fract(h.z*91.3))+.25;c+=hue*exp(-r*r*mix(12.,4.,fract(h.x*71.3))*(1.-.71*hi))*on*w;}
- return c*smoothstep(30.,5.,d);}
+  let on=smoothstep(.986,.9994,dot(f,H))*(pow(rank,5.)*3.4+.12)*step(.58,fract(h.y*29.3));let hue=mix(vec3f(1.,.72,.50),vec3f(.60,.80,1.),fract(h.z*91.3))+.25;c+=hue*exp(-r*r*mix(12.,4.,fract(h.x*71.3))*(1.-.71*hi))*on*w;}
+ return c*smoothstep(46.,7.,d);}
 // ---------- the light in it. sun goes in and comes out again a little farther on, the blue of it farther than the red: relief is softer in blue than in red, the rim of a shade is blue, and a dip that lies in the shade of a crumb beside it still glows
 // li: light from the whole sky here. vis: how much of the sun arrives, from the shade maps. o_: how much of the sky is not hidden by who rides here.   rgb, and how much of it is soft light
 fn litSnow(q:Snow,P:vec3f,G:vec3f,V:vec3f,li:vec3f,vis:f32,o_:f32)->vec4f{let L=F.sun.xyz;let E=F.sunE.rgb;let nl=dot(q.n,L);let ng=dot(G,L);let a=q.alb/PI;
@@ -125,7 +125,7 @@ fn snowAt(P:vec3f,G:vec3f,V:vec3f,su:vec2f,ins:f32,wild_:f32,d:f32,j:f32,bl:f32,
  let polish0=max(max(max(scraped,-4.*pack),crusted*wild*.76)*(1.-.9*used),shine);o.rough=clamp(mix(mix(.80,.72,gr),.44,polish0)+(tex.b-.4)*.3,.30,.95);o.rough=mix(o.rough,mix(.215,.55,dusty),icy);o.open=mix(o.open,1.,icy*.7);o.sun=mix(o.sun,max(o.sun,.92*self_),icy*.8);
  // the pillows stand out by their shade as well: at noon on white snow nothing else tells one white from the other
  o.sun*=1.+lose*clamp(dot(broad,ld)*1.9,-.55,.22);o.open*=1.+lose*clamp(dot(broad,ld)*.7,-.22,.16);
- o.glint=crystals(hit,V,o.n,px,d)*2.6*(1.-.6*scraped)*(1.-.93*icy)*(1.+1.5*lose);return o;}
+ o.glint=crystals(hit,V,o.n,px,d)*5.2*(1.-.6*scraped)*(1.-.93*icy)*(1.+1.5*lose);return o;}
 // snow that runs along the ground in the wind, in ribbons
 fn drifting(p:vec2f,V:vec3f,G:vec3f,d:f32,a:vec2f,b:vec2f)->f32{if(SNOWQ<2||F.free[3].x<.01){return 0.;}let q=vec2f(dot(p,WDIR),dot(p,WSIDE));let t=F.t.x;let bend=sin(q.x/31.-t*.21+sin(q.y/23.)*1.3)*1.5+sin(q.x/11.7+q.y/8.3-t*.5)*.42;let e=max(length(a),length(b));
  let n1=textureSampleLevel(tGN,sW,vec2f(q.x/46.-t*.34,(q.y+bend)/5.2),SNOW_+4,max(log2(e/5.2)+10.,0.)).r;let n2_=textureSampleLevel(tGN,sW,vec2f(q.x/21.-t*.86,(q.y+bend)/1.7),SNOW_+4,max(log2(e/1.7)+10.,0.)).g;let n2=mix(.46,n2_,flat_(1.7,e));let gust=smoothstep(.42,.70,textureSampleLevel(tGN,sW,p/330.-WDIR*t*.021,SNOW_+4,2.).r);

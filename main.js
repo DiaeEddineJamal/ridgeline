@@ -5,7 +5,7 @@ import {Kit} from './board.js';
 const SAIL_DYE=[[[.50,.055,.018],[.80,.30,.035],[.80,.74,.62]],[[.020,.070,.23],[.045,.20,.50],[.78,.76,.70]],[[.055,.16,.075],[.42,.46,.05],[.80,.77,.66]],[[.14,.035,.16],[.62,.12,.16],[.80,.72,.62]],[[.025,.028,.034],[.72,.34,.02],[.78,.72,.58]],[[.028,.17,.19],[.70,.68,.60],[.72,.09,.03]]];
 import {Fine,more,can,sizeOf} from './fine.js';
 import {Ocean} from './ocean.js';
-import {TIMES,time,timed,lampShape} from './times.js';import {matter,PACKS} from './matter.js';
+import {TIMES,time,timed,lampShape} from './times.js';import {matter,PACKS} from './matter.js';import {pool} from './splash.js';
 import {lit,picture,has} from './finish.js';
 import {misty} from './mist.js';
 import {PICTURES,country} from './farther.js';
@@ -281,7 +281,7 @@ async function boot(){
   const FL=416,fA=new Float32Array(FL),SA=FL*4+4096+SOFT*16,SX=SA+look.size,FE=SX+256,FN=FE+144,fB=D.createBuffer({size:FN,usage:BU.UNIFORM|BU.COPY_DST|BU.COPY_SRC}),V=GPUShaderStage.VERTEX,VF=V|GPUShaderStage.FRAGMENT,tx=(b,o={})=>({binding:b,visibility:VF,texture:o});
   const ocean=L.sea&&!phone&&WJ.mesh.sea&&Q.get('sea')!=='0'&&Q.get('sea')!=='old'?new Ocean(D,RUN.SEA):null;
   // what is ridden into the snow. a run with snow has no sea, so its pictures lie where those of the waves would
-  const tracks=RUN.SNOW&&L.windows?new Tracks(D,sW,tGN.createView({dimension:'2d-array'}),GL.length+2+RUN.SNOW.length-2,{size:L.track,many:L.windows}):null;
+  const tracks=RUN.SNOW&&L.windows?new Tracks(D,sW,tGN.createView({dimension:'2d-array'}),GL.length+2+RUN.SNOW.length-2,{size:L.track,many:L.windows,fill:RUN.REFILL||0}):null;
   if(tracks){const wide_=s=>RHW+RUN.wider(s),l=onSnow(RUN.GATE+2,FINISH+120).map(([a,b],i)=>i?before(path,wide_,a,b,4210+i):before(path,wide_,a,b));tracks.lay({worn:l.flatMap(q=>q.worn),strokes:l.flatMap(q=>q.strokes),marks:l.flatMap(q=>q.marks)},along(path,wide_,RUN.GATE-2,FINISH+160))}
   const bgl=D.createBindGroupLayout({entries:[{binding:0,visibility:VF,buffer:{}},{binding:1,visibility:VF,sampler:{}},{binding:2,visibility:VF,sampler:{}},{binding:3,visibility:VF,sampler:{type:'comparison'}},tx(4),tx(5,{viewDimension:'2d-array'}),tx(6,{sampleType:'depth'}),tx(7,{sampleType:'depth'}),tx(10),tx(11,{sampleType:'depth'}),...[8,9,12,13,14,15,16,17,18,19].map(i=>tx(i,{viewDimension:'2d-array'})),{binding:20,visibility:GPUShaderStage.FRAGMENT,buffer:{type:'read-only-storage'}}]}),woodB=D.createBuffer({size:woods&&paints(RUN.name,L.name)?CHART:32,usage:BU.STORAGE|BU.COPY_DST});   // how thick the far woods are (yonder.js). all noughts: no paint
   D.queue.writeBuffer(fB,FL*4,NOISE);
@@ -472,9 +472,12 @@ async function boot(){
   // a wet road is thrown up by the wheels: a fine mist that hangs behind the board, and more of it when the board goes sideways
   const spray=(cur,dt)=>{const w=cur.wx.wet,R=(a,b)=>a+(b-a)*Math.random(),many=x=>Math.floor(x)+(Math.random()<x%1?1:0),amt=L.rain||.5;
     // q: whoever rides there. fine mist that hangs behind the board, drops the wheels fling up and back, and a sheet of them from the side that slides
-    const from=(m,s,v,deep,k)=>{const h=path.at(s),V=[Math.sin(h.h)*v,Math.cos(h.h)*v,-h.g*v],at=()=>{const q=spots[Math.floor(R(0,4))].p;return[0,1,2].map(i=>m[i]*q[0]+m[4+i]*q[1]+m[8+i]*q[2]+m[12+i])},fast=Math.min(1.35,v/20);
+    const from=(m,s,v,deep,k)=>{const h=path.at(s),in_=spots.slice(0,4).reduce((a,{p:q},j)=>{const x=m[0]*q[0]+m[4]*q[1]+m[8]*q[2]+m[12],y=m[1]*q[0]+m[5]*q[1]+m[9]*q[2]+m[13];return a+pool(x,y,w,cur.wx.deep??1)/4},0),low=Math.abs(m[14]-h.z)<.45,V=[Math.sin(h.h)*v,Math.cos(h.h)*v,-h.g*v],at=()=>{const q=spots[Math.floor(R(0,4))].p;return[0,1,2].map(i=>m[i]*q[0]+m[4+i]*q[1]+m[8+i]*q[2]+m[12+i])},fast=Math.min(1.35,v/20);
       for(let n=many(dt*110*(RUN.SPRAY??1)*w*k*fast*(1+1.4*deep));n>0;n--){const x=at(),f=R(.35,.80);dust.puff([x[0]+R(-.05,.05),x[1]+R(-.05,.05),x[2]-.02],[V[0]*f+R(-.8,.8),V[1]*f+R(-.8,.8),V[2]*f+R(.4,1.9)],R(.03,.09),R(.25,.75),R(.018,.060)*w,0,R(.5,1.5))}
-      for(let n=many(dt*330*amt*w*k*fast*fast*(1+2.2*deep));n>0;n--){const x=at(),f=R(.30,.86),o=R(-1,1);dust.puff([x[0]+R(-.02,.02),x[1]+R(-.02,.02),x[2]-.028],[V[0]*f+o*Math.cos(h.h)*(.9+2.2*deep),V[1]*f-o*Math.sin(h.h)*(.9+2.2*deep),V[2]*f+R(.5,2.5)*(.6+.5*fast)],R(.0016,.0050),R(.18,.46),R(.35,.95),1,0)}};
+      for(let n=many(dt*330*amt*w*k*fast*fast*(1+2.2*deep));n>0;n--){const x=at(),f=R(.30,.86),o=R(-1,1);dust.puff([x[0]+R(-.02,.02),x[1]+R(-.02,.02),x[2]-.028],[V[0]*f+o*Math.cos(h.h)*(.9+2.2*deep),V[1]*f-o*Math.sin(h.h)*(.9+2.2*deep),V[2]*f+R(.5,2.5)*(.6+.5*fast)],R(.0016,.0050),R(.18,.46),R(.35,.95),1,0)}
+      // through a puddle: two fans of water from the wheels, and a white mist over them
+      if(in_>.05&&low){for(let n=many(dt*1900*amt*in_*k*fast);n>0;n--){const x=at(),f=R(.35,.92),o=(Math.random()<.5?-1:1)*R(.9,3.4)*(.5+.6*fast),up=Math.abs(o)*R(.45,.95)+R(.2,.8);dust.puff([x[0]+R(-.03,.03),x[1]+R(-.03,.03),x[2]-.028],[V[0]*f+o*Math.cos(h.h),V[1]*f-o*Math.sin(h.h),V[2]*f+up],R(.0035,.0125),R(.30,.75),R(1.1,2.6),1,0)}
+        for(let n=many(dt*150*in_*k*fast);n>0;n--){const x=at(),f=R(.45,.88),o=(Math.random()<.5?-1:1)*R(.4,2.0);dust.puff([x[0],x[1],x[2]-.01],[V[0]*f+o*Math.cos(h.h),V[1]*f-o*Math.sin(h.h),V[2]*f+R(.5,1.9)],R(.03,.09),R(.28,.7),R(.10,.22),0,R(.6,1.5))}}};
     if(cur.v>4&&!cur.fall)from(cur.r.m,cur.r.s,cur.v,cur.depth,1);for(const o of cur.mates||[])if(o.v>4&&!o.ghost)from(o.r.m,o.s,o.v,o.depth||0,.5);
     // each drop that strikes the road throws a small crown
     const c=cur.c,h=path.at(cur.r.s);for(let n=many(dt*150*amt*(cur.wx.rain||0));n>0;n--){const s=cur.r.s+R(-2.5,13),u=R(-3.9,3.9),q=place(path,Math.min(Math.max(s,0),path.len-2),u,crown(u)+.004);for(let i=0;i<3;i++){const a=R(0,6.28);dust.puff(q,[Math.cos(a)*R(.2,.55),Math.sin(a)*R(.2,.55),R(.7,1.35)],R(.0011,.0022),R(.10,.20),R(.3,.7),1,0)}}};
