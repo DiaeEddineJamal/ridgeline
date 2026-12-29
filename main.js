@@ -45,6 +45,7 @@ import {about as roomAbout,tidy} from './net.js';
 import {level,lighter,BLURS,blurring} from './quality.js';
 import {Mirror,water} from './mirror.js';
 import {look} from './style.js';
+import {JOINTS} from './replay.js';
 import {riders,bar,BOARD,RIDERS,reshape,joint} from './riders.js';
 import {Hair,strands,ROWS,LINKS,STRANDS,SEG} from './hair.js';
 // the road: the one the address names, else the one picked last (roads.js)
@@ -373,7 +374,8 @@ async function boot(){
   // ---------- pose: blend the running clips. Figure (motion.js) then leans the body, moves it, and puts the hand on the road
   const bone=n=>M.bones.indexOf(n),fig=new Figure(M.bones,M.joints,spots);const armsOf=f=>['l','r'].map(k=>['lowerarm_','hand_','middle_02_'].map(n=>({b:bone(n+k),p:f.skel.J[bone(n+k)]})));
   // who rides in which place. does something only when that has changed: the body goes to the graphics card, joints and shirt are his or hers. each place has a shirt of its own of either cut, and hair of its own when it is Aicha's
-  const at0=spots.map(q=>q.c),him={fig,rest:rA,cage,J:M.joints,at:at0},people={me:him,nico:him},KIND={me:0,aicha:1,nico:2},cast=Array(MOST).fill(null);
+  const at0=spots.map(q=>q.c),him={fig,rest:rA,cage,J:M.joints,at:at0},people={me:him,nico:him},KIND={me:0,aicha:1,nico:2},cast=Array(MOST).fill(null);JOINTS.of=who=>(people[who]||him).fig.skel.J;   // for the replay of a fall (replay.js)
+  
   const meet=(i,k)=>{if(cast[i]===k)return;const Z=seat(i);if(k==='aicha'&&!people.aicha){const{rest,cage:c}=shapeA(),J=Object.fromEntries(M.bones.map((n,i)=>[n,joint(n,fig.skel.J[i])])),sp=spots.map((q,i)=>i<4?q:{...q,c:reshape(...q.c,10)}),f=new Figure(M.bones,J,sp);f.skel.other=true;people.aicha={fig:f,rest,cage:c,J,at:sp.map(q=>q.c)}}
     const q=people[k],a=k==='aicha',s=Z.shirts[a]||(Z.shirts[a]=new Shirt(q.cage));s.arms=armsOf(q.fig);cast[i]=k;shirts[i]=s;s.reset();if(a){if(!Z.hair){const b=()=>D.createBuffer({size:ROWS*LINKS*16,usage:ST|BU.COPY_DST}),P=[b(),b()],N=b();Z.hair={h:new Hair(M.bones),P,N,bg:[0,1].map(k=>D.createBindGroup({layout:rbgl,entries:[P[k],P[1-k],N,N,hairS].map((b,i)=>({binding:i,resource:{buffer:b}}))}))}}Z.hair.h.reset()}D.queue.writeBuffer(Z.rest,0,q.rest)};
   // the matrix somebody is drawn with: a little wider and taller or smaller than the file's body, measured from the board, and in a fall from the ground under the hips, which may lie far from where it began. off: how far that moves it, in the rider's own frame
