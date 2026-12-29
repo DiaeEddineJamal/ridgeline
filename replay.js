@@ -33,13 +33,17 @@ export class Tape{
 }
 export const open=f=>{at_=f.i;return get(f.q,f.d)};
 // ---------- between two pictures. whole numbers stay whole (which clip, whose car), what jumps by more than three jumps (a clock, an angle that begins again), everything else goes over evenly
-const NAME=q=>q.id??q.at??q.o,mate_=(a,b,i)=>{if(!a||typeof a!=='object')return b[i];if(a.clip!==undefined&&a.w!==undefined){let m=null,n=.2;for(const q of b)if(q.clip===a.clip&&abs(q.t-a.t)<n){n=abs(q.t-a.t);m=q}return m}const k=NAME(a);return k===undefined||typeof k==='object'&&Array.isArray(k)?b[i]:b.find(q=>q&&NAME(q)===k)};
+const NAME=q=>q.id??q.at??q.o,mate_=(a,b,i)=>{if(!a||typeof a!=='object'||Array.isArray(a)||ArrayBuffer.isView(a))return b[i];/* a list in a list (his two arms, the turns of his back) has its place and no name: .at would be the method every list has, and all of them would go over into the first */const k=NAME(a);return k===undefined||typeof k==='object'&&Array.isArray(k)?b[i]:b.find(q=>q&&NAME(q)===k)};
 const num=(a,b,f)=>{const d=b-a;return!d||d>3||d<-3||d!==d||a===trunc(a)&&b===trunc(b)?a:a+d*f};
+// the clips that are mixed in two pictures, each with the one it goes on as: the one in the same place first, else the nearest in time, and none of them twice, for the same clip may be there two times over
+const clips=l=>Array.isArray(l)&&l[0]?.clip!==undefined&&l[0].w!==undefined,pairs=(a,b)=>{const of=a.map(()=>null),free=new Set(b.keys()),fit=(x,y)=>x.clip===y.clip&&abs(x.t-y.t)<.2;a.forEach((x,i)=>{if(b[i]&&fit(x,b[i])){of[i]=b[i];free.delete(i)}});a.forEach((x,i)=>{if(of[i])return;let m=-1,n=.2;for(const j of free)if(fit(x,b[j])&&abs(x.t-b[j].t)<n){n=abs(x.t-b[j].t);m=j}if(m>=0){of[i]=b[m];free.delete(m)}});return[of,[...free].map(j=>b[j])]};
 export const blend=(a,b,f)=>{if(typeof a==='number')return typeof b==='number'?num(a,b,f):a;if(a===null||typeof a!=='object')return a;
   if(ArrayBuffer.isView(a)){const o=a.slice();if(b&&b.length===a.length)for(let i=0;i<o.length;i++)o[i]=num(a[i],b[i],f);return o}
-  if(Array.isArray(a)){const o=a.map((x,i)=>{const y=Array.isArray(b)?mate_(x,b,i):undefined,z=blend(x,y,f);if(x&&x.clip!==undefined&&x.w!==undefined&&!y&&b)z.w*=1-f;return z});
-    if(Array.isArray(b)&&b[0]?.clip!==undefined&&b[0].w!==undefined)for(const y of b)if(!mate_(y,a,0))o.push({...y,w:y.w*f});return o}
-  if(!plain(a))return a;const o={};for(const k in a)o[k]=REF.has(k)?a[k]:blend(a[k],b&&typeof b==='object'?b[k]:undefined,f);return o};
+  if(clips(a)&&clips(b)){const[of,more]=pairs(a,b),part=(q,k)=>({...q,w:q.w*k,...(q.a!==undefined?{a:q.a*k}:{})});return[...a.map((x,i)=>of[i]?blend(x,of[i],f):part(x,1-f)),...more.map(y=>part(y,f))]}
+  if(Array.isArray(a))return a.map((x,i)=>blend(x,Array.isArray(b)?mate_(x,b,i):undefined,f));
+  if(!plain(a))return a;const o={};for(const k in a)o[k]=REF.has(k)?a[k]:blend(a[k],b&&typeof b==='object'?b[k]:undefined,f);
+  // what only the later one has is needed as soon as it has any weight: how he stands, in the moment he comes down (stand in stance.js)
+  if(b&&typeof b==='object'&&plain(b))for(const k in b)if(!(k in a))o[k]=REF.has(k)?b[k]:blend(b[k],b[k],0);return o};
 
 // ---------- what is worth seeing again. BEFORE, AFTER: seconds kept on either side of it
 export const BEFORE=3.3,AFTER=2.5,WORDS={jump:'Best jump',flight:'The flight',carve:'Hardest turn',fall:'The fall'};

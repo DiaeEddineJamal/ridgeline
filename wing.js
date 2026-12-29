@@ -118,7 +118,7 @@ export const soar=(g,dt,inp,p)=>{{const B=g.bal;if(B.on>0)for(const k of['x','v'
   (F.sail??=new Sail(g.feel.k.seed)).step(dt,{t:F.quick?max(F.t,.36):F.t,brake:F.pulled||[0,0],load:mix(1,F.load,.8),v:F.V,fold:F.stall?.x||0});
   const push=g.alone&&!g.fair?0:(g.flow??=new Flow()).step(dt,g,inp.flow,inp.auto);if(push&&F.V<44){g.v+=push*dt;g.vu=g.v*sin(F.psi)}g.acc=0;F.deep=max((F.deep||0)*Math.exp(-dt/2.2),-F.w-sinks_(g,g.v));{const H=max(room(g.s)+.3,abs(g.u)-8*dt);g.u=clamp(g.u+g.vu*dt,-H,H)}   /* he may have fallen in from farther out */
   const go=g.v*cos(F.psi)/max(.6,1-p.k*g.u);g.s+=go*dt;g.top=max(g.top,g.v);
-  const q=g.path.at(g.s),z0=g.y+p.z+lay_({s:s0,u:u0});g.y=z0+F.w*dt-q.z-lay_(g);g.vy=F.w+q.g*go;g.tuck=ease(g.tuck,F.dive,4,dt);g.slideW=0;g.moves.step(dt,0,1,false);g.moves.air=min(1,(g.moves.air||0)+dt/.3);
+  const q=g.path.at(g.s),z0=g.y+p.z+lay_({s:s0,u:u0});g.y=z0+F.w*dt-q.z-lay_(g);g.vy=F.w+q.g*go;g.tuck=ease(g.tuck,F.dive,4,dt);g.slideW=0;g.moves.step(dt,0,1,false);g.moves.air=min(1,(g.moves.air||0)+dt/.3);g.moves.arms=min(1,(g.moves.arms||0)+dt/.55);
   g.pitch=ease(g.pitch,clamp(atan2(F.w,g.v)*.6+q.g*.9,-.5,.5),4,dt);g.lean=ease(g.lean,F.bank*.8,8,dt);g.slip=F.helix?F.psi:atan2(g.vu,g.v);g.gaze=ease(g.gaze,clamp(F.bank*.5,-.42,.42),3.2,dt);g.feel.step(dt,g);
   // his body is a weight on a line some four metres long: it goes after the wing, past it and back, once or twice
   {const w=4.6,z=.62;F.roll_=(F.roll_||0)+(w*w*(F.bank*.94-F.roll)-2*z*w*(F.roll_||0))*dt;F.roll+=F.roll_*dt;const to=clamp(atan2(F.w,g.v)*.30+.22*F.brake-.12*F.dive+.75*(F.stall?.x||0),-.5,.7);F.nod_=(F.nod_||0)+(w*w*(to-F.nod)-2*z*w*(F.nod_||0))*dt;F.nod+=F.nod_*dt;F.nose=ease(F.nose,atan2(F.w,g.v)*.55+.10*F.brake-.16*F.dive,3,dt)}

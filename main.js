@@ -391,7 +391,7 @@ async function boot(){
   const kfOf=(clip,t)=>clip*NC+clamp(t*60,0,NC-1.001);
   // which: his place. near: how many of the others are nearer to the player
   function pose(v,which=0,near=0){let plain=false;/* plain: seen from so far that hair may lie on the net of the shirt and not on every fold of it */const other=which>0,Z=seat(which),who=cast[which],shirt=shirts[which];dyn.fill(0);const O=KP+KL,mixed=[];
-    for(const c of v.cur){const kf=kfOf(c.clip,c.t),i=Math.floor(kf),f=kf-i;mixed.push({i,f,w:c.w});for(const[j,w]of[[i,c.w*(1-f)],[i+1,c.w*f]]){if(w<1e-5)continue;for(let k=0;k<KP;k++)dyn[k]+=w*cP[j*KP+k];for(let k=0;k<KL;k++)dyn[KP+k]+=w*cL[j*KL+k];for(let k=0;k<KW;k++)dyn[O+NB*8+k]+=w*cW[j*KW+k]}}
+    for(const c of v.cur){const kf=kfOf(c.clip,c.t),i=Math.floor(kf),f=kf-i;mixed.push({i,f,w:c.w,a:c.a});for(const[j,w]of[[i,c.w*(1-f)],[i+1,c.w*f]]){if(w<1e-5)continue;for(let k=0;k<KP;k++)dyn[k]+=w*cP[j*KP+k];for(let k=0;k<KL;k++)dyn[KP+k]+=w*cL[j*KL+k];for(let k=0;k<KW;k++)dyn[O+NB*8+k]+=w*cW[j*KW+k]}}
     kit?.strap(people[who].fig,v,which,soft);
     const one=people[who],F_=one.fig;F_.mix(mixed,bq,bt);
     // in a fall the clothes go over to how they lie deep in a slide, knees bent and arms out. kept as they were in the tuck, arms on the back, the shirt stretched to three times its size

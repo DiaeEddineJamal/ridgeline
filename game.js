@@ -61,7 +61,8 @@ export class Moves{
     const on=this.state==='in'||this.state==='hold'||this.state==='out'&&this.t<=mix(HOME-.12,3.9,up),f=on?mix(17,14,up):mix(11,9.5,up),A=mix(66,46,up);this.sv+=clamp(f*f*((on?1:0)-this.show)-1.9*f*this.sv,-A,A)*dt;this.show=clamp(this.show+this.sv*dt,0,1);if(this.show===0&&this.sv<0||this.show===1&&this.sv>0)this.sv=0}
   get depth(){return this.state==='tuck'?0:this.w*(this.t<HOLD0?sst(1.35,2.25,this.t):this.t<=OFF?1:1-sst(OFF,4.1,this.t))} // 0 rolling, 1 fully sideways
   // air: how much of him is in the pose he has in the air, half up with his arms out
-  cursors(){const a=this.cursors_(),f=(this.air||0)**2*(3-2*(this.air||0));if(f<1e-3)return a;for(const c of a)c.w*=1-f;const k=this.tight||0;if(k<1)a.push({clip:2,t:1.30+.25*sin(this.idle*2.1),w:f*(1-k)});if(k>0)a.push({clip:0,t:.55,w:f*k});return a}   // tight: folded up small, for a flip and to get down to the board
+  // a: the same for his arms (skeleton.js), which take longer: legs fold up in an eighth of a second, but a hand that has to come from his back round to the front would have to fly there faster than anybody can strike
+  cursors(){const a=this.cursors_(),q=x=>x*x*(3-2*x),f=q(this.air||0),fa=q(this.arms||0);for(const c of a)c.a=c.w;if(f<1e-3&&fa<1e-3)return a;for(const c of a){c.w*=1-f;c.a*=1-fa}const k=this.tight||0;if(k<1)a.push({clip:2,t:1.30+.25*sin(this.idle*2.1),w:f*(1-k),a:fa*(1-k)});if(k>0)a.push({clip:0,t:.55,w:f*k,a:fa*k});return a}   // tight: folded up small, for a flip and to get down to the board
   cursors_(){const a=[],q=this.idle*.92%2,i=.06+.98*(q<1?q:2-q),w=this.show,u=even(this.up),b=(1-w)*min(1,u/.10),h=b*clamp((u-.86)/.14,0,1),put=(clip,t,w)=>{if(w>1e-4)a.push({clip,t,w})};
     put(0,i,1-w-b);put(2,mix(UP0,UP1,u),b-h);put(2,this.hold,h);let l=w,c=this;for(const o of this.old){put(c.clip,c.t,l*(1-o.w*o.w*(3-2*o.w)));l*=o.w*o.w*(3-2*o.w);c=o}put(c.clip,c.t,l);return a}
 }
@@ -340,7 +341,7 @@ export class Ride{
     let side=0;if(sl){if(!this.held)this.thrown=this.time;side=this.held||inp.side||(abs(steer)>.35?sign(steer):abs(P.at(this.s+9).k)>.004?sign(P.at(this.s+9).k):steer<0?-1:1);this.held=side}else this.held=0;
     const swung=side;if(C){if(inp.manual===false&&!swung)steer=clamp(steer+(1-abs(steer))*(k*v*1.22-1.2*C.way)/Carve.turn(v,this.tuck),-1,1);side=0;inp={...inp,tuck:false}}   // there he doesn't put a hand down, and how low he rides is told by stance.js
     // the body follows the key itself: this.tuck, which wind and steering go by, is eased already, and twice eased is late
-    {const e=tillLip(this.s,this.v),calm=this.feel.flown&&this.feel.since<1.0;this.moves.step(dt,side,inp.tuck&&!sl&&e<-1.0&&!calm?0:1,!!this.done);if(e>-.17)this.moves.air=min(1,(this.moves.air||0)+dt/.30+dt/.28)}const d=this.moves.depth;this.slideW=d;const sd=this.moves.clip?-1:1;
+    {const e=tillLip(this.s,this.v),calm=this.feel.flown&&this.feel.since<1.0;this.moves.step(dt,side,inp.tuck&&!sl&&e<-1.0&&!calm?0:1,!!this.done);if(e>-.17)this.moves.air=min(1,(this.moves.air||0)+dt/.30+dt/.28);this.moves.arms=min(1,(this.moves.arms||0)+dt/.55+dt/.45)}const d=this.moves.depth;this.slideW=d;const sd=this.moves.clip?-1:1;
     if(C)this.slideW=C.skid;
     // turning force: carving holds a little under one g, less from a tuck, where there is no room to lean. a slide holds more and burns speed
     const need=v*v*k,grip=mix(holds(this.tuck,need,this.s)*M.grip,M.slide,d)*(W?.grip??1);// inp.manual: only the hands turn the board. let go, it rolls straight on, out of the bend if there is one. without it most of a bend is ridden by itself and the board lines up with the road, which is how the other riders are steered
@@ -384,13 +385,13 @@ export class Ride{
     if(!A&&all&&leaves(this,dt)){this.y=h+.02;this.vz=this.rise;this.vy=0;this.flung=until(this)>.55;this.hop=true}
     if(!A){const free=this.y+this.vy*dt-FALL*dt*dt/2,l=this.lip,was=R.on(s0,u0)||(l&&this.s>l.s&&this.s-l.s-l.len<1.6?l:undefined);if(q)this.lip=q;   // lip: the ramp he was on last. a friend is moved to where he says he is, which may be just past it
       if(this.hop||free>h+1e-3&&(this.vy-up>1.5||this.y-h+up*dt>.07)){const hop=this.hop;const big=!!was&&!was.little||!!this.flung;this.flung=false;A=this.air=new Jump(1,big,(this.jumps*1.93+this.feel.k.seed*2.1)%6.28);A.list=this.strapped?SNOW:TRICKS;if(was)this.vy=min(this.vy,was.up)+(big&&this.edge?this.edge.push(this,this.vy):0);this.hop=false;if(all){this.vz=hop?this.rise:this.vy+climb(this);this.rise=undefined}this.jumps++;if(!this.alone&&big)this.thuds.push(1.5);if(!this.alone)this.events.push(['jump',big])}
-      else{const w=R.slope(this.s,this.u)*this.v;this.vy=q?w:up;this.y=h;this.pitch=ease(this.pitch,tilt(q?R.slope(this.s,this.u):q_?-q_:0),30,dt);this.moves.air=max(0,(this.moves.air||0)-dt/.30);return false}}
+      else{const w=R.slope(this.s,this.u)*this.v;this.vy=q?w:up;this.y=h;this.pitch=ease(this.pitch,tilt(q?R.slope(this.s,this.u):q_?-q_:0),30,dt);this.moves.air=max(0,(this.moves.air||0)-dt/.30);this.moves.arms=max(0,(this.moves.arms||0)-dt/.45);return false}}
     // the road falls away ever more steeply over a crest, and comes up in a dip. on the mountain he flies as a stone does (peak-ride.js)
     if(all)up=0;   // there his way up and down is counted against the ground itself, wherever it leads
     if(A.free)plunge(this,A,dt);   // he has let go of the wing (wing.js)
     const g=clamp((this.path.at(this.s+1).g-this.path.at(this.s-1).g)/2*this.v*this.v,-3,3)-FALL;if(all)falls(this,dt,s0,u0);else{this.vy+=g*dt;this.y+=this.vy*dt}A.top=max(A.top,this.y+(all?F:0));
     const room=A.room||0,left=all?max(.05,until(this,FALL)-room):(this.vy+sqrt(max(0,this.vy*this.vy+2*FALL*max(0,this.y))))/FALL;A.left=left;if(!A.t)A.T=left;if(inp.trick&&A.press(inp.trick,left))this.took=(this.took||0)+1;if(inp.again)A.on(left);A.step(dt,left,!!inp.hold);{const x=A.grab?.w||0;this.moves.tight=max(.30*x*x*(3-2*x),.88*A.fold)}
-    this.moves.air=min(1,(this.moves.air||0)+dt/(A.big?.12:.24));this.pitch=ease(this.pitch,left>.35?.02:0,left>.35?1.3:7,dt);
+    this.moves.air=min(1,(this.moves.air||0)+dt/(A.big?.12:.24));this.moves.arms=min(1,(this.moves.arms||0)+dt/.55);this.pitch=ease(this.pitch,left>.35?.02:0,left>.35?1.3:7,dt);
     // head first into the road, before the wheels are anywhere near it
     const b=A.body,low=b?this.y-h+.72+.80*(1-(1-cos(b.a))*(1-b.axis[2]**2)):1;if(low<.12&&this.vy<up&&!this.alone){this.spill();return true}
     // he was told a moment early that the ground falls away: until it does the board stays on it

@@ -8,15 +8,16 @@ const LEFT={clavicle:[0.0229,-0.0231,1.4163],upperarm_twist:[0.2797,-0.0169,1.29
 export class Skeleton{
   // names: the bones in their order, known: joints the file names, wheels: name and centre of each wheel
   constructor(names,known,wheels){const at=n=>known[n]||wheels[n]||(n.endsWith('_l')&&LEFT[n.slice(0,-2)])||(n.endsWith('_r')&&LEFT[n.slice(0,-2)]?.map((x,i)=>i?x:-x))||[0,0,0],n=this.n=names.length;
+    this.arm=names.map(b=>/^(clavicle|upperarm|lowerarm|hand|index|middle|ring|pinky|thumb)/.test(b));   // what goes over in its own time (Moves.cursors in game.js)
     this.up=names.map(b=>HANGS[b]?names.indexOf(HANGS[b]):-1);this.J=names.map(at);this.free=names.map(b=>!HANGS[b]||/^(foot|wheel)/.test(b)); // free: its place is mixed as well, seen from the board
     const done=new Set([-1]);this.order=[];while(this.order.length<n)for(let b=0;b<n;b++)if(!done.has(b)&&done.has(this.up[b])){done.add(b);this.order.push(b)}
     this.legs=['l','r'].map(k=>{const b=n=>names.indexOf(n+'_'+k),J=n=>this.J[b(n)];return{hip:b('thigh'),knee:b('calf'),foot:b('foot'),S:J('thigh'),E:J('calf'),W:J('foot')}});this.one=new Float64Array(n*7);this.sum=new Float64Array(n*7)}
   // list: [{clip frame before, share of the next one, weight}], bq and bt the clips' turns and places. out: turn and place of each bone, seven numbers each
   mix(list,bq,bt,out){const{n,up,J,free,order,one,sum}=this;sum.fill(0);let W=0;
-    for(const{i,f,w}of list){W+=w;for(let b=0;b<n;b++){const a=(i*n+b)*4,c=a+n*4,g=(i*n+b)*3,h=g+n*3,o=b*7,s=bq[a]*bq[c]+bq[a+1]*bq[c+1]+bq[a+2]*bq[c+2]+bq[a+3]*bq[c+3]<0?-f:f;let l=0;for(let k=0;k<4;k++){const x=one[o+k]=bq[a+k]*(1-f)+bq[c+k]*s;l+=x*x}l=1/Math.sqrt(l);for(let k=0;k<4;k++)one[o+k]*=l;for(let k=0;k<3;k++)one[o+4+k]=bt[g+k]*(1-f)+bt[h+k]*f}
+    for(const{i,f,w,a:w_}of list){W+=w;for(let b=0;b<n;b++){const a=(i*n+b)*4,c=a+n*4,g=(i*n+b)*3,h=g+n*3,o=b*7,s=bq[a]*bq[c]+bq[a+1]*bq[c+1]+bq[a+2]*bq[c+2]+bq[a+3]*bq[c+3]<0?-f:f;let l=0;for(let k=0;k<4;k++){const x=one[o+k]=bq[a+k]*(1-f)+bq[c+k]*s;l+=x*x}l=1/Math.sqrt(l);for(let k=0;k<4;k++)one[o+k]*=l;for(let k=0;k<3;k++)one[o+4+k]=bt[g+k]*(1-f)+bt[h+k]*f}
       if(list.length===1&&!this.other){out.set(one);return out}   // other: joints that are not those of the clips, so that every place has to follow from them
       for(let b=0;b<n;b++){const o=b*7,p=up[b]*7;let q=one.subarray(o,o+4),x=null;if(free[b])x=put(one,o,J[b]);if(p>=0){const r=[one[p],-one[p+1],-one[p+2],-one[p+3]];q=qm(r,q);if(x)x=rot(r,[x[0]-one[p+4],x[1]-one[p+5],x[2]-one[p+6]])}
-        const s=q[0]*sum[o]+q[1]*sum[o+1]+q[2]*sum[o+2]+q[3]*sum[o+3]<0?-w:w;for(let k=0;k<4;k++)sum[o+k]+=s*q[k];if(x)for(let k=0;k<3;k++)sum[o+4+k]+=w*x[k]}}
+        const s=q[0]*sum[o]+q[1]*sum[o+1]+q[2]*sum[o+2]+q[3]*sum[o+3]<0?-1:1,s_=s*(this.arm[b]&&w_!==undefined?w_:w);for(let k=0;k<4;k++)sum[o+k]+=s_*q[k];if(x)for(let k=0;k<3;k++)sum[o+4+k]+=w*x[k]}}
     for(const b of order){const o=b*7,p=up[b]*7,l=1/Math.hypot(sum[o],sum[o+1],sum[o+2],sum[o+3]);let q=[sum[o]*l,sum[o+1]*l,sum[o+2]*l,sum[o+3]*l],x=free[b]?[sum[o+4]/W,sum[o+5]/W,sum[o+6]/W]:J[b];if(p>=0){x=put(out,p,x);q=qm(out.subarray(p,p+4),q)}set(out,o,q,J[b],x)}
     // the hips and the feet are where they are: the knees bend to suit
     for(const g of this.legs){const S=put(out,g.hip*7,g.S),W=put(out,g.foot*7,g.W),E=put(out,g.hip*7,g.E),A=len(sub(g.E,g.S)),B=len(sub(g.W,g.E)),v=sub(W,S),d=len(v),n=v.map(x=>x/d),D=Math.min(d,A+B-.0015),c=Math.max(-1,Math.min(1,(A*A+D*D-B*B)/(2*A*D))),h=sub(E,S),k=dot(h,n),e=h.map((x,i)=>x-n[i]*k),l=len(e)||1,E1=S.map((x,i)=>x+n[i]*A*c+e[i]/l*A*Math.sqrt(1-c*c));
