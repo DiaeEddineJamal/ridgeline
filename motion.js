@@ -209,6 +209,8 @@ export class Figure{
     this.legs.forEach((g,j)=>{const[x,y,z,p,r,t]=step[j],F=Q[g.ft],W=xf(F,g.W),k=xf(Q[g.ba],g.toe),d=nrm([k[0]-W[0],k[1]-W[1],0]),R=qm(spin(UPW,t),qm(spin([d[1],-d[0],0],p),spin(d,r))),to=add(W,[x,y,z]);about(F,R,W,to);about(Q[g.ba],R,W,to)})}
   // the board turns by itself under his feet, rolling about its own length, however steep that stands
   under(Q,{yaw,roll,w}){const D=Q[this.deck],c=[D[4],D[5],D[6]],R=qm(spin(UPW,yaw),spin(this.flat?rotv(this.flat,[0,1,0]):[0,1,0],roll)),to=[c[0],c[1],c[2]-DROP*w];for(const b of this.plank)about(Q[b],R,c,to)}
+  // the outermost of a hand, each with how thick it is there: wrist, first and little finger
+  edges(Q,a){return[[xf(Q[a.hand],a.W),.055],...[0,3].flatMap(k=>[[a.digits[k][0],.035],[a.digits[k][2],.02]]).map(([[b,at],k])=>[xf(Q[b],at),k])]}
   // a hand takes hold of the board, the fingers round under it. at: on which edge (1 under his toes, -1 under his heels) and how far ahead, or 0 and the nose (1) or the tail (-1). holds: where the wrist and the hand have to be for that
   holds(Q,arm,[o,y]){const a=this.arms[arm],h=Q[a.hand],D=Q[this.deck],B=x=>this.flat?rotv(this.flat,x):x,r=qm(hinged(rotv(h,a.along),rotv(h,a.palm),nrm(B(o?[-.35*o,.10,-1]:[0,-.45*y,-1])),B(o?[-o,0,.25]:[0,-y,.25])),h);return[sub(add([D[4],D[5],D[6]],B(o?[EDGE_*o,y,.01]:[0,TIP*y,.03])),rotv(r,sub(a.puck,a.W))),r]}
   seize(Q,arm,w,at){const a=this.arms[arm],h=Q[a.hand],[T,r]=this.holds(Q,arm,at);
@@ -225,7 +227,7 @@ export class Figure{
       {const f=dot(p.map((x,j)=>x-lens.E[j]),lens.F),dn=low[i];ask[i]=.26*(1-sst(.24,.35,f));p=p.map((x,j)=>x-U[j]*dn)}
       const by=sub(p,is),g=keep*sst(0,.6,w[i])*min(1,.34/(len(by)||1))/max(W[i],.5);return out.map((x,j)=>x+by[j]*g+lens.R[j]*side[i]*g)});this.grips(Q,{w:W,m,to,way:[[c,s,0],[-s,c,0]],open,bend,curl});
     // shoulder, elbow and what else the arm is about leave the wrist some way off: what is still missing is told, and he makes up for it (stance.js, watch)
-    if(lens)this.arms.forEach((a,i)=>{const o=i?1:-1;let over=0;for(const[p,skin]of[[xf(Q[a.hand],a.W),.055],...[0,3].flatMap(k=>[[a.digits[k][0],.035],[a.digits[k][2],.02]]).map(([[b,at],k])=>[xf(Q[b],at),k])]){const e=p.map((x,j)=>x-lens.E[j]);over=max(over,o*(dot(e,lens.R)-side[i])-max(.05,max(.12,dot(e,lens.F))*room-skin))}more[i]=w[i]>.3?-o*min(over,.18):0;/* a hand that is low comes up when it is in its place, and not across the edge */if(low[i]>.03&&over+o*side[i]>.012)ask[i]=max(ask[i],min(.26,low[i]+.05))});
+    if(lens)this.arms.forEach((a,i)=>{const o=i?1:-1;let over=0;for(const[p,skin]of this.edges(Q,a)){const e=p.map((x,j)=>x-lens.E[j]);over=max(over,o*(dot(e,lens.R)-side[i])-max(.05,max(.12,dot(e,lens.F))*room-skin))}more[i]=w[i]>.3?-o*min(over,.18):0;/* a hand that is low comes up when it is in its place, and not across the edge */if(low[i]>.03&&over+o*side[i]>.012)ask[i]=max(ask[i],min(.26,low[i]+.05))});
     // and while the other one is still passing, the one that comes up waits
     if(lens){const P=this.arms.map(a=>[xf(Q[a.hand],a.W),...a.digits.map(l=>xf(Q[l[2][0]],l[2][1]))]);let gap=9;for(const p of P[0])for(const q of P[1])gap=min(gap,len(sub(p,q)));const i=low[1]>=low[0]?1:0;ask[i]=max(ask[i],.26*(1-sst(.11,.17,gap)))}}
   // both arms where the flight wants them (hang.js, MORE): first the shoulder blade, then the wrist to its place, the elbow to its side, the palm the way it looks, and the fist round what it holds. all of it goes by the way his chest stands
@@ -269,6 +271,8 @@ export class Figure{
     const pn=rotv(r,a.palm),c=clamp(-pn[2],-1,1),tip=Math.acos(c)-.30;if(tip>0)r=qm(spin(nrm(cross(pn,DOWN)),tip*a.touch*(1-a.near)),r);
     // what the arm can't reach out there it takes closer in: the hand rather slides nearer than comes off the road
     const S=xf(Q[a.up],a.S),L=a.A+a.B-.010,go=()=>{const w=sub(T,rotv(r,sub(a.puck,a.W))),x=w[0]-S[0],y=w[1]-S[1],z=w[2]-S[2],l=Math.hypot(x,y),o=-z-NEAR+.02,d=o>0?NEAR-.02*exp(-o/.02):-z,n=sqrt(L*L-d*d);if(o>0)w[2]=S[2]-d;if(l>n){w[0]=S[0]+x*n/l;w[1]=S[1]+y*n/l}this.reach(Q,a,w,r)};go();
+    // on a phone held upright a hand on its way down to the road leaves the picture at the bottom and not through the side: it goes out to its place once it is below
+    const c_=v.life?.see,lens=c_?.lens,mine=lens?c_.on*c_.keep:0;if(mine>.01){const i=a.side>0?0:1,aside=x=>{for(let j=0;j<3;j++)T[j]+=lens.R[j]*a.side*x;go()};let by=0;for(let n=0;n<2;n++){let over=0;for(const[q,skin]of this.edges(Q,a)){const e=sub(q,lens.E),f=dot(e,lens.F);if(f>.03)over=max(over,(-a.side*dot(e,lens.R)-max(.05,f*c_.room-skin))*sst(-.45,-.02,dot(e,cross(lens.R,lens.F))+f*lens.high)*sst(.03,.26,f))}if(over<.001)break;by+=over*mine;aside(over*mine)}/* and it lets go of that little by little (stance.js, watch) */const held=c_.past[i]*sst(0,.1,k);if(held>by+.001){aside(held-by);by=held}c_.past[i]=by}
     // the hand lies as it was posed, but turns on the road after the forearm before the wrist has to bend sideways any farther than it can
     const f=sub(xf(h,a.W),xf(Q[a.up],a.E)),al=rotv(r,a.along),fl=Math.hypot(f[0],f[1])/len(f),up=rotv(r,a.palm)[2]>0?1:-1,b=-up*a.side*atan2(f[0]*al[1]-f[1]*al[0],f[0]*al[0]+f[1]*al[1]),over=b>.45?b-.45:b<-.30?b+.30:0;
     if(over){r=qm(spin(UPW,up*a.side*clamp(over,-.75,.75)*sst(.05,.25,fl)*k),r);go()}}
