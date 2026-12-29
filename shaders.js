@@ -1,4 +1,5 @@
 import {GLASS} from './glass.js';
+import {legs,HER} from './legs.js';
 export const COMMON=/*wgsl*/`
 struct Frame{vp:mat4x4f,vpN:mat4x4f,vpP:mat4x4f,sunR:mat4x4f,sunW:mat4x4f,rm:mat4x4f,rmP:mat4x4f,
  cam:vec4f,camP:vec4f,cR:vec4f,cU:vec4f,cF:vec4f,pR:vec4f,pU:vec4f,pF:vec4f,
@@ -155,11 +156,14 @@ struct U{n:u32,ncl:u32,kp:u32,kl:u32,kw:u32,oc:u32,ob:u32,on:u32,od:u32,ns:u32,x
 @group(0) @binding(7) var<storage,read_write> pos:array<vec4f>;
 @group(0) @binding(8) var<storage,read_write> prt:array<vec4f>;
 fn rq(q:vec4f,v:vec3f)->vec3f{return v+2.*cross(q.xyz,cross(q.xyz,v)+q.w*v);}
+${legs()}
 @compute @workgroup_size(64) fn main(@builtin(global_invocation_id) g:vec3u){if(g.x>=U_.y){return;}let i=bL[U_.x+g.x];
  var v=rest[i].xyz;
  if(i<U_.ncl){let g4=U_.kp/4u;for(var k=0u;k<g4;k++){let c=dyn[k];let o=i*g4*3u+k*3u;let a=unpack4x8snorm(bP[o])*127.;let b=unpack4x8snorm(bP[o+1u])*127.;let d=unpack4x8snorm(bP[o+2u])*127.;
   v+=c.x*a.xyz+c.y*vec3f(a.w,b.xy)+c.z*vec3f(b.zw,d.x)+c.w*d.yzw;}}
  let pt=rest[i].w;if(pt<1.5||(pt>10.5&&pt<13.5)){let h=rest[i].z;let k=smoothstep(.64,.84,h)*(1.-smoothstep(.97,1.14,h));v.x*=1.-.075*k;v.y-=.07*k*max(v.y,0.);}
+ // his legs hold the trousers from inside (legs.js)
+ if(pt>.5&&pt<1.5){v=filled(v,select(1.,${HER},pt>1.2));}
  // in a fall legs come to stand apart. the seam between them is pulled up then, where bones alone would leave it hanging like a bag
  {let f=dyn[U_.oc+U_.kw/4u];if(f.w>0.&&pt>.5&&pt<1.5){let R=rest[i].xyz;v.z+=f.w*.085*smoothstep(.115,.02,abs(R.x))*smoothstep(.90,.80,R.z)*smoothstep(.58,.70,R.z);}}
  // a fall raises and turns the arms farther than the sleeves were made for. there the arm is a little thinner under its sleeve, so that it doesn't come through near the hem
