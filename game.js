@@ -455,7 +455,7 @@ export class Ride{
       const j=f.sim?.jolt||0;if(j>.25){if(j>.62&&this.crash-(f.held||0)>.5){f.held=this.crash;this.knock=sst(.55,1,j)*(1-sst(1.8,3,this.crash))}this.hit=max(this.hit||0,.95*j);this.events.push(['knock',j])}if(f.sim)f.sim.jolt=0;f.still=this.v<.9&&(f.sim?.rest??1)>.95?(f.still||0)+dt:0}
     else{this.v=max(0,this.v-(6+(f.by?40:0))*dt);this.s+=this.v*dt}
     this.slideW=ease(this.slideW,0,3,dt);this.lean=ease(this.lean,0,3,dt)}
-  camera(dt){this.cam.eye=want(this,this.cam.eye,dt);this.cam.room=VIEW.room;
+  camera(dt){this.cam.eye=want(this,this.cam.eye,dt);this.cam.room=VIEW.room;this.cam.lens=VIEW.lens;
     this.cam.near=close(this,this.cam.near,dt);
     // a fall is watched from the road beside it. the body slows and the camera does not at once, so it comes closer. when the body goes far down the bank the camera goes after it: never farther off than REACH,
     // high enough to see it over the ground, and zoomed so that it stays about the same size
