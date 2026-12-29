@@ -137,6 +137,9 @@ const aloft=(r,path,p,up)=>{const m=r.m,P=[0,1,2].map(i=>m[i]*p[0]+m[4+i]*p[1]+m
 const NEAR=.526; // the shoulder is this far above the road at most while the hand is on it, else the hand comes off
 const TURN=[.663,.122,.6]; // the back turns freely this far, then ever less, and never by the second number more. what is left over: this share of it the hips turn along, the rest the shoulder blades
 const DROP=.05,EDGE_=.135,TIP=.40,SHRUG=.055,WRIST=1.35;   // how far the board sinks while it turns by itself, and how far from its middle a hand takes hold of it, at the side and at the ends. SHRUG: how much farther an arm reaches when the shoulder blade goes along. WRIST: how far a hand turns against the forearm, both ways together
+// how near two pieces of the body come to each other
+export const apart=(a,b,c,d)=>{const u=sub(b,a),v=sub(d,c),r=sub(a,c),A=dot(u,u),B=dot(v,v),f=dot(v,r),k=dot(u,r),m=dot(u,v),D=A*B-m*m;let s=D>1e-9?clamp((m*f-k*B)/D,0,1):0,t=(m*s+f)/B;if(t<0){t=0;s=clamp(-k/A,0,1)}else if(t>1){t=1;s=clamp((m-k)/A,0,1)}return len(add(r,sub(mul(u,s),mul(v,t))))};
+const LEGS=.14,GIVE=.6;   // how far the back leg stays from the front shin, from bone to bone, metres, and how much of the turn the front knee takes
 const BENT=.955,KNEE=.075;   // on snow: how long a leg gets at most, of all it has, so that no knee is ever straight, and how high it stays over the snow
 const PV=.118;   // the lean of a carve turns about the travel axis at this height, that of the deck
 // how his hands are when he holds them out before his own eyes (before), as anybody does who feels for his balance: shoulders, then for each arm where the elbow points (down and a little out), how the palm lies (down, the thumb's side a little lower) and how far the hand is closed. as in hang.js, but said in the way he goes and not in the way his chest stands
@@ -191,14 +194,18 @@ export class Figure{
     // the body on snow is told where his hips are, so that it can take them over where he touches down
     stand?.tell?.([0,1,2].map(i=>to[0][i]-(leg[0].W[i]+leg[1].W[i])/2));
     // the knees bend to suit, in the plane they were in, and are pushed to one side with the turn
-    this.legs.forEach((g,j)=>{const{S,E,W,K,F}=leg[j],S1=add(hips[j],e),v=sub(W,S1),l=len(v),n=mul(v,1/l),D=min(l,g.A+g.B-.0015),c=clamp((g.A*g.A+D*D-g.B*g.B)/(2*g.A*D),-1,1),s=sqrt(1-c*c),n0=nrm(sub(W,S)),
+    const bent=this.legs.map((g,j)=>{const{S,E,W,K,F}=leg[j],S1=add(hips[j],e),v=sub(W,S1),l=len(v),n=mul(v,1/l),D=min(l,g.A+g.B-.0015),c=clamp((g.A*g.A+D*D-g.B*g.B)/(2*g.A*D),-1,1),s=sqrt(1-c*c),n0=nrm(sub(W,S)),
       // when the hips go to the side over the feet the leg tilts with them about the line of travel. the shortest turn would twist it, and the knee would swing out
       t0=atan2(n0[0],-n0[2])-atan2(n[0],-n[2]),tilt=spin([0,1,0],atan2(sin(t0),cos(t0))*one);
       let u=part(rotv(qm(spin(n,knee[j]),qm(arc(rotv(tilt,n0),n),tilt)),part(sub(E,S),n0)),n),o=cross(n,u),r=Math.hypot(u[2],o[2]),need=(low-S1[2]-n[2]*g.A*c)/(g.A*s);if(u[2]<need&&r>1e-3){const top=atan2(o[2],u[2]),a=abs(top),f=need<r?Math.acos(need/r):0;u=rotv(spin(n,Math.sign(top)*(a-min(a,f))*(1-sst(2.7,PI,a))),u)}   // a knee doesn't go through the board or into the road: it swings out just as far as it has to
       if(knees>0){const F=Q[g.ft],t=sub(xf(Q[g.ba],g.toe),xf(F,g.W)),h=rotv(R[0],rotv(Q[this.back[0][0]],[0,-1,0])),x=rotv(R[0],rotv(Q[this.back[0][0]],[j?-1:1,0,0])),p=part([0,1,2].map(i=>t[i]/len(t)+.7*h[i]+.16*x[i]),n);u=part(add(mul(u,1-knees),mul(p,knees)),n)}
       // strapped to the board each knee goes the way its foot points, and a little apart, and never falls in toward the other
       if(kw){const F=Q[g.ft],t=nrm(sub(xf(Q[g.ba],g.toe),xf(F,g.W)));let p=part([t[0],t[1]+stand.knee[j],t[2]],n),q=cross(n,p),r=Math.hypot(p[2],q[2]),need=(KNEE-S1[2]-n[2]*g.A*c)/(g.A*s);if(p[2]<need&&r>1e-3){const top=atan2(q[2],p[2]),a=abs(top),f=need<r?Math.acos(need/r):0;p=rotv(spin(n,Math.sign(top)*(a-min(a,f))),p)}u=part(add(mul(u,1-kw),mul(p,kw)),n)}
-      const E1=add(S1,add(mul(n,g.A*c),mul(u,g.A*s)));
+      return{g,S1,n,u,c:g.A*c,s:g.A*s,n0}});
+    // folded up, the back knee was just where the front shin is: it goes past it on the side of his toes, and the front one gives way a little to the other side, no farther than they need
+    const free=1-max(kw,knees);if(free>.01){const[f,b]=bent,at=(p,a)=>{const u=rotv(spin(p.n,a),p.u);return add(p.S1,add(mul(p.n,p.c),mul(u,p.s)))},short=a=>{const Ef=at(f,-GIVE*a),Eb=at(b,a),W=leg[0].W,V=leg[1].W;return LEGS-min(apart(b.S1,Eb,Ef,W),apart(Eb,V,Ef,W))};
+      if(short(0)>-.03){const want=x=>x>.03?x:(x+.03)**2/.12;let lo=0,hi=1.1;const x0=short(0),goal=x0-want(x0);for(let i=0;i<14;i++){const m=(lo+hi)/2;short(m)>goal?lo=m:hi=m}b.u=rotv(spin(b.n,hi*free),b.u);f.u=rotv(spin(f.n,-GIVE*hi*free),f.u)}}
+    bent.forEach(({g,S1,n,u,c,s,n0},j)=>{const{S,E,W,K,F}=leg[j],E1=add(S1,add(mul(n,c),mul(u,s)));
       const h0=nrm(cross(n0,sub(E,S))),h1=cross(n,u);about(Q[g.th],hinged(sub(E,S),h0,sub(E1,S1),h1),S,S1);about(Q[g.ca],hinged(sub(F,K),h0,sub(W,E1),h1),K,E1)});
     const N=xf(Q[this.neck],this.J.neck_01),H=xf(Q[this.head],this.J.head),N1=go(3,N),Rh=sw?between(turnBy(head[0],head[1],head[2]),off(stand.head,Q[this.head]),sw):turnBy(head[0],head[1],head[2]),Rn=sw?between(turnBy((head[0]+body[0])/2,(head[1]+body[1])/2,(head[2]+body[2])/2),off(between(stand.back[3],stand.head,.5),Q[this.neck]),sw):turnBy((head[0]+body[0])/2,(head[1]+body[1])/2,(head[2]+body[2])/2),H1=add(N1,rotv(Rn,sub(H,N)));
     const lay=rest>.001?this.arms.map(a=>({W:go(1,xf(Q[a.hand],a.W)),q:qm(R[1],Q[a.hand])})):null;
