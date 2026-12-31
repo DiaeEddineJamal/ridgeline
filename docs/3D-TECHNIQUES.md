@@ -160,38 +160,67 @@ Some mountain and rock methods (clouds, snow grids, trees, house fronts, rock) a
 
 ## 4. Riders: body, animation, cloth and hair
 
-### 4.1 Body and skeleton
+### 4.1 How the characters were made
+
+There are three riders to play: **your own rider**, **Nico** and **Aicha**. All three come from **one base character**.
+
+| Step | What was done | Files |
+|---|---|---|
+| **Base model** | One mesh of 102,776 points in named parts: shirt, trousers, shoes, gloves, helmet, skin, arms, belt, laces, and the board with its trucks and wheels | `assets/rider.json` |
+| **Rig** | A **skeleton** of 64 bones (pelvis, three spine bones, clavicles, arms, legs, every finger). Each point is bound to up to 4 bones (**skin weights**) | `assets/rider.json` |
+| **Base animation** | Three stored clips (toe-side slide, heel-side slide, standing up), 313 frames each at 60 a second | `assets/rider.json` |
+| **Baked per frame** | For each of the 939 frames: the cloth shape, the soft light on the body, the fine creases and the shade cast on the ground, saved compactly | `assets/rider.json`, `unpack.js` |
+| **Skin and clothes textures** | Drawn ahead of time: tan line, arm hair, veins, creases, freckles; denim or canvas with seams, pockets and wear | `shaders.js` |
+| **Gear** | Full-face helmet with a smoked visor, and slide gloves with stitched leather palms | `shaders.js` |
+| **Aicha** | **Body morphing** at load: narrower shoulders, smaller hands, closer-cut shirt, her own chest, hips and thighs; drawn at 1.55 m against Nico's 1.72 m | `riders.js` |
+| **Personality** | Colours you choose, and per-rider numbers for lean, crouch, arm movement, head carriage and timing | `riders.js`, `motion.js` |
+
+The helmet and visor mean there is **no facial animation**: all expression comes from the body.
+
+**Where the record stops.** The base model and its clips were already in the project when version control began ("Low Sun as received", 22 December 2026). Code comments name Blender scripts that prepared them (`bl/export.py`, `bl/ease.py`, `bl/armshape.py`, `bl/skinmaps.py`), but those scripts and the source files are not in the repository. So how the body was sculpted and rigged, and whether the clips were **motion-captured** or **keyframed by hand**, is not recorded.
+
+### 4.2 Body and skeleton
 
 | Technique | How we do it | Why it looks real | Files |
 |---|---|---|---|
-| **Skeletal animation** | 64 bones, down to the fingers, move a mesh of about 103,000 points | Every joint bends on its own | `assets/rider.json`, `main.js` |
-| **Dual quaternion skinning** | Each point follows up to 4 bones, blended as rotations | Joints twist without collapsing like a candy wrapper | `shaders.js` |
-| **GPU compute skinning** | The graphics card poses the mesh, then recomputes **normals** (which way each spot faces) | Detailed bodies, correct light on every fold | `shaders.js` |
+| **Skeletal animation** | The 64 bones move the mesh | Every joint bends on its own | `skeleton.js`, `main.js` |
+| **Dual quaternion skinning** | Bone turns are blended as rotations | Joints twist without collapsing like a candy wrapper | `shaders.js` |
+| **Hip volume correction** | Aicha's jeans are pulled halfway back to a plain blend at the hips | No swelling in the deep tuck | `shaders.js` |
+| **GPU compute skinning** | The graphics card poses the mesh, then recomputes **normals** (which way each spot faces) | Correct light on every fold | `shaders.js` |
 | **Twist bones** | Extra bones share the turn of the upper arm and forearm | The wrist does not pinch | `skeleton.js`, `motion.js` |
-| **Level of detail** | Three lighter versions of the body for distance | Detail goes where you can see it | `main.js` |
-| **Body morphing** | Aicha is reshaped at load from the same mesh, skeleton and clips as Nico, then made smaller (1.55 m against 1.72 m) | A second build with all the same motion | `riders.js` |
+| **Level of detail** | Lighter versions of the body for distance | Detail goes where you can see it | `main.js` |
 
-### 4.2 Where the motion comes from
+### 4.3 Animation: how we made them move like people
 
-Stored clips give the base pose; code adds life on top.
+The three clips are only the starting pose. Code changes it in every picture, following the ride. The goal set for this: joints move like an athletic person's, neither floppy nor stiff.
 
-- **Keyframe animation clips**: three clips (toe-side slide, heel-side slide, standing up) at 60 frames a second.
-- **Pose blending / crossfading**: clips fade into each other over 0.13–0.30 s. Rotations are mixed joint by joint, so limbs keep their length (`skeleton.js`).
-- **Procedural animation with damped springs**: each body part chases its goal like a weight on a spring. Hips lead, shoulders follow, arms arrive last, which reads as **follow-through** (`motion.js`).
-- **Additive motion**: road bumps through the knees, a shake just before grip is lost, glances down the road, slowly drifting **noise** so nobody freezes.
-- **Secondary motion for arms**: hands are soft springs that lag when the ride speeds up or brakes, with small balance catches (`arms.js`).
-- **Pose-to-pose with spline interpolation**: air poses are key poses joined by smooth **Hermite curves**. The head leads, the arms trail (`stunt.js`).
-- **Style parameters**: each rider has their own lean, crouch, arm and head habits.
-- **Snowboard and flight layers**: separate poses for toe-side and heel-side turns (`stance.js`) and for hanging under the wing (`hang.js`).
+**Weight and timing**
 
-### 4.3 Corrections that make bodies look human
+- **Procedural animation with damped springs**: every body part chases its goal like a weight on a spring, each at its own speed. In tricks, feet and board react fastest, then hips, then chest and arms, so nothing moves as one block (`motion.js`, `stunt.js`).
+- **Overlapping action and follow-through**: in the air the head goes first, then shoulders, hips and legs, and the arms trail behind.
+- **Anticipation**: you crouch before a ramp, look round before a slide, and drop the shoulder so the hand is down before the board swings.
+- **Immediate response**: a key press moves chest and head at once; the body's weight follows.
 
-- **Two-bone inverse kinematics (IK)**: we say where the foot or hand must be, and the code solves the knee or elbow. Feet stay on the deck (`skeleton.js`, `motion.js`).
-- **Contact planting**: in a slide the gloved hand stays flat on the road; a grab really reaches the board, with the shoulder blade stretching.
-- **Joint limits**: caps on spine twist and wrist bend.
-- **Self-intersection avoidance**: knees swing round the board, the back knee keeps clear of the front shin, hands never cross your face in first person.
-- **Finger posing**: fists, loose hands and grips are bent joint by joint.
-- **Volume preservation for legs**: a leg-shaped minimum inside the trousers stops cloth collapsing thinner than a leg (`legs.js`).
+**Never standing still**
+
+- **Idle noise**: every second or two the weight moves somewhere else, on timers that never form a beat.
+- **Additive layers**: the road comes up through the knees, shoulders fight the board when grip is about to go, and now and then the chin lifts to look down the road.
+- **Living arms**: arms have weight. Hands stay behind in a bend, float as the ground falls away, keep feeling for balance (each hand differently) and sometimes catch it with a quick swing. Elbow, wrist and fingers follow (`arms.js`).
+
+**Blending and reference**
+
+- **Crossfading**: clips and poses flow into each other, mixed joint by joint so limbs keep their length (`skeleton.js`).
+- **Video reference**: jump and trick poses were set from slow-motion pictures of real skaters and snowboarders, joined by smooth **Hermite curves** (`stunt.js`).
+- **Activity poses**: separate body work for tuck, slide, snowboard toe-side and heel-side (`stance.js`) and hanging under the wing (`hang.js`).
+
+**Anatomy fixes**
+
+- **Two-bone inverse kinematics (IK)**: we say where a foot or hand must be and the code solves the knee or elbow, so feet stay on the deck, a sliding hand stays flat on the road and a grab really reaches the board.
+- **Joint limits and a motion check**: a test measures how far, how fast and how suddenly every joint moves. Knees, for example, stop at 146° (`build/joints.js`).
+- **Self-intersection avoidance**: the back knee stays 14 cm clear of the front shin, knees swing round the board, hands do not cross your face in first person.
+- **Stance from real riding**: the front foot sits at 18° in a tuck, 8° in left bends and 28° in right bends, looking into the turn.
+- **Volume preservation**: a leg shape inside the trousers stops a shin from shrinking thinner than a real one (`legs.js`).
+- **Hands in first person**: palms down, in line with the arm, fingers loose and nearly straight.
 
 ### 4.4 Cloth
 
